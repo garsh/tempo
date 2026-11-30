@@ -282,6 +282,41 @@ export function saveStoredCalendarSelectedDate(
   }
 }
 
+export const CALENDAR_COMPLETED_COLLAPSED_STORAGE_KEY = 'tempo_calendar_completed_collapsed';
+
+/**
+ * Reads whether the Calendar day list's "Completed" group should start collapsed.
+ * Accepts 'true' | '1' as true and 'false' | '0' as false. Defaults to false otherwise or on error.
+ */
+export function readStoredCalendarCompletedCollapsed(
+  storage?: Pick<Storage, 'getItem'>
+): boolean {
+  try {
+    const s = storage ?? (typeof localStorage !== 'undefined' ? localStorage : undefined);
+    const raw = s?.getItem(CALENDAR_COMPLETED_COLLAPSED_STORAGE_KEY);
+    if (raw === 'true' || raw === '1') return true;
+    if (raw === 'false' || raw === '0') return false;
+  } catch {
+    /* ignore storage access errors */
+  }
+  return false;
+}
+
+/**
+ * Persists whether the Calendar day list's "Completed" group is collapsed.
+ */
+export function saveStoredCalendarCompletedCollapsed(
+  collapsed: boolean,
+  storage?: Pick<Storage, 'setItem'>
+): void {
+  try {
+    const s = storage ?? (typeof localStorage !== 'undefined' ? localStorage : undefined);
+    s?.setItem(CALENDAR_COMPLETED_COLLAPSED_STORAGE_KEY, collapsed ? 'true' : 'false');
+  } catch {
+    /* ignore storage errors */
+  }
+}
+
 export type CalendarSwipeEvent =
   | { phase: 'drag'; progress: number }
   | { phase: 'snap'; target: -1 | 0 | 1; durationMs: number }

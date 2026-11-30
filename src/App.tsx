@@ -48,9 +48,11 @@ import {
   defaultDateForMonth,
   jumpToToday,
   readStoredActiveView,
+  readStoredCalendarCompletedCollapsed,
   readStoredCalendarExpanded,
   readStoredCalendarSelectedDate,
   saveStoredActiveView,
+  saveStoredCalendarCompletedCollapsed,
   saveStoredCalendarExpanded,
   saveStoredCalendarSelectedDate,
   shiftWeek,
@@ -278,7 +280,14 @@ export function App() {
   const [skipOccurrenceTask, setSkipOccurrenceTask] = useState<Task | null>(null);
   const [deleteConfirmTask, setDeleteConfirmTask] = useState<Task | null>(null);
   const [pendingMove, setPendingMove] = useState<PendingRecurringMove | null>(null);
-  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>(
+    (): Record<string, boolean> =>
+      readStoredCalendarCompletedCollapsed() ? { 'cal-completed': true } : {}
+  );
+  const isCalCompletedCollapsed = !!collapsedGroups['cal-completed'];
+  useEffect(() => {
+    saveStoredCalendarCompletedCollapsed(isCalCompletedCollapsed);
+  }, [isCalCompletedCollapsed]);
   const [pendingScrollTaskId, setPendingScrollTaskId] = useState<string | null>(null);
 
   const openSettings = useCallback((page: SettingsPageId = 'root') => {

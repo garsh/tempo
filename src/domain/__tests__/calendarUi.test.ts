@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   ACTIVE_VIEW_STORAGE_KEY,
+  CALENDAR_COMPLETED_COLLAPSED_STORAGE_KEY,
   CALENDAR_EXPANDED_STORAGE_KEY,
   CALENDAR_SELECTED_DATE_STORAGE_KEY,
   CALENDAR_SELECTED_TODAY_SENTINEL,
@@ -19,9 +20,11 @@ import {
   jumpToToday,
   pickerDefaultScrollYear,
   readStoredActiveView,
+  readStoredCalendarCompletedCollapsed,
   readStoredCalendarExpanded,
   readStoredCalendarSelectedDate,
   saveStoredActiveView,
+  saveStoredCalendarCompletedCollapsed,
   saveStoredCalendarExpanded,
   saveStoredCalendarSelectedDate,
   shiftMonthView,
@@ -321,6 +324,58 @@ describe('calendar swiping (week and month shifting)', () => {
       };
       expect(readStoredCalendarSelectedDate('2026-11-16', faultyStorage)).toBe('2026-11-16');
       expect(() => saveStoredCalendarSelectedDate('2026-11-17', '2026-11-16', faultyStorage)).not.toThrow();
+    });
+  });
+
+  describe('calendar completed collapsed persistence', () => {
+    it('defaults to false when storage is empty or contains invalid values', () => {
+      const storage = createMockStorage();
+      expect(readStoredCalendarCompletedCollapsed(storage)).toBe(false);
+
+      storage.setItem(CALENDAR_COMPLETED_COLLAPSED_STORAGE_KEY, 'maybe');
+      expect(readStoredCalendarCompletedCollapsed(storage)).toBe(false);
+
+      storage.setItem(CALENDAR_COMPLETED_COLLAPSED_STORAGE_KEY, '');
+      expect(readStoredCalendarCompletedCollapsed(storage)).toBe(false);
+    });
+
+    it('reads true/1 as true and false/0 as false', () => {
+      const storage = createMockStorage();
+      storage.setItem(CALENDAR_COMPLETED_COLLAPSED_STORAGE_KEY, 'true');
+      expect(readStoredCalendarCompletedCollapsed(storage)).toBe(true);
+
+      storage.setItem(CALENDAR_COMPLETED_COLLAPSED_STORAGE_KEY, '1');
+      expect(readStoredCalendarCompletedCollapsed(storage)).toBe(true);
+
+      storage.setItem(CALENDAR_COMPLETED_COLLAPSED_STORAGE_KEY, 'false');
+      expect(readStoredCalendarCompletedCollapsed(storage)).toBe(false);
+
+      storage.setItem(CALENDAR_COMPLETED_COLLAPSED_STORAGE_KEY, '0');
+      expect(readStoredCalendarCompletedCollapsed(storage)).toBe(false);
+    });
+
+    it('saves true and false and round-trips via storage', () => {
+      const storage = createMockStorage();
+      saveStoredCalendarCompletedCollapsed(true, storage);
+      expect(storage.getItem(CALENDAR_COMPLETED_COLLAPSED_STORAGE_KEY)).toBe('true');
+      expect(readStoredCalendarCompletedCollapsed(storage)).toBe(true);
+
+      saveStoredCalendarCompletedCollapsed(false, storage);
+      expect(storage.getItem(CALENDAR_COMPLETED_COLLAPSED_STORAGE_KEY)).toBe('false');
+      expect(readStoredCalendarCompletedCollapsed(storage)).toBe(false);
+    });
+
+    it('handles storage errors gracefully when getItem or setItem throws', () => {
+      const faultyStorage = {
+        getItem: () => {
+          throw new Error('Access denied');
+        },
+        setItem: () => {
+          throw new Error('Quota exceeded');
+        },
+      };
+      expect(readStoredCalendarCompletedCollapsed(faultyStorage)).toBe(false);
+      expect(() => saveStoredCalendarCompletedCollapsed(true, faultyStorage)).not.toThrow();
     });
   });
 });
