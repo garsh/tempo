@@ -94,7 +94,7 @@ export function DesktopSidebar({
           type="button"
           onClick={onNewTask}
           aria-label="New task"
-          title={wide ? 'New task (N)' : 'New task (N)'}
+          title="New task (N)"
           className={`flex items-center justify-center rounded-xl bg-tt-blue hover:bg-tt-blue-hover active:scale-[0.98] text-white font-semibold shadow-sm shadow-tt-blue/25 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tt-blue focus-visible:ring-offset-2 focus-visible:ring-offset-tt-sidebar cursor-pointer ${
             wide ? 'w-full h-9 px-3 gap-2 text-[14px]' : 'w-10 h-10'
           }`}

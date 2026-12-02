@@ -132,7 +132,6 @@ export function App() {
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
   const [showShortcutsHelp, setShowShortcutsHelp] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
-  const [captureDefaultDueAt, setCaptureDefaultDueAt] = useState<string | null | undefined>(undefined);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeView, setActiveView] = useState<ActiveMainView>(readStoredActiveView);
@@ -475,16 +474,14 @@ export function App() {
     }
   }, [isSearchOpen]);
 
-  const openCapture = useCallback((explicitDueAt?: string | null) => {
+  const openCapture = useCallback(() => {
     setEditingTask(null);
-    setCaptureDefaultDueAt(explicitDueAt);
     setIsTaskModalOpen(true);
   }, []);
 
   const closeTaskEditor = useCallback(() => {
     setIsTaskModalOpen(false);
     setEditingTask(null);
-    setCaptureDefaultDueAt(undefined);
   }, []);
 
   const activeTasksRef = useRef(activeTasks);
@@ -541,7 +538,6 @@ export function App() {
   }, [scheduleSync]);
 
   const handleEdit = useCallback((task: Task) => {
-    setCaptureDefaultDueAt(undefined);
     setEditingTask(task);
     setIsTaskModalOpen(true);
   }, []);
@@ -1240,6 +1236,21 @@ export function App() {
     </section>
   );
 
+  const renderDesktopOverflowButton = () => (
+    <button
+      ref={moreButtonRef}
+      type="button"
+      className="shrink-0 w-8 h-8 flex items-center justify-center text-tt-text hover:bg-tt-sidebar rounded-lg transition-colors cursor-pointer"
+      onClick={openOverflow}
+      title="More options"
+      aria-label="More options"
+      aria-haspopup="menu"
+      aria-expanded={!!overflowAnchor}
+    >
+      <MoreVertical className="w-4 h-4 text-tt-secondary" strokeWidth={2} />
+    </button>
+  );
+
   const renderDesktopSelectedDayPane = (className: string) => {
     const selectedSubtitle = calSelectedDate ? formatSelectedDaySubtitle(calSelectedDate) : null;
     return (
@@ -1258,28 +1269,7 @@ export function App() {
             </span>
           )}
         </div>
-        <div className="shrink-0 flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => openCapture(calSelectedDate ?? undefined)}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[13px] font-semibold text-tt-blue hover:bg-tt-blue-soft transition-colors cursor-pointer"
-          >
-            <Plus className="w-4 h-4" strokeWidth={2.3} />
-            <span>Add</span>
-          </button>
-          <button
-            ref={moreButtonRef}
-            type="button"
-            className="w-8 h-8 flex items-center justify-center text-tt-text hover:bg-tt-sidebar rounded-lg transition-colors cursor-pointer"
-            onClick={openOverflow}
-            title="More options"
-            aria-label="More options"
-            aria-haspopup="menu"
-            aria-expanded={!!overflowAnchor}
-          >
-            <MoreVertical className="w-4 h-4 text-tt-secondary" strokeWidth={2} />
-          </button>
-        </div>
+        {renderDesktopOverflowButton()}
       </div>
 
       {calSelectedDate && (
@@ -1299,11 +1289,7 @@ export function App() {
 
   const tasksCount = visiblePeriodicTasks.length + undatedOneTimeTasks.length;
   const resolvedDefaultDueAt =
-    captureDefaultDueAt !== undefined
-      ? captureDefaultDueAt
-      : activeView === 'tasks'
-        ? null
-        : (calSelectedDate ?? undefined);
+    activeView === 'tasks' ? null : (calSelectedDate ?? undefined);
   const desktopActiveNav = isSearchOpen
     ? 'search'
     : isRecurringOpen
@@ -1534,28 +1520,7 @@ export function App() {
                       Periodic routines &amp; undated tasks
                     </span>
                   </div>
-                  <div className="shrink-0 flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => openCapture(null)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[13px] font-semibold text-tt-blue hover:bg-tt-blue-soft transition-colors cursor-pointer"
-                    >
-                      <Plus className="w-4 h-4" strokeWidth={2.3} />
-                      <span>Add task</span>
-                    </button>
-                    <button
-                      ref={moreButtonRef}
-                      type="button"
-                      className="w-8 h-8 flex items-center justify-center text-tt-text hover:bg-tt-sidebar rounded-lg transition-colors cursor-pointer"
-                      onClick={openOverflow}
-                      title="More options"
-                      aria-label="More options"
-                      aria-haspopup="menu"
-                      aria-expanded={!!overflowAnchor}
-                    >
-                      <MoreVertical className="w-4 h-4 text-tt-secondary" strokeWidth={2} />
-                    </button>
-                  </div>
+                  {renderDesktopOverflowButton()}
                 </header>
               )}
 
@@ -1618,27 +1583,15 @@ export function App() {
                               </span>
                             )}
                           </div>
-                          <div className="shrink-0 flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => openCapture(null)}
-                              aria-label="Add undated task"
-                              title="Add undated task"
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[12px] font-semibold text-tt-blue hover:bg-tt-blue-soft transition-colors cursor-pointer"
-                            >
-                              <Plus className="w-3.5 h-3.5" strokeWidth={2.4} />
-                              <span>Add</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setActiveView('tasks')}
-                              aria-label="Open full Tasks view"
-                              title="Expand Tasks view (2)"
-                              className="w-7 h-7 flex items-center justify-center rounded-lg text-tt-secondary hover:text-tt-text hover:bg-tt-hover transition-colors cursor-pointer"
-                            >
-                              <ArrowUpRight className="w-4 h-4" />
-                            </button>
-                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setActiveView('tasks')}
+                            aria-label="Open full Tasks view"
+                            title="Expand Tasks view (2)"
+                            className="shrink-0 w-7 h-7 flex items-center justify-center rounded-lg text-tt-secondary hover:text-tt-text hover:bg-tt-hover transition-colors cursor-pointer"
+                          >
+                            <ArrowUpRight className="w-4 h-4" />
+                          </button>
                         </div>
                         <TasksView
                           periodicTasks={visiblePeriodicTasks}

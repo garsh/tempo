@@ -602,19 +602,77 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
     expect(readStoredCalendarExpanded()).toBe(false);
 
     // Clicking New Task opens docked drawer
-    const newTaskBtn = wideView.container.querySelector<HTMLButtonElement>('button[aria-label="New task"]')!;
+    const sidebar = wideView.container.querySelector('[data-testid="desktop-sidebar"]')!;
+    const newTaskBtn = sidebar.querySelector<HTMLButtonElement>('button[aria-label="New task"]')!;
+    expect(newTaskBtn).toBeTruthy();
+
+    // No redundant Add buttons in 3-pane Calendar headers
+    const hasButtonWithText = (root: Element, text: string) =>
+      Array.from(root.querySelectorAll('button')).some((b) => b.textContent?.trim() === text);
+    expect(hasButtonWithText(todayPane!, 'Add')).toBe(false);
+    expect(hasButtonWithText(tasksPane!, 'Add')).toBe(false);
+    expect(tasksPane!.querySelector('button[aria-label="Add undated task"]')).toBeNull();
+
     act(() => {
       newTaskBtn.click();
     });
-    expect(
-      wideView.container
-        .querySelector('[data-testid="quick-add-sheet"]')
-        ?.getAttribute('data-presentation')
-    ).toBe('drawer');
+    const calendarDrawer = wideView.container.querySelector('[data-testid="quick-add-sheet"]');
+    expect(calendarDrawer?.getAttribute('data-presentation')).toBe('drawer');
+    expect(calendarDrawer?.querySelector('button[aria-label="Date"]')?.textContent).toContain('Today');
+    act(() => {
+      calendarDrawer?.querySelector<HTMLButtonElement>('button[aria-label="Close"]')?.click();
+    });
+    expect(wideView.container.querySelector('[data-testid="quick-add-sheet"]')).toBeNull();
+
+    // Switching to Tasks view on desktop keeps New task in sidebar and omits header Add task button
+    const sidebarTasksBtn = Array.from(sidebar.querySelectorAll<HTMLButtonElement>('button')).find(
+      (b) => b.textContent?.includes('Tasks')
+    )!;
+    act(() => {
+      sidebarTasksBtn.click();
+    });
+    const tasksHeader = wideView.container.querySelector('header');
+    expect(tasksHeader).toBeTruthy();
+    expect(hasButtonWithText(tasksHeader!, 'Add task')).toBe(false);
+    expect(sidebar.querySelector<HTMLButtonElement>('button[aria-label="New task"]')).toBeTruthy();
+    act(() => {
+      sidebar.querySelector<HTMLButtonElement>('button[aria-label="New task"]')!.click();
+    });
+    const tasksDrawer = wideView.container.querySelector('[data-testid="quick-add-sheet"]');
+    expect(tasksDrawer?.getAttribute('data-presentation')).toBe('drawer');
+    expect(tasksDrawer?.querySelector('button[aria-label="Date"]')?.textContent).toContain('No date');
+    act(() => {
+      tasksDrawer?.querySelector<HTMLButtonElement>('button[aria-label="Close"]')?.click();
+    });
+
+    // Switch back to Calendar so activeView returns to 'calendar' for subsequent mounts
+    const sidebarCalendarBtn = Array.from(sidebar.querySelectorAll<HTMLButtonElement>('button')).find(
+      (b) => b.textContent?.includes('Calendar')
+    )!;
+    act(() => {
+      sidebarCalendarBtn.click();
+    });
 
     wideView.unmount();
 
-    // 2. Compact Landscape -> 2-pane split without sidebar
+    // 2. Narrow Desktop -> 2-pane Calendar + icon sidebar, no redundant Add button in selected-day header
+    vi.restoreAllMocks();
+    stubMatchMedia((q) => q === MEDIA_SPLIT || q === MEDIA_DESKTOP);
+
+    const narrowDesktopView = mount(<App />);
+    mounted.push(narrowDesktopView.unmount);
+
+    const narrowSidebar = narrowDesktopView.container.querySelector('[data-testid="desktop-sidebar"]')!;
+    expect(narrowSidebar.querySelector('button[aria-label="New task"]')).toBeTruthy();
+    const narrowSelectedDayPane = narrowDesktopView.container.querySelector(
+      'section[aria-label="Selected day tasks"]'
+    )!;
+    expect(narrowSelectedDayPane).toBeTruthy();
+    expect(hasButtonWithText(narrowSelectedDayPane, 'Add')).toBe(false);
+
+    narrowDesktopView.unmount();
+
+    // 3. Compact Landscape -> 2-pane split without sidebar
     vi.restoreAllMocks();
     stubMatchMedia((q) => q === MEDIA_SPLIT || q === MEDIA_COMPACT_LANDSCAPE);
 
