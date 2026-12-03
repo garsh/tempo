@@ -27,6 +27,7 @@ function rowKey(task: Task): string {
 }
 
 export interface RowDragProps {
+  reorderEnabled: boolean;
   isDragging: boolean;
   isSettling: boolean;
   isDragActive: boolean;
@@ -446,9 +447,16 @@ export function ReorderableTaskList({
       }
     };
 
+    const onSelectStart = (e: Event) => {
+      if (pendingRef.current || activeRef.current) {
+        e.preventDefault();
+      }
+    };
+
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
     window.addEventListener('pointercancel', onPointerCancel);
+    document.addEventListener('selectstart', onSelectStart);
     return () => {
       detachDragTouch();
       attachDragTouchRef.current = () => {};
@@ -456,6 +464,7 @@ export function ReorderableTaskList({
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('pointercancel', onPointerCancel);
+      document.removeEventListener('selectstart', onSelectStart);
     };
   }, [clearPending, cleanupDragImmediate]);
 
@@ -477,6 +486,9 @@ export function ReorderableTaskList({
       const draggedHeight = snapshots[fromIndex]?.height ?? 0;
 
       suppressClickRef.current = true;
+      if (typeof window !== 'undefined') {
+        window.getSelection?.()?.removeAllRanges?.();
+      }
       if (vibrate && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
         navigator.vibrate(15);
       }
@@ -524,6 +536,7 @@ export function ReorderableTaskList({
       const isDragHandle = Boolean((e.target as HTMLElement).closest('[data-drag-handle="true"]'));
 
       if (isDragHandle && e.pointerType === 'mouse') {
+        e.preventDefault();
         beginDrag(taskId, pointerId, startY, false);
         return;
       }
@@ -552,7 +565,13 @@ export function ReorderableTaskList({
   }, []);
 
   const handleRowContextMenu = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
-    if (suppressClickRef.current || activeRef.current) {
+    const pointerType = (e.nativeEvent as { pointerType?: string }).pointerType;
+    if (
+      pendingRef.current ||
+      suppressClickRef.current ||
+      activeRef.current ||
+      (enabledRef.current && tasksRef.current.length >= 2 && pointerType === 'touch')
+    ) {
       e.preventDefault();
     }
   }, []);
@@ -581,6 +600,7 @@ export function ReorderableTaskList({
     }
   }, [displayTasks]);
 
+  const canReorder = enabled && tasks.length >= 2;
   const isDragActive = dragState !== null;
   const insertAt = dragState
     ? dragState.targetIndex > dragState.fromIndex
@@ -589,7 +609,7 @@ export function ReorderableTaskList({
     : -1;
 
   return (
-    <div ref={containerRef} className="relative">
+    <div ref={containerRef} className={isDragActive ? 'relative select-none' : 'relative'}>
       {dragState?.indicatorTop != null && <DropIndicator top={dragState.indicatorTop} />}
       {displayTasks.map((task, idx) => {
         const key = rowKey(task);
@@ -608,6 +628,7 @@ export function ReorderableTaskList({
         }
         const { rowRef, onRowPointerDown } = getRowCallbacks(key);
         return renderRow(task, {
+          reorderEnabled: canReorder,
           isDragging,
           isSettling: isDragging && dragState.settling,
           isDragActive,
@@ -617,7 +638,7 @@ export function ReorderableTaskList({
           onRowPointerDown,
           onRowClickCapture: handleRowClickCapture,
           onRowContextMenu: handleRowContextMenu,
-          reorderTouchAction: enabled && tasks.length >= 2 && !canScroll ? 'none' : 'pan-y',
+          reorderTouchAction: canReorder && !canScroll ? 'none' : 'pan-y',
         });
       })}
     </div>

@@ -499,18 +499,22 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
                 ? 'transform 160ms cubic-bezier(0.2, 0, 0, 1), opacity 160ms ease'
                 : 'none',
               touchAction: 'none',
+              WebkitTouchCallout: 'none',
             }
           : isDragActive
             ? {
                 transform: `translateY(${shiftY}px)`,
                 transition: 'transform 180ms cubic-bezier(0.2, 0, 0, 1)',
+                ...(reorderEnabled ? { WebkitTouchCallout: 'none' } : undefined),
               }
-            : undefined
+            : reorderEnabled
+              ? { WebkitTouchCallout: 'none' }
+              : undefined
       }
       className={`group relative overflow-hidden border-b border-tt-border/80 cursor-pointer ${
         isDragging
           ? 'z-20 bg-tt-elevated/45 backdrop-blur-[1px] shadow-md ring-2 ring-tt-blue/60 rounded-xl opacity-60 select-none'
-          : `transition-colors ${reorderEnabled ? 'select-none hover-pointer:select-text' : ''}`
+          : `transition-colors ${reorderEnabled || isDragActive ? 'select-none' : ''}`
       }`}
     >
       {/* Swipe actions slide in from the right and cover the end of the row. */}
@@ -610,7 +614,8 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
             data-drag-handle="true"
             aria-hidden="true"
             title="Drag to reorder"
-            className="hidden hover-pointer:flex items-center justify-center -ml-2 -mr-1 w-4 h-6 shrink-0 text-tt-muted/50 group-hover:text-tt-muted opacity-0 group-hover:opacity-100 transition-opacity cursor-grab active:cursor-grabbing"
+            style={{ touchAction: 'none' }}
+            className="hidden hover-pointer:flex items-center justify-center -ml-2 -mr-1 w-4 h-6 shrink-0 text-tt-muted/50 group-hover:text-tt-muted opacity-0 group-hover:opacity-100 transition-opacity cursor-grab active:cursor-grabbing select-none"
           >
             <GripVertical className="w-3.5 h-3.5" />
           </span>

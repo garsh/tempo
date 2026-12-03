@@ -542,7 +542,7 @@ describe('ReorderableTaskList touch scroll', () => {
         enabled
         onReorder={vi.fn()}
         renderRow={(item, drag) => (
-          <TaskCard task={item} onComplete={vi.fn()} reorderEnabled {...drag} />
+          <TaskCard task={item} onComplete={vi.fn()} {...drag} />
         )}
       />
     );
@@ -558,7 +558,7 @@ describe('ReorderableTaskList touch scroll', () => {
           enabled
           onReorder={vi.fn()}
           renderRow={(item, drag) => (
-            <TaskCard task={item} onComplete={vi.fn()} reorderEnabled {...drag} />
+            <TaskCard task={item} onComplete={vi.fn()} {...drag} />
           )}
         />
       </div>
@@ -574,6 +574,177 @@ describe('ReorderableTaskList touch scroll', () => {
       scrolling.container.querySelector<HTMLElement>('[data-testid="task-card-body"]')?.style.touchAction
     ).toBe('pan-y');
     scrolling.unmount();
+  });
+
+  it('passes reorderEnabled via dragProps and keeps select-none without hover-pointer:select-text on reorderable TaskCards', () => {
+    const twoTasks = [
+      task({ id: 'a', title: 'A', dueAt: null }),
+      task({ id: 'b', title: 'B', dueAt: null }),
+    ];
+    const enabledView = mount(
+      <ReorderableTaskList
+        tasks={twoTasks}
+        enabled
+        onReorder={vi.fn()}
+        renderRow={(item, drag) => <TaskCard task={item} onComplete={vi.fn()} {...drag} />}
+      />
+    );
+    const card = enabledView.container.querySelector<HTMLElement>('[data-testid="task-card"]');
+    expect(card?.className).toContain('select-none');
+    expect(card?.className).not.toContain('hover-pointer:select-text');
+    expect(enabledView.container.querySelector('[data-drag-handle="true"]')).not.toBeNull();
+    enabledView.unmount();
+
+    const singleView = mount(
+      <ReorderableTaskList
+        tasks={[twoTasks[0]]}
+        enabled
+        onReorder={vi.fn()}
+        renderRow={(item, drag) => <TaskCard task={item} onComplete={vi.fn()} {...drag} />}
+      />
+    );
+    const singleCard = singleView.container.querySelector<HTMLElement>('[data-testid="task-card"]');
+    expect(singleCard?.className).not.toContain('select-none');
+    expect(singleView.container.querySelector('[data-drag-handle="true"]')).toBeNull();
+    singleView.unmount();
+
+    const disabledView = mount(
+      <ReorderableTaskList
+        tasks={twoTasks}
+        enabled={false}
+        onReorder={vi.fn()}
+        renderRow={(item, drag) => <TaskCard task={item} onComplete={vi.fn()} {...drag} />}
+      />
+    );
+    const disabledCard = disabledView.container.querySelector<HTMLElement>('[data-testid="task-card"]');
+    expect(disabledCard?.className).not.toContain('select-none');
+    disabledView.unmount();
+  });
+
+  it('suppresses contextmenu during pending long-press and active drag, but not on idle right-click', () => {
+    vi.useFakeTimers();
+    const view = mount(
+      <ReorderableTaskList
+        tasks={[
+          task({ id: 'a', title: 'A', dueAt: null }),
+          task({ id: 'b', title: 'B', dueAt: null }),
+        ]}
+        enabled
+        onReorder={vi.fn()}
+        renderRow={(item, drag) => <TaskCard task={item} onComplete={vi.fn()} {...drag} />}
+      />
+    );
+    const row = view.container.querySelector<HTMLElement>('[data-testid="task-card"]');
+    if (!row) throw new Error('row not found');
+
+    const idleCtx = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 });
+    row.dispatchEvent(idleCtx);
+    expect(idleCtx.defaultPrevented).toBe(false);
+
+    act(() => {
+      row.dispatchEvent(pointer('pointerdown', 10, 10, 1));
+    });
+    const pendingCtx = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    row.dispatchEvent(pendingCtx);
+    expect(pendingCtx.defaultPrevented).toBe(true);
+
+    act(() => {
+      vi.advanceTimersByTime(350);
+    });
+    const activeCtx = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    row.dispatchEvent(activeCtx);
+    expect(activeCtx.defaultPrevented).toBe(true);
+
+    act(() => {
+      window.dispatchEvent(pointer('pointerup', 10, 10, 0));
+      vi.advanceTimersByTime(250);
+    });
+    view.unmount();
+  });
+
+  it('suppresses document selectstart during pending press and active drag, and not when idle', () => {
+    vi.useFakeTimers();
+    const view = mount(
+      <ReorderableTaskList
+        tasks={[
+          task({ id: 'a', title: 'A', dueAt: null }),
+          task({ id: 'b', title: 'B', dueAt: null }),
+        ]}
+        enabled
+        onReorder={vi.fn()}
+        renderRow={(item, drag) => <TaskCard task={item} onComplete={vi.fn()} {...drag} />}
+      />
+    );
+    const row = view.container.querySelector<HTMLElement>('[data-testid="task-card"]');
+    if (!row) throw new Error('row not found');
+
+    const idleSelect = new Event('selectstart', { bubbles: true, cancelable: true });
+    document.dispatchEvent(idleSelect);
+    expect(idleSelect.defaultPrevented).toBe(false);
+
+    act(() => {
+      row.dispatchEvent(pointer('pointerdown', 10, 10, 1));
+    });
+    const pendingSelect = new Event('selectstart', { bubbles: true, cancelable: true });
+    document.dispatchEvent(pendingSelect);
+    expect(pendingSelect.defaultPrevented).toBe(true);
+
+    act(() => {
+      vi.advanceTimersByTime(350);
+    });
+    const activeSelect = new Event('selectstart', { bubbles: true, cancelable: true });
+    document.dispatchEvent(activeSelect);
+    expect(activeSelect.defaultPrevented).toBe(true);
+
+    act(() => {
+      window.dispatchEvent(pointer('pointerup', 10, 10, 0));
+      vi.advanceTimersByTime(200);
+    });
+    const postSelect = new Event('selectstart', { bubbles: true, cancelable: true });
+    document.dispatchEvent(postSelect);
+    expect(postSelect.defaultPrevented).toBe(false);
+
+    view.unmount();
+  });
+
+  it('clears any existing text selection and marks container select-none when drag begins', () => {
+    vi.useFakeTimers();
+    const removeAllRanges = vi.fn();
+    const getSelectionSpy = vi.spyOn(window, 'getSelection').mockReturnValue({
+      removeAllRanges,
+    } as unknown as Selection);
+
+    const view = mount(
+      <ReorderableTaskList
+        tasks={[
+          task({ id: 'a', title: 'A', dueAt: null }),
+          task({ id: 'b', title: 'B', dueAt: null }),
+        ]}
+        enabled
+        onReorder={vi.fn()}
+        renderRow={(item, drag) => <TaskCard task={item} onComplete={vi.fn()} {...drag} />}
+      />
+    );
+    const row = view.container.querySelector<HTMLElement>('[data-testid="task-card"]');
+    if (!row) throw new Error('row not found');
+    const listContainer = row.parentElement!;
+    expect(listContainer.className).not.toContain('select-none');
+
+    act(() => {
+      row.dispatchEvent(pointer('pointerdown', 10, 10, 1));
+      vi.advanceTimersByTime(350);
+    });
+    expect(removeAllRanges).toHaveBeenCalledTimes(1);
+    expect(listContainer.className).toContain('select-none');
+
+    act(() => {
+      window.dispatchEvent(pointer('pointerup', 10, 10, 0));
+      vi.advanceTimersByTime(200);
+    });
+    expect(listContainer.className).not.toContain('select-none');
+
+    getSelectionSpy.mockRestore();
+    view.unmount();
   });
 });
 
