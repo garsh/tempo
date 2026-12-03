@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Task } from '../../types/task';
-import { db, findMidpointReorderUpdate, saveTask } from '../db';
+import { db, findMidpointReorderUpdate, moveRecurringSeries, saveTask } from '../db';
 import { sortTasksForDailyView, sortUndatedOneTimeTasks } from '../../domain/sorting';
 
 function makeStoredTask(id: string, overrides: Partial<Task> = {}): Task {
@@ -172,5 +172,219 @@ describe('saveTask newTaskPosition placement', () => {
       { newTaskPosition: 'top' }
     );
     expect(updated.sortOrder).toBe(2000);
+  });
+
+  it('places a task created on Today at the top of No Date when edited to No Date with newTaskPosition "top"', async () => {
+    const existingOrderedUndated = makeStoredTask('u-ordered', {
+      title: 'Existing ordered undated',
+      dueAt: null,
+      sortOrder: 1000,
+      createdAt: 100,
+    });
+    const existingUnorderedUndated = makeStoredTask('u-unordered', {
+      title: 'Existing unordered undated',
+      dueAt: null,
+      createdAt: 200,
+    });
+    store.set(existingOrderedUndated.id, existingOrderedUndated);
+    store.set(existingUnorderedUndated.id, existingUnorderedUndated);
+
+    const todayTask = await saveTask(
+      { title: 'Created on Today', dueAt: '2026-12-03' },
+      { newTaskPosition: 'top' }
+    );
+    expect(todayTask.sortOrder).toBe(0);
+
+    const newerUndatedTask = await saveTask(
+      { title: 'Newer undated', dueAt: null },
+      { newTaskPosition: 'top' }
+    );
+    expect(newerUndatedTask.sortOrder).toBe(-1000);
+
+    // Edit Today task to No Date: must rank above newerUndatedTask (-1000) and existing undated tasks
+    const movedToNoDate = await saveTask(
+      { id: todayTask.id, title: todayTask.title, dueAt: null },
+      { newTaskPosition: 'top' }
+    );
+    expect(movedToNoDate.dueAt).toBeNull();
+    expect(movedToNoDate.sortOrder).toBe(-2000);
+
+    const sortedUndated = sortUndatedOneTimeTasks([
+      existingUnorderedUndated,
+      existingOrderedUndated,
+      newerUndatedTask,
+      movedToNoDate,
+    ]);
+    expect(sortedUndated.map((t) => t.id)).toEqual([
+      movedToNoDate.id,
+      newerUndatedTask.id,
+      existingOrderedUndated.id,
+      existingUnorderedUndated.id,
+    ]);
+
+    // When the moved dated task already had the strictly lowest sortOrder, excluding itself
+    // keeps it at the top (-2000) rather than drifting downward (-3000) on every date change.
+    const movedAgainToToday = await saveTask(
+      { id: movedToNoDate.id, title: movedToNoDate.title, dueAt: '2026-12-03' },
+      { newTaskPosition: 'top' }
+    );
+    expect(movedAgainToToday.sortOrder).toBe(-2000);
+  });
+
+  it('clears sortOrder to bottom when moving a task to No Date with newTaskPosition "bottom" or omitted options', async () => {
+    const existingUndated = makeStoredTask('u1', {
+      title: 'Existing undated',
+      dueAt: null,
+      sortOrder: 1000,
+      createdAt: 100,
+    });
+    const datedTask = makeStoredTask('d1', {
+      title: 'Dated task',
+      dueAt: '2026-12-03',
+      sortOrder: -1000,
+      createdAt: 200,
+    });
+    const datedTaskDefault = makeStoredTask('d2', {
+      title: 'Dated task default',
+      dueAt: '2026-12-04',
+      sortOrder: -2000,
+      createdAt: 300,
+    });
+    store.set(existingUndated.id, existingUndated);
+    store.set(datedTask.id, datedTask);
+    store.set(datedTaskDefault.id, datedTaskDefault);
+
+    const movedExplicitBottom = await saveTask(
+      { id: datedTask.id, title: datedTask.title, dueAt: null },
+      { newTaskPosition: 'bottom' }
+    );
+    expect(movedExplicitBottom.sortOrder).toBeUndefined();
+
+    const movedDefault = await saveTask({
+      id: datedTaskDefault.id,
+      title: datedTaskDefault.title,
+      dueAt: null,
+    });
+    expect(movedDefault.sortOrder).toBeUndefined();
+
+    const sortedUndated = sortUndatedOneTimeTasks([
+      movedDefault,
+      movedExplicitBottom,
+      existingUndated,
+    ]);
+    expect(sortedUndated.map((t) => t.id)).toEqual([
+      existingUndated.id,
+      movedExplicitBottom.id,
+      movedDefault.id,
+    ]);
+  });
+
+  it('places a task at the top of daily view when moved from No Date to a date or between dates with newTaskPosition "top"', async () => {
+    const noDateTask = await saveTask(
+      { title: 'No Date task', dueAt: null },
+      { newTaskPosition: 'top' }
+    );
+    const existingDay1 = await saveTask(
+      { title: 'Day 1 task', dueAt: '2026-12-03' },
+      { newTaskPosition: 'top' }
+    );
+    const existingDay2 = await saveTask(
+      { title: 'Day 2 task', dueAt: '2026-12-04' },
+      { newTaskPosition: 'top' }
+    );
+
+    const movedToDay1 = await saveTask(
+      { id: noDateTask.id, title: noDateTask.title, dueAt: '2026-12-03' },
+      { newTaskPosition: 'top' }
+    );
+    expect(movedToDay1.sortOrder).toBeLessThan(existingDay1.sortOrder!);
+    expect(
+      sortTasksForDailyView([existingDay1, movedToDay1]).map((t) => t.id)
+    ).toEqual([movedToDay1.id, existingDay1.id]);
+
+    const movedDay1ToDay2 = await saveTask(
+      { id: existingDay1.id, title: existingDay1.title, dueAt: '2026-12-04' },
+      { newTaskPosition: 'top' }
+    );
+    expect(movedDay1ToDay2.sortOrder).toBeLessThan(existingDay2.sortOrder!);
+    expect(
+      sortTasksForDailyView([existingDay2, movedDay1ToDay2]).map((t) => t.id)
+    ).toEqual([movedDay1ToDay2.id, existingDay2.id]);
+  });
+
+  it('places a converted window periodic task at the top of No Date when recurrence is removed with newTaskPosition "top"', async () => {
+    const existingUndated = makeStoredTask('u1', {
+      title: 'Existing undated',
+      dueAt: null,
+      sortOrder: 0,
+      createdAt: 100,
+    });
+    store.set(existingUndated.id, existingUndated);
+
+    const periodicTask = await saveTask(
+      {
+        title: 'Water plants',
+        recurrence: {
+          type: 'after_completion',
+          intervalValue: 3,
+          maxIntervalValue: 5,
+          intervalUnit: 'days',
+        },
+        dueAt: null,
+      },
+      { newTaskPosition: 'top' }
+    );
+    expect(periodicTask.sortOrder).toBeUndefined();
+
+    const converted = await saveTask(
+      {
+        id: periodicTask.id,
+        title: periodicTask.title,
+        dueAt: null,
+        recurrence: null,
+      },
+      { newTaskPosition: 'top' }
+    );
+    expect(converted.sortOrder).toBe(-1000);
+
+    const sortedUndated = sortUndatedOneTimeTasks([existingUndated, converted]);
+    expect(sortedUndated.map((t) => t.id)).toEqual([converted.id, existingUndated.id]);
+  });
+
+  it('assigns top sortOrder in moveRecurringSeries when newTaskPosition is "top" and clears it when omitted', async () => {
+    const recurringTask = makeStoredTask('r1', {
+      title: 'Weekly task',
+      dueAt: '2026-11-21',
+      startDate: '2026-11-14',
+      recurrence: {
+        type: 'fixed_interval',
+        intervalValue: 1,
+        intervalUnit: 'weeks',
+        weekdays: [6],
+      },
+      sortOrder: 2000,
+    });
+    const otherTask = makeStoredTask('o1', {
+      dueAt: '2026-11-22',
+      sortOrder: 0,
+    });
+    store.set(recurringTask.id, recurringTask);
+    store.set(otherTask.id, otherTask);
+
+    const movedTop = await moveRecurringSeries({
+      id: recurringTask.id,
+      fromDate: '2026-11-21',
+      toDate: '2026-11-22',
+      newTaskPosition: 'top',
+    });
+    expect(movedTop?.task.sortOrder).toBe(-1000);
+    expect(movedTop!.task.sortOrder!).toBeLessThan(otherTask.sortOrder!);
+
+    const movedDefault = await moveRecurringSeries({
+      id: recurringTask.id,
+      fromDate: '2026-11-22',
+      toDate: '2026-11-23',
+    });
+    expect(movedDefault?.task.sortOrder).toBeUndefined();
   });
 });

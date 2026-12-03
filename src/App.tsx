@@ -627,6 +627,7 @@ export function App() {
           title: taskData.title,
           notes: taskData.notes,
           explicitRecurrence: taskData.recurrence,
+          newTaskPosition: prefs.newTaskPosition,
         });
         setEditingTask(null);
         scheduleSync();
@@ -732,9 +733,9 @@ export function App() {
       notes: existing.notes,
       dueAt: newDueAt,
       recurrence: existing.recurrence,
-    });
+    }, { newTaskPosition: prefs.newTaskPosition });
     scheduleSync();
-  }, [scheduleSync]);
+  }, [prefs.newTaskPosition, scheduleSync]);
 
   const handleConfirmMoveOccurrence = useCallback(async () => {
     const move = pendingMove;
@@ -772,6 +773,7 @@ export function App() {
       toDate: move.toDate,
       title: move.title,
       notes: move.notes,
+      newTaskPosition: prefs.newTaskPosition,
     });
     setPendingMove(null);
     if (move.source === 'sheet') {
@@ -788,7 +790,7 @@ export function App() {
       title: res.task.title,
       baselineUpdatedAt: res.task.updatedAt,
     });
-  }, [pendingMove, scheduleSync, showUndoToast]);
+  }, [pendingMove, prefs.newTaskPosition, scheduleSync, showUndoToast]);
 
   const handleConfirmLogDate = useCallback(async (taskId: string, pickedDate: string | null) => {
     if (!pickedDate) return;

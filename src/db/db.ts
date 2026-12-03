@@ -254,7 +254,7 @@ function normalizeRecurrenceForSave(
 }
 
 export interface SaveTaskOptions {
-  /** Where to place a newly created task when `task.sortOrder` is not explicitly provided. Defaults to `'bottom'`. */
+  /** Where to place a newly created task or a task moved into a different date/list when `task.sortOrder` is not explicitly provided. Defaults to `'bottom'`. */
   newTaskPosition?: NewTaskPosition;
 }
 
@@ -305,6 +305,24 @@ export async function saveTask(task: TaskInput, options?: SaveTaskOptions): Prom
         prevIsFixed && nextIsFixed
           ? task.startDate !== undefined && task.startDate !== existing.startDate
           : dateChanged;
+      const prevIsWindow = !!existing && isWindowPeriodic(existing);
+      const listChanged = !existing || effectiveDateChanged || (prevIsWindow && !isWindow);
+
+      let nextSortOrder: number | undefined;
+      if (task.sortOrder !== undefined) {
+        nextSortOrder = task.sortOrder;
+      } else if (isWindow) {
+        nextSortOrder = undefined;
+      } else if (listChanged) {
+        if (options?.newTaskPosition === 'top') {
+          const existingTasks = await db.tasks.toArray();
+          nextSortOrder = computeTopSortOrder(existingTasks.filter((t) => t.id !== taskId));
+        } else {
+          nextSortOrder = undefined;
+        }
+      } else {
+        nextSortOrder = existing?.sortOrder;
+      }
 
       const nextRescheduled = nextIsFixed
         ? task.rescheduledDates !== undefined
@@ -334,12 +352,7 @@ export async function saveTask(task: TaskInput, options?: SaveTaskOptions): Prom
         dueAt: nextDue,
         startDate: nextStartDate,
         ...(nextFirstOpenDate !== undefined ? { firstOpenDate: nextFirstOpenDate } : {}),
-        sortOrder:
-          task.sortOrder !== undefined
-            ? task.sortOrder
-            : effectiveDateChanged
-              ? undefined
-              : existing?.sortOrder,
+        sortOrder: nextSortOrder,
         createdAt: existing?.createdAt || now,
         updatedAt: now,
         deletedAt: task.deletedAt !== undefined ? task.deletedAt : null,
@@ -1080,6 +1093,7 @@ export async function moveRecurringSeries(params: {
   title?: string;
   notes?: string;
   explicitRecurrence?: RecurrenceRule;
+  newTaskPosition?: NewTaskPosition;
 }): Promise<MoveRecurringResult | null> {
   return db.transaction('rw', db.tasks, async () => {
     const task = await db.tasks.get(params.id);
@@ -1138,6 +1152,10 @@ export async function moveRecurringSeries(params: {
 
     const existingTime = task.dueAt && hasDueTime(task.dueAt) ? splitDueAt(task.dueAt).time : null;
     const nextDueAt = combineDueAt(params.toDate, existingTime);
+    const nextSortOrder =
+      params.newTaskPosition === 'top'
+        ? computeTopSortOrder((await db.tasks.toArray()).filter((t) => t.id !== task.id))
+        : undefined;
 
     const updated: Task = {
       ...task,
@@ -1157,7 +1175,7 @@ export async function moveRecurringSeries(params: {
       ...(skippedDateUpdatedAt && Object.keys(skippedDateUpdatedAt).length > 0
         ? { skippedDateUpdatedAt }
         : { skippedDateUpdatedAt: undefined }),
-      sortOrder: undefined,
+      sortOrder: nextSortOrder,
       updatedAt: now,
     };
 
