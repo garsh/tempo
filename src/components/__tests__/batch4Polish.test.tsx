@@ -224,7 +224,7 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
 
     const cardView = mount(
       <div>
-        <TaskGroupHeader label="Today" count={1} collapsed={true} onToggle={vi.fn()} />
+        <TaskGroupHeader label="Today" collapsed={true} onToggle={vi.fn()} />
         <TaskCard
           task={makeTask('t-chk', 'Pay internet bill')}
           onComplete={vi.fn()}
@@ -244,6 +244,7 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
 
     const groupBtn = cardView.container.querySelector<HTMLButtonElement>('button[aria-expanded]')!;
     expect(groupBtn.getAttribute('aria-expanded')).toBe('false');
+    expect(groupBtn.textContent).toBe('Today');
 
     const checkbox = cardView.container.querySelector<HTMLButtonElement>('button[role="checkbox"]')!;
     expect(checkbox.getAttribute('aria-checked')).toBe('false');

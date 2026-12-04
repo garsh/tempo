@@ -326,9 +326,6 @@ export function TaskSearchView({
                     <div>
                       <div className="px-3 sm:px-4 py-2 flex items-center gap-1.5 bg-tt-bg desktop:bg-tt-surface">
                         <span className="text-[20px] desktop:text-[16px] font-bold text-tt-text">Tasks</span>
-                        <span className="text-[13px] text-tt-muted tabular-nums">
-                          {results.active.length}
-                        </span>
                       </div>
                       {results.active.map((item, idx) => renderRow(item, idx))}
                     </div>
@@ -338,7 +335,6 @@ export function TaskSearchView({
                     <div>
                       <TaskGroupHeader
                         label="Completed"
-                        count={results.completed.length}
                         collapsed={completedCollapsed}
                         onToggle={() => setCompletedCollapsed((prev) => !prev)}
                         sticky={false}

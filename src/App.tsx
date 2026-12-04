@@ -1168,7 +1168,6 @@ export function App() {
           <div>
             <TaskGroupHeader
               label="Overdue"
-              count={calOverdueTasks.length}
               tone="overdue"
               collapsed={!!collapsedGroups['cal-overdue']}
               onToggle={() => toggleGroup('cal-overdue')}
@@ -1177,31 +1176,26 @@ export function App() {
             {!collapsedGroups['cal-overdue'] && renderTaskRows(calOverdueTasks)}
           </div>
         )}
-        {displayedTasks.length > 0 ? (
+        {(displayedTasks.length > 0 || calOverdueTasks.length > 0 || hasInlineUndatedTasks) && (
           <div>
             <TaskGroupHeader
               label={formatCalendarDayHeading(selectedDate)}
-              count={displayedTasks.length}
               collapsed={!!collapsedGroups['cal-day']}
               onToggle={() => toggleGroup('cal-day')}
               sticky={false}
             />
-            {!collapsedGroups['cal-day'] && renderTaskRows(displayedTasks, true)}
+            {!collapsedGroups['cal-day'] &&
+              (displayedTasks.length > 0 ? (
+                renderTaskRows(displayedTasks, true)
+              ) : (
+                <p className="flex items-start gap-3 desktop:gap-2.5 px-3 sm:px-4 py-1.5 text-sm text-tt-muted">
+                  <span aria-hidden="true" className="shrink-0 w-[21px]" />
+                  <span>
+                    {selectedDate === todayKey ? 'No tasks scheduled for today' : 'No tasks this day'}
+                  </span>
+                </p>
+              ))}
           </div>
-        ) : (
-          (calOverdueTasks.length > 0 || hasInlineUndatedTasks) && (
-            <div>
-              <div className="px-3 sm:px-4 py-2 flex items-center gap-1.5 bg-tt-bg desktop:bg-tt-surface">
-                <span className="text-[20px] desktop:text-[16px] font-bold text-tt-text">
-                  {formatCalendarDayHeading(selectedDate)}
-                </span>
-                <span className="text-[13px] text-tt-muted tabular-nums">0</span>
-              </div>
-              <p className="text-sm text-tt-muted px-3 sm:px-4 py-1.5">
-                {selectedDate === todayKey ? 'No tasks scheduled for today' : 'No tasks this day'}
-              </p>
-            </div>
-          )
         )}
         {hasInlineUndatedTasks && (
           <div
@@ -1234,7 +1228,6 @@ export function App() {
           <div className={hasInlineUndatedTasks ? 'pt-2 mt-2 border-t border-tt-border/80' : undefined}>
             <TaskGroupHeader
               label="Completed"
-              count={calCompletedTasks.length}
               collapsed={!!collapsedGroups['cal-completed']}
               onToggle={() => toggleGroup('cal-completed')}
               sticky={false}

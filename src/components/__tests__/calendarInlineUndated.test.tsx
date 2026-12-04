@@ -398,7 +398,7 @@ describe('inline undated tasks in non-wide Calendar views', () => {
     }
   });
 
-  it('shows compact Today 0 heading and undated tasks when selected day is empty', async () => {
+  it('shows collapsible Today heading without count and undated tasks when selected day is empty', async () => {
     mockDbState.tasks = [
       makeTask('1', 'Undated One-Time Task'),
       makeTask('2', 'Periodic Task', { recurrence: WINDOW_RECURRENCE }),
@@ -411,11 +411,32 @@ describe('inline undated tasks in non-wide Calendar views', () => {
       await Promise.resolve();
     });
 
-    expect(view.container.textContent).toContain('Today0');
-    expect(view.container.textContent).toContain('No tasks scheduled for today');
+    const todayBtn = findGroupHeader(view.container, 'Today');
+    expect(todayBtn).not.toBeNull();
+    expect(todayBtn!.textContent).toBe('Today');
+    expect(todayBtn!.getAttribute('aria-expanded')).toBe('true');
+
+    const recurringBtn = findGroupHeader(view.container, 'Recurring');
+    expect(recurringBtn?.textContent).toBe('Recurring');
+    const oneTimeBtn = findGroupHeader(view.container, 'One-Time');
+    expect(oneTimeBtn?.textContent).toBe('One-Time');
+
+    const emptyMsg = Array.from(view.container.querySelectorAll('p')).find((p) =>
+      p.textContent?.includes('No tasks scheduled for today')
+    );
+    expect(emptyMsg).not.toBeUndefined();
+    const checkboxSpacer = emptyMsg?.querySelector('span[aria-hidden="true"]');
+    expect(checkboxSpacer?.className).toContain('w-[21px]');
     expect(view.container.querySelector('[data-testid="calendar-inline-undated"]')).not.toBeNull();
     expect(view.container.textContent).toContain('Undated One-Time Task');
     expect(view.container.textContent).toContain('Periodic Task');
+
+    act(() => todayBtn!.click());
+    expect(todayBtn!.getAttribute('aria-expanded')).toBe('false');
+    expect(view.container.textContent).not.toContain('No tasks scheduled for today');
+    expect(JSON.parse(localStorage.getItem(CALENDAR_COLLAPSED_SECTIONS_STORAGE_KEY) ?? '{}')).toEqual({
+      'cal-day': true,
+    });
   });
 
   it('supports Show Undated across all non-wide tiers and omits it on wide-desktop', async () => {

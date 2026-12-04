@@ -155,7 +155,6 @@ export function OffCalendarTaskSections({
         <section aria-label="Recurring">
           <TaskGroupHeader
             label="Recurring"
-            count={periodicTasks.length}
             collapsed={!!collapsedGroups[periodicGroupId]}
             onToggle={() => onToggleGroup(periodicGroupId)}
             sticky={false}
@@ -181,7 +180,6 @@ export function OffCalendarTaskSections({
         <section aria-label="One-Time">
           <TaskGroupHeader
             label="One-Time"
-            count={oneTimeTasks.length}
             collapsed={!!collapsedGroups[oneTimeGroupId]}
             onToggle={() => onToggleGroup(oneTimeGroupId)}
             sticky={false}
@@ -248,7 +246,6 @@ export function TasksView({
           <div className="shrink-0 px-3 sm:px-4 pt-2">
             <TaskGroupHeader
               label="Recurring"
-              count={periodicTasks.length}
               collapsed={!!collapsedGroups['tasks-periodic']}
               onToggle={() => onToggleGroup('tasks-periodic')}
               sticky={false}
@@ -279,7 +276,6 @@ export function TasksView({
           <div className="shrink-0 px-3 sm:px-4 pt-2">
             <TaskGroupHeader
               label="One-Time"
-              count={oneTimeTasks.length}
               collapsed={!!collapsedGroups['tasks-onetime']}
               onToggle={() => onToggleGroup('tasks-onetime')}
               sticky={false}

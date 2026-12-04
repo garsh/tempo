@@ -2,7 +2,6 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 
 interface TaskGroupHeaderProps {
   label: string;
-  count: number;
   collapsed: boolean;
   onToggle: () => void;
   tone?: 'default' | 'overdue';
@@ -12,7 +11,6 @@ interface TaskGroupHeaderProps {
 
 export function TaskGroupHeader({
   label,
-  count,
   collapsed,
   onToggle,
   tone = 'default',
@@ -29,9 +27,9 @@ export function TaskGroupHeader({
       } cursor-pointer`}
     >
       {collapsed ? (
-        <ChevronRight className="w-4 h-4 text-tt-muted" />
+        <ChevronRight className="w-4 h-4 text-tt-muted" aria-hidden="true" />
       ) : (
-        <ChevronDown className="w-4 h-4 text-tt-muted" />
+        <ChevronDown className="w-4 h-4 text-tt-muted" aria-hidden="true" />
       )}
       <span
         className={`text-[20px] desktop:text-[16px] font-bold ${
@@ -40,7 +38,6 @@ export function TaskGroupHeader({
       >
         {label}
       </span>
-      <span className="text-[13px] text-tt-muted tabular-nums">{count}</span>
     </button>
   );
 }
