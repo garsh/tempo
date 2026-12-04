@@ -289,6 +289,9 @@ describe('completed tasks visibility persistence across refreshes/reopens', () =
     expect(completedOption?.getAttribute('aria-checked')).toBe('true');
     act(() => completedOption!.click());
 
+    expect(view1.container.querySelector('[data-testid="overflow-menu-layer"]')).not.toBeNull();
+    expect(findMenuItem(view1.container, 'Completed')?.getAttribute('aria-checked')).toBe('false');
+
     const savedPrefs = JSON.parse(localStorage.getItem(PREFS_STORAGE_KEY) ?? '{}') as { hideCompleted?: boolean };
     expect(savedPrefs.hideCompleted).toBe(true);
     expect(view1.container.textContent).not.toContain('Completed chore');

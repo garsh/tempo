@@ -840,7 +840,7 @@ describe('Batch 3 interactions (Items L, M, O, T)', () => {
     expect(onToggleShowOverdue).toHaveBeenCalledTimes(1);
     act(() => rerenderedItems[3].click());
     expect(onToggleShowUndatedInCalendar).toHaveBeenCalledTimes(1);
-    expect(onClose).toHaveBeenCalledTimes(4);
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('Item O: bottomBannerCoordinator yields lower-priority banners in strict order (undo > pwa-update > sync-reconnect > install)', () => {

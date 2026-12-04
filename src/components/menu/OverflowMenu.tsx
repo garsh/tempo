@@ -177,7 +177,7 @@ export function OverflowMenu(props: OverflowMenuProps) {
           role="menuitemcheckbox"
           aria-checked={props.showDetails}
           className={row}
-          onClick={act(props.onToggleDetails)}
+          onClick={props.onToggleDetails}
         >
           <DetailsIcon />
           <span className="flex-1 truncate min-w-0">Details</span>
@@ -190,7 +190,7 @@ export function OverflowMenu(props: OverflowMenuProps) {
               role="menuitemcheckbox"
               aria-checked={!props.hideCompleted}
               className={row}
-              onClick={act(props.onToggleHideCompleted)}
+              onClick={props.onToggleHideCompleted}
             >
               <CompletedIcon />
               <span className="flex-1 truncate min-w-0">Completed</span>
@@ -201,7 +201,7 @@ export function OverflowMenu(props: OverflowMenuProps) {
               role="menuitemcheckbox"
               aria-checked={props.showOverdue}
               className={row}
-              onClick={act(props.onToggleShowOverdue)}
+              onClick={props.onToggleShowOverdue}
             >
               <OverdueIcon />
               <span className="flex-1 truncate min-w-0">Overdue</span>
@@ -213,7 +213,7 @@ export function OverflowMenu(props: OverflowMenuProps) {
                 role="menuitemcheckbox"
                 aria-checked={Boolean(props.showUndatedInCalendar)}
                 className={row}
-                onClick={act(props.onToggleShowUndatedInCalendar)}
+                onClick={props.onToggleShowUndatedInCalendar}
               >
                 <ListChecks className="w-5 h-5 shrink-0" strokeWidth={1.8} />
                 <span className="flex-1 truncate min-w-0">Undated</span>
