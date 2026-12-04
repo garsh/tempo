@@ -419,4 +419,34 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
       }
     }
   });
+
+  it('TaskGroupHeader renders flush-left title before a far-right chevron that rotates when expanded', () => {
+    const collapsedView = mount(
+      <TaskGroupHeader label="Today" collapsed={true} onToggle={vi.fn()} />
+    );
+    mounted.push(collapsedView.unmount);
+
+    const collapsedBtn = collapsedView.container.querySelector<HTMLButtonElement>('button[aria-expanded]')!;
+    expect(collapsedBtn.getAttribute('aria-expanded')).toBe('false');
+    expect(collapsedBtn.textContent).toBe('Today');
+    expect(collapsedBtn.className).toContain('justify-between');
+    expect(collapsedBtn.children[0]?.tagName.toLowerCase()).toBe('span');
+    expect(collapsedBtn.children[1]?.tagName.toLowerCase()).toBe('svg');
+    const collapsedIconClass = collapsedBtn.children[1]?.getAttribute('class') ?? '';
+    expect(collapsedIconClass).not.toContain('rotate-180');
+
+    const expandedView = mount(
+      <TaskGroupHeader label="Completed" collapsed={false} onToggle={vi.fn()} />
+    );
+    mounted.push(expandedView.unmount);
+
+    const expandedBtn = expandedView.container.querySelector<HTMLButtonElement>('button[aria-expanded]')!;
+    expect(expandedBtn.getAttribute('aria-expanded')).toBe('true');
+    expect(expandedBtn.textContent).toBe('Completed');
+    expect(expandedBtn.className).toContain('justify-between');
+    expect(expandedBtn.children[0]?.tagName.toLowerCase()).toBe('span');
+    expect(expandedBtn.children[1]?.tagName.toLowerCase()).toBe('svg');
+    const expandedIconClass = expandedBtn.children[1]?.getAttribute('class') ?? '';
+    expect(expandedIconClass).toContain('rotate-180');
+  });
 });
