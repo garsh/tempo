@@ -48,10 +48,12 @@ import {
   defaultDateForMonth,
   jumpToToday,
   readStoredActiveView,
+  readStoredCalendarCollapsedSections,
   readStoredCalendarCompletedCollapsed,
   readStoredCalendarExpanded,
   readStoredCalendarSelectedDate,
   saveStoredActiveView,
+  saveStoredCalendarCollapsedSections,
   saveStoredCalendarCompletedCollapsed,
   saveStoredCalendarExpanded,
   saveStoredCalendarSelectedDate,
@@ -98,7 +100,7 @@ import { TaskGroupHeader } from './components/shell/TaskGroupHeader';
 import { DesktopSidebar } from './components/shell/DesktopSidebar';
 import { OverflowMenu } from './components/menu/OverflowMenu';
 import { TaskSearchView } from './components/search/TaskSearchView';
-import { TasksView } from './components/TasksView';
+import { OffCalendarTaskSections, TasksView } from './components/TasksView';
 import { RecurringTasksView } from './components/RecurringTasksView';
 import { triggerAppUpdate } from './components/PwaUpdatePrompt';
 import {
@@ -280,13 +282,32 @@ export function App() {
   const [deleteConfirmTask, setDeleteConfirmTask] = useState<Task | null>(null);
   const [pendingMove, setPendingMove] = useState<PendingRecurringMove | null>(null);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>(
-    (): Record<string, boolean> =>
-      readStoredCalendarCompletedCollapsed() ? { 'cal-completed': true } : {}
+    (): Record<string, boolean> => ({
+      ...readStoredCalendarCollapsedSections(),
+      ...(readStoredCalendarCompletedCollapsed() ? { 'cal-completed': true } : {}),
+    })
   );
   const isCalCompletedCollapsed = !!collapsedGroups['cal-completed'];
   useEffect(() => {
     saveStoredCalendarCompletedCollapsed(isCalCompletedCollapsed);
   }, [isCalCompletedCollapsed]);
+  const isCalOverdueCollapsed = !!collapsedGroups['cal-overdue'];
+  const isCalDayCollapsed = !!collapsedGroups['cal-day'];
+  const isCalUndatedPeriodicCollapsed = !!collapsedGroups['cal-undated-periodic'];
+  const isCalUndatedOnetimeCollapsed = !!collapsedGroups['cal-undated-onetime'];
+  useEffect(() => {
+    saveStoredCalendarCollapsedSections({
+      'cal-overdue': isCalOverdueCollapsed,
+      'cal-day': isCalDayCollapsed,
+      'cal-undated-periodic': isCalUndatedPeriodicCollapsed,
+      'cal-undated-onetime': isCalUndatedOnetimeCollapsed,
+    });
+  }, [
+    isCalOverdueCollapsed,
+    isCalDayCollapsed,
+    isCalUndatedPeriodicCollapsed,
+    isCalUndatedOnetimeCollapsed,
+  ]);
   const [pendingScrollTaskId, setPendingScrollTaskId] = useState<string | null>(null);
 
   const openSettings = useCallback((page: SettingsPageId = 'root') => {
@@ -651,15 +672,23 @@ export function App() {
     if (isCreating && prefs.newTaskPosition === 'bottom' && saved?.id) {
       if (isUndatedOneTime(saved)) {
         setCollapsedGroups((prev) =>
-          prev['tasks-onetime'] ? { ...prev, 'tasks-onetime': false } : prev
+          prev['tasks-onetime'] || prev['cal-undated-onetime']
+            ? { ...prev, 'tasks-onetime': false, 'cal-undated-onetime': false }
+            : prev
         );
       } else if (isWindowPeriodic(saved)) {
         setCollapsedGroups((prev) =>
-          prev['tasks-periodic'] ? { ...prev, 'tasks-periodic': false } : prev
+          prev['tasks-periodic'] || prev['cal-undated-periodic']
+            ? { ...prev, 'tasks-periodic': false, 'cal-undated-periodic': false }
+            : prev
         );
       } else if (saved.dueAt && getDueDatePart(saved.dueAt) < todayKey) {
         setCollapsedGroups((prev) =>
           prev['cal-overdue'] ? { ...prev, 'cal-overdue': false } : prev
+        );
+      } else if (saved.dueAt) {
+        setCollapsedGroups((prev) =>
+          prev['cal-day'] ? { ...prev, 'cal-day': false } : prev
         );
       }
       setPendingScrollTaskId(saved.id);
@@ -1121,10 +1150,15 @@ export function App() {
   );
 
   const renderSelectedDayListContent = (selectedDate: string) => {
+    const showInlineUndated = !isThreePaneDashboard && prefs.showUndatedInCalendar;
+    const hasInlineUndatedTasks =
+      showInlineUndated && (visiblePeriodicTasks.length > 0 || undatedOneTimeTasks.length > 0);
+
     if (
       displayedTasks.length === 0 &&
       calCompletedTasks.length === 0 &&
-      calOverdueTasks.length === 0
+      calOverdueTasks.length === 0 &&
+      !hasInlineUndatedTasks
     ) {
       return <p className="text-sm text-tt-muted px-4 py-6 text-center">No tasks this day</p>;
     }
@@ -1145,29 +1179,59 @@ export function App() {
         )}
         {displayedTasks.length > 0 ? (
           <div>
-            <div className="px-3 sm:px-4 py-2 flex items-center gap-1.5 bg-tt-bg desktop:bg-tt-surface">
-              <span className="text-[20px] desktop:text-[16px] font-bold text-tt-text">
-                {formatCalendarDayHeading(selectedDate)}
-              </span>
-              <span className="text-[13px] text-tt-muted tabular-nums">
-                {displayedTasks.length}
-              </span>
-            </div>
-            {renderTaskRows(displayedTasks, true)}
+            <TaskGroupHeader
+              label={formatCalendarDayHeading(selectedDate)}
+              count={displayedTasks.length}
+              collapsed={!!collapsedGroups['cal-day']}
+              onToggle={() => toggleGroup('cal-day')}
+              sticky={false}
+            />
+            {!collapsedGroups['cal-day'] && renderTaskRows(displayedTasks, true)}
           </div>
         ) : (
-          calOverdueTasks.length > 0 && (
+          (calOverdueTasks.length > 0 || hasInlineUndatedTasks) && (
             <div>
               <div className="px-3 sm:px-4 py-2 flex items-center gap-1.5 bg-tt-bg desktop:bg-tt-surface">
-                <span className="text-[20px] desktop:text-[16px] font-bold text-tt-text">Today</span>
+                <span className="text-[20px] desktop:text-[16px] font-bold text-tt-text">
+                  {formatCalendarDayHeading(selectedDate)}
+                </span>
                 <span className="text-[13px] text-tt-muted tabular-nums">0</span>
               </div>
-              <p className="text-sm text-tt-muted px-3 sm:px-4 py-2">No tasks scheduled for today</p>
+              <p className="text-sm text-tt-muted px-3 sm:px-4 py-1.5">
+                {selectedDate === todayKey ? 'No tasks scheduled for today' : 'No tasks this day'}
+              </p>
             </div>
           )
         )}
+        {hasInlineUndatedTasks && (
+          <div
+            data-testid="calendar-inline-undated"
+            className="pt-2 mt-2 border-t border-tt-border/80 space-y-2"
+          >
+            <OffCalendarTaskSections
+              periodicTasks={visiblePeriodicTasks}
+              oneTimeTasks={undatedOneTimeTasks}
+              showDetails={prefs.showDetails}
+              collapsedGroups={collapsedGroups}
+              periodicGroupId="cal-undated-periodic"
+              oneTimeGroupId="cal-undated-onetime"
+              selectedTaskId={selectedTaskId}
+              onToggleGroup={toggleGroup}
+              onDragActiveChange={handleDragActiveChange}
+              onReorderOneTime={handleReorder}
+              onSelect={handleEdit}
+              onComplete={handleComplete}
+              onUncomplete={handleUncomplete}
+              onEdit={handleEdit}
+              onDelete={handleDelete}
+              onRequestChangeDate={handleRequestChangeDate}
+              onRequestLogDate={handleRequestLogDate}
+              onRequestDelete={setDeleteConfirmTask}
+            />
+          </div>
+        )}
         {calCompletedTasks.length > 0 && (
-          <div>
+          <div className={hasInlineUndatedTasks ? 'pt-2 mt-2 border-t border-tt-border/80' : undefined}>
             <TaskGroupHeader
               label="Completed"
               count={calCompletedTasks.length}
@@ -1794,7 +1858,9 @@ export function App() {
         showDetails={prefs.showDetails}
         hideCompleted={prefs.hideCompleted}
         showOverdue={prefs.showOverdue}
+        showUndatedInCalendar={prefs.showUndatedInCalendar}
         showCalendarToggles={activeView === 'calendar' && !isRecurringOpen}
+        showUndatedToggle={!layout.isWideDesktop}
         onClose={() => setOverflowAnchor(null)}
         onSearch={openSearch}
         onRecurring={() => {
@@ -1804,6 +1870,9 @@ export function App() {
         onToggleDetails={() => updatePrefs({ showDetails: !prefs.showDetails })}
         onToggleHideCompleted={() => updatePrefs({ hideCompleted: !prefs.hideCompleted })}
         onToggleShowOverdue={() => updatePrefs({ showOverdue: !prefs.showOverdue })}
+        onToggleShowUndatedInCalendar={() =>
+          updatePrefs({ showUndatedInCalendar: !prefs.showUndatedInCalendar })
+        }
         onSettings={() => openSettings('root')}
         onUpdateApp={triggerAppUpdate}
         undoLabel={pendingUndo?.message}

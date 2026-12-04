@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { RefreshCw, Search, Settings, Undo2 } from 'lucide-react';
+import { ListChecks, RefreshCw, Search, Settings, Undo2 } from 'lucide-react';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { handleMenuArrowKeyDown } from './useAnchoredMenu';
 
@@ -61,11 +61,14 @@ interface OverflowMenuProps {
   showDetails: boolean;
   hideCompleted: boolean;
   showOverdue: boolean;
+  showUndatedInCalendar?: boolean;
   showCalendarToggles?: boolean;
+  showUndatedToggle?: boolean;
   onClose: () => void;
   onToggleDetails: () => void;
   onToggleHideCompleted: () => void;
   onToggleShowOverdue: () => void;
+  onToggleShowUndatedInCalendar?: () => void;
   onSearch?: () => void;
   onRecurring?: () => void;
   onSettings: () => void;
@@ -165,6 +168,17 @@ export function OverflowMenu(props: OverflowMenuProps) {
               <OverdueIcon />
               {props.showOverdue ? 'Hide Overdue' : 'Show Overdue'}
             </button>
+            {props.showUndatedToggle && props.onToggleShowUndatedInCalendar && (
+              <button
+                type="button"
+                role="menuitem"
+                className={row}
+                onClick={act(props.onToggleShowUndatedInCalendar)}
+              >
+                <ListChecks className="w-5 h-5 shrink-0" strokeWidth={1.8} />
+                {props.showUndatedInCalendar ? 'Hide Undated' : 'Show Undated'}
+              </button>
+            )}
           </>
         )}
         <div className="mx-[24px] my-[10px] h-px bg-tt-menu-divider" role="separator" />

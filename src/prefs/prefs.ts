@@ -24,6 +24,8 @@ export interface Prefs {
   hideCompleted: boolean;
   /** Calendar views show overdue tasks. */
   showOverdue: boolean;
+  /** Non-wide Calendar views show off-calendar (periodic & undated one-time) tasks inline. */
+  showUndatedInCalendar: boolean;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -34,6 +36,7 @@ export const DEFAULT_PREFS: Prefs = {
   showDetails: false,
   hideCompleted: false,
   showOverdue: true,
+  showUndatedInCalendar: false,
 };
 
 export const PREFS_STORAGE_KEY = 'tempo_prefs_v1';
@@ -51,6 +54,10 @@ export function sanitizePrefs(raw: unknown): Prefs {
     showDetails: typeof r.showDetails === 'boolean' ? r.showDetails : DEFAULT_PREFS.showDetails,
     hideCompleted: typeof r.hideCompleted === 'boolean' ? r.hideCompleted : DEFAULT_PREFS.hideCompleted,
     showOverdue: typeof r.showOverdue === 'boolean' ? r.showOverdue : DEFAULT_PREFS.showOverdue,
+    showUndatedInCalendar:
+      typeof r.showUndatedInCalendar === 'boolean'
+        ? r.showUndatedInCalendar
+        : DEFAULT_PREFS.showUndatedInCalendar,
   };
 }
 

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   ACTIVE_VIEW_STORAGE_KEY,
+  CALENDAR_COLLAPSED_SECTIONS_STORAGE_KEY,
   CALENDAR_COMPLETED_COLLAPSED_STORAGE_KEY,
   CALENDAR_EXPANDED_STORAGE_KEY,
   CALENDAR_SELECTED_DATE_STORAGE_KEY,
@@ -20,10 +21,12 @@ import {
   jumpToToday,
   pickerDefaultScrollYear,
   readStoredActiveView,
+  readStoredCalendarCollapsedSections,
   readStoredCalendarCompletedCollapsed,
   readStoredCalendarExpanded,
   readStoredCalendarSelectedDate,
   saveStoredActiveView,
+  saveStoredCalendarCollapsedSections,
   saveStoredCalendarCompletedCollapsed,
   saveStoredCalendarExpanded,
   saveStoredCalendarSelectedDate,
@@ -376,6 +379,71 @@ describe('calendar swiping (week and month shifting)', () => {
       };
       expect(readStoredCalendarCompletedCollapsed(faultyStorage)).toBe(false);
       expect(() => saveStoredCalendarCompletedCollapsed(true, faultyStorage)).not.toThrow();
+    });
+  });
+
+  describe('calendar collapsed sections persistence', () => {
+    it('defaults to {} when storage is empty, invalid JSON, or non-object JSON', () => {
+      const storage = createMockStorage();
+      expect(readStoredCalendarCollapsedSections(storage)).toEqual({});
+
+      storage.setItem(CALENDAR_COLLAPSED_SECTIONS_STORAGE_KEY, '{bad json');
+      expect(readStoredCalendarCollapsedSections(storage)).toEqual({});
+
+      storage.setItem(CALENDAR_COLLAPSED_SECTIONS_STORAGE_KEY, 'null');
+      expect(readStoredCalendarCollapsedSections(storage)).toEqual({});
+    });
+
+    it('reads only valid persisted boolean true keys and ignores unknown or non-true values', () => {
+      const storage = createMockStorage();
+      storage.setItem(
+        CALENDAR_COLLAPSED_SECTIONS_STORAGE_KEY,
+        JSON.stringify({
+          'cal-overdue': true,
+          'cal-day': false,
+          'cal-undated-periodic': 'yes',
+          'cal-undated-onetime': true,
+          unknownKey: true,
+        })
+      );
+      expect(readStoredCalendarCollapsedSections(storage)).toEqual({
+        'cal-overdue': true,
+        'cal-undated-onetime': true,
+      });
+    });
+
+    it('saves and round-trips all persisted section flags via storage', () => {
+      const storage = createMockStorage();
+      saveStoredCalendarCollapsedSections(
+        {
+          'cal-overdue': true,
+          'cal-day': true,
+          'cal-undated-periodic': true,
+          'cal-undated-onetime': false,
+          'cal-completed': true,
+        },
+        storage
+      );
+      expect(readStoredCalendarCollapsedSections(storage)).toEqual({
+        'cal-overdue': true,
+        'cal-day': true,
+        'cal-undated-periodic': true,
+      });
+    });
+
+    it('handles storage errors gracefully when getItem or setItem throws', () => {
+      const faultyStorage = {
+        getItem: () => {
+          throw new Error('Access denied');
+        },
+        setItem: () => {
+          throw new Error('Quota exceeded');
+        },
+      };
+      expect(readStoredCalendarCollapsedSections(faultyStorage)).toEqual({});
+      expect(() =>
+        saveStoredCalendarCollapsedSections({ 'cal-day': true }, faultyStorage)
+      ).not.toThrow();
     });
   });
 });

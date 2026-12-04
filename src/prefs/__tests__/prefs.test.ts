@@ -28,6 +28,7 @@ describe('prefs persistence', () => {
     expect(p.theme).toBe('system');
     expect(p.newTaskPosition).toBe('bottom');
     expect(p.showOverdue).toBe(true);
+    expect(p.showUndatedInCalendar).toBe(false);
     expect(p.hideCompleted).toBe(false);
     expect(p.showDetails).toBe(false);
     expect(p.hemisphere).toBe('north');
@@ -41,6 +42,7 @@ describe('prefs persistence', () => {
       showDetails: true,
       hideCompleted: true,
       showOverdue: false,
+      showUndatedInCalendar: true,
       weekStart: 1 as const,
       hemisphere: 'south' as const,
     };
@@ -59,6 +61,7 @@ describe('prefs persistence', () => {
       hemisphere: 'equator',
       newTaskPosition: 'middle',
       showOverdue: 'yes',
+      showUndatedInCalendar: 'yes',
       defaultReminderTime: '08:30',
       defaultListId: 'work',
       groupBy: 'none',

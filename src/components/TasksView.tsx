@@ -3,12 +3,13 @@ import { TaskCard } from './TaskCard';
 import { ReorderableTaskList } from './ReorderableTaskList';
 import { TaskGroupHeader } from './shell/TaskGroupHeader';
 
-interface TasksViewProps {
+export interface OffCalendarTaskSectionsProps {
   periodicTasks: Task[];
   oneTimeTasks: Task[];
   showDetails: boolean;
   collapsedGroups: Record<string, boolean>;
-  layoutMode?: 'stacked' | 'two-column';
+  periodicGroupId?: string;
+  oneTimeGroupId?: string;
   selectedTaskId?: string | null;
   surfaceClassName?: string;
   onToggleGroup: (id: string) => void;
@@ -22,6 +23,189 @@ interface TasksViewProps {
   onRequestChangeDate?: (task: Task, anchorRect?: DOMRect) => void;
   onRequestLogDate?: (task: Task, anchorRect?: DOMRect) => void;
   onRequestDelete?: (task: Task) => void;
+}
+
+interface TasksViewProps extends Omit<OffCalendarTaskSectionsProps, 'periodicGroupId' | 'oneTimeGroupId'> {
+  layoutMode?: 'stacked' | 'two-column';
+}
+
+function renderPeriodicTasks({
+  periodicTasks,
+  selectedTaskId = null,
+  showDetails,
+  onSelect,
+  onComplete,
+  onUncomplete,
+  onEdit,
+  onDelete,
+  onRequestLogDate,
+  onRequestDelete,
+}: Pick<
+  OffCalendarTaskSectionsProps,
+  | 'periodicTasks'
+  | 'selectedTaskId'
+  | 'showDetails'
+  | 'onSelect'
+  | 'onComplete'
+  | 'onUncomplete'
+  | 'onEdit'
+  | 'onDelete'
+  | 'onRequestLogDate'
+  | 'onRequestDelete'
+>) {
+  return periodicTasks.map((t) => (
+    <TaskCard
+      key={t.id}
+      task={t}
+      selected={selectedTaskId === t.id}
+      showDetails={showDetails}
+      onSelect={onSelect}
+      onComplete={onComplete}
+      onUncomplete={onUncomplete}
+      onEdit={onEdit}
+      onDelete={onDelete}
+      onRequestLogDate={onRequestLogDate}
+      onRequestDelete={onRequestDelete}
+    />
+  ));
+}
+
+function renderOneTimeTasks({
+  oneTimeTasks,
+  selectedTaskId = null,
+  showDetails,
+  onDragActiveChange,
+  onReorderOneTime,
+  onSelect,
+  onComplete,
+  onUncomplete,
+  onEdit,
+  onDelete,
+  onRequestChangeDate,
+  onRequestDelete,
+}: Pick<
+  OffCalendarTaskSectionsProps,
+  | 'oneTimeTasks'
+  | 'selectedTaskId'
+  | 'showDetails'
+  | 'onDragActiveChange'
+  | 'onReorderOneTime'
+  | 'onSelect'
+  | 'onComplete'
+  | 'onUncomplete'
+  | 'onEdit'
+  | 'onDelete'
+  | 'onRequestChangeDate'
+  | 'onRequestDelete'
+>) {
+  return (
+    <ReorderableTaskList
+      tasks={oneTimeTasks}
+      enabled={true}
+      onDragActiveChange={onDragActiveChange}
+      onReorder={onReorderOneTime}
+      renderRow={(t, dragProps) => (
+        <TaskCard
+          key={t.id}
+          task={t}
+          selected={selectedTaskId === t.id}
+          showDetails={showDetails}
+          onSelect={onSelect}
+          onComplete={onComplete}
+          onUncomplete={onUncomplete}
+          onEdit={onEdit}
+          onDelete={onDelete}
+          onRequestChangeDate={onRequestChangeDate}
+          onRequestDelete={onRequestDelete}
+          {...dragProps}
+        />
+      )}
+    />
+  );
+}
+
+/**
+ * Collapsible Recurring (approximate window) and One-Time (undated) sections shared between
+ * the standalone Tasks view and the inline Calendar undated feed.
+ */
+export function OffCalendarTaskSections({
+  periodicTasks,
+  oneTimeTasks,
+  showDetails,
+  collapsedGroups,
+  periodicGroupId = 'tasks-periodic',
+  oneTimeGroupId = 'tasks-onetime',
+  selectedTaskId = null,
+  surfaceClassName,
+  onToggleGroup,
+  onReorderOneTime,
+  onDragActiveChange,
+  onSelect,
+  onComplete,
+  onUncomplete,
+  onEdit,
+  onDelete,
+  onRequestChangeDate,
+  onRequestLogDate,
+  onRequestDelete,
+}: OffCalendarTaskSectionsProps) {
+  return (
+    <>
+      {periodicTasks.length > 0 && (
+        <section aria-label="Recurring">
+          <TaskGroupHeader
+            label="Recurring"
+            count={periodicTasks.length}
+            collapsed={!!collapsedGroups[periodicGroupId]}
+            onToggle={() => onToggleGroup(periodicGroupId)}
+            sticky={false}
+            bgClassName={surfaceClassName}
+          />
+          {!collapsedGroups[periodicGroupId] &&
+            renderPeriodicTasks({
+              periodicTasks,
+              selectedTaskId,
+              showDetails,
+              onSelect,
+              onComplete,
+              onUncomplete,
+              onEdit,
+              onDelete,
+              onRequestLogDate,
+              onRequestDelete,
+            })}
+        </section>
+      )}
+
+      {oneTimeTasks.length > 0 && (
+        <section aria-label="One-Time">
+          <TaskGroupHeader
+            label="One-Time"
+            count={oneTimeTasks.length}
+            collapsed={!!collapsedGroups[oneTimeGroupId]}
+            onToggle={() => onToggleGroup(oneTimeGroupId)}
+            sticky={false}
+            bgClassName={surfaceClassName}
+          />
+          {!collapsedGroups[oneTimeGroupId] &&
+            renderOneTimeTasks({
+              oneTimeTasks,
+              selectedTaskId,
+              showDetails,
+              onDragActiveChange,
+              onReorderOneTime,
+              onSelect,
+              onComplete,
+              onUncomplete,
+              onEdit,
+              onDelete,
+              onRequestChangeDate,
+              onRequestDelete,
+            })}
+        </section>
+      )}
+    </>
+  );
 }
 
 /**
@@ -53,48 +237,6 @@ export function TasksView({
   const useTwoColumns =
     layoutMode === 'two-column' && periodicTasks.length > 0 && oneTimeTasks.length > 0;
 
-  const renderPeriodicList = () =>
-    periodicTasks.map((t) => (
-      <TaskCard
-        key={t.id}
-        task={t}
-        selected={selectedTaskId === t.id}
-        showDetails={showDetails}
-        onSelect={onSelect}
-        onComplete={onComplete}
-        onUncomplete={onUncomplete}
-        onEdit={onEdit}
-        onDelete={onDelete}
-        onRequestLogDate={onRequestLogDate}
-        onRequestDelete={onRequestDelete}
-      />
-    ));
-
-  const renderOneTimeList = () => (
-    <ReorderableTaskList
-      tasks={oneTimeTasks}
-      enabled={true}
-      onDragActiveChange={onDragActiveChange}
-      onReorder={onReorderOneTime}
-      renderRow={(t, dragProps) => (
-        <TaskCard
-          key={t.id}
-          task={t}
-          selected={selectedTaskId === t.id}
-          showDetails={showDetails}
-          onSelect={onSelect}
-          onComplete={onComplete}
-          onUncomplete={onUncomplete}
-          onEdit={onEdit}
-          onDelete={onDelete}
-          onRequestChangeDate={onRequestChangeDate}
-          onRequestDelete={onRequestDelete}
-          {...dragProps}
-        />
-      )}
-    />
-  );
-
   if (useTwoColumns) {
     return (
       <div
@@ -117,7 +259,19 @@ export function TasksView({
             data-task-scroll-container="true"
             className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain tt-scroll-stable px-3 sm:px-4 pb-20 desktop:pb-6"
           >
-            {!collapsedGroups['tasks-periodic'] && renderPeriodicList()}
+            {!collapsedGroups['tasks-periodic'] &&
+              renderPeriodicTasks({
+                periodicTasks,
+                selectedTaskId,
+                showDetails,
+                onSelect,
+                onComplete,
+                onUncomplete,
+                onEdit,
+                onDelete,
+                onRequestLogDate,
+                onRequestDelete,
+              })}
           </div>
         </section>
 
@@ -136,7 +290,21 @@ export function TasksView({
             data-task-scroll-container="true"
             className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain tt-scroll-stable px-3 sm:px-4 pb-20 desktop:pb-6"
           >
-            {!collapsedGroups['tasks-onetime'] && renderOneTimeList()}
+            {!collapsedGroups['tasks-onetime'] &&
+              renderOneTimeTasks({
+                oneTimeTasks,
+                selectedTaskId,
+                showDetails,
+                onDragActiveChange,
+                onReorderOneTime,
+                onSelect,
+                onComplete,
+                onUncomplete,
+                onEdit,
+                onDelete,
+                onRequestChangeDate,
+                onRequestDelete,
+              })}
           </div>
         </section>
       </div>
@@ -154,33 +322,25 @@ export function TasksView({
         <p className="text-sm text-tt-muted px-4 py-12 text-center">No undated or periodic tasks due</p>
       ) : (
         <div className={layoutMode === 'two-column' ? 'max-w-3xl mx-auto w-full space-y-2' : 'space-y-2'}>
-          {periodicTasks.length > 0 && (
-            <section aria-label="Recurring">
-              <TaskGroupHeader
-                label="Recurring"
-                count={periodicTasks.length}
-                collapsed={!!collapsedGroups['tasks-periodic']}
-                onToggle={() => onToggleGroup('tasks-periodic')}
-                sticky={false}
-                bgClassName={surfaceClassName}
-              />
-              {!collapsedGroups['tasks-periodic'] && renderPeriodicList()}
-            </section>
-          )}
-
-          {oneTimeTasks.length > 0 && (
-            <section aria-label="One-Time">
-              <TaskGroupHeader
-                label="One-Time"
-                count={oneTimeTasks.length}
-                collapsed={!!collapsedGroups['tasks-onetime']}
-                onToggle={() => onToggleGroup('tasks-onetime')}
-                sticky={false}
-                bgClassName={surfaceClassName}
-              />
-              {!collapsedGroups['tasks-onetime'] && renderOneTimeList()}
-            </section>
-          )}
+          <OffCalendarTaskSections
+            periodicTasks={periodicTasks}
+            oneTimeTasks={oneTimeTasks}
+            showDetails={showDetails}
+            collapsedGroups={collapsedGroups}
+            selectedTaskId={selectedTaskId}
+            surfaceClassName={surfaceClassName}
+            onToggleGroup={onToggleGroup}
+            onReorderOneTime={onReorderOneTime}
+            onDragActiveChange={onDragActiveChange}
+            onSelect={onSelect}
+            onComplete={onComplete}
+            onUncomplete={onUncomplete}
+            onEdit={onEdit}
+            onDelete={onDelete}
+            onRequestChangeDate={onRequestChangeDate}
+            onRequestLogDate={onRequestLogDate}
+            onRequestDelete={onRequestDelete}
+          />
         </div>
       )}
     </div>

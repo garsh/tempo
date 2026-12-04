@@ -317,6 +317,68 @@ export function saveStoredCalendarCompletedCollapsed(
   }
 }
 
+export const CALENDAR_COLLAPSED_SECTIONS_STORAGE_KEY = 'tempo_calendar_collapsed_sections';
+
+export type PersistedCalendarSectionKey =
+  | 'cal-overdue'
+  | 'cal-day'
+  | 'cal-undated-periodic'
+  | 'cal-undated-onetime';
+
+const PERSISTED_CALENDAR_SECTION_KEYS: readonly PersistedCalendarSectionKey[] = [
+  'cal-overdue',
+  'cal-day',
+  'cal-undated-periodic',
+  'cal-undated-onetime',
+];
+
+/**
+ * Reads persisted collapsed states for Calendar sections (excluding Completed, which has its own key).
+ */
+export function readStoredCalendarCollapsedSections(
+  storage?: Pick<Storage, 'getItem'>
+): Partial<Record<PersistedCalendarSectionKey, boolean>> {
+  try {
+    const s = storage ?? (typeof localStorage !== 'undefined' ? localStorage : undefined);
+    const raw = s?.getItem(CALENDAR_COLLAPSED_SECTIONS_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object') return {};
+    const record = parsed as Record<string, unknown>;
+    const result: Partial<Record<PersistedCalendarSectionKey, boolean>> = {};
+    for (const key of PERSISTED_CALENDAR_SECTION_KEYS) {
+      if (record[key] === true) {
+        result[key] = true;
+      }
+    }
+    return result;
+  } catch {
+    /* ignore storage/parse errors */
+  }
+  return {};
+}
+
+/**
+ * Persists collapsed states for Calendar sections (excluding Completed, which has its own key).
+ */
+export function saveStoredCalendarCollapsedSections(
+  collapsed: Record<string, boolean>,
+  storage?: Pick<Storage, 'setItem'>
+): void {
+  try {
+    const s = storage ?? (typeof localStorage !== 'undefined' ? localStorage : undefined);
+    const payload: Partial<Record<PersistedCalendarSectionKey, boolean>> = {};
+    for (const key of PERSISTED_CALENDAR_SECTION_KEYS) {
+      if (collapsed[key]) {
+        payload[key] = true;
+      }
+    }
+    s?.setItem(CALENDAR_COLLAPSED_SECTIONS_STORAGE_KEY, JSON.stringify(payload));
+  } catch {
+    /* ignore storage errors */
+  }
+}
+
 export type CalendarSwipeEvent =
   | { phase: 'drag'; progress: number }
   | { phase: 'snap'; target: -1 | 0 | 1; durationMs: number }
