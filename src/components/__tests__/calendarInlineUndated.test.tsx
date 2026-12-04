@@ -170,9 +170,9 @@ function stubMatchMedia(predicate: (query: string) => boolean) {
 
 function findMenuItem(container: HTMLElement, text: string): HTMLButtonElement | null {
   return (
-    Array.from(container.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]')).find((btn) =>
-      btn.textContent?.includes(text)
-    ) ?? null
+    Array.from(
+      container.querySelectorAll<HTMLButtonElement>('button[role="menuitem"], button[role="menuitemcheckbox"]')
+    ).find((btn) => btn.textContent?.includes(text)) ?? null
   );
 }
 
@@ -253,9 +253,10 @@ describe('inline undated tasks in non-wide Calendar views', () => {
     expect(overflowMenuButton).not.toBeNull();
     act(() => overflowMenuButton!.click());
 
-    const showUndatedOption = findMenuItem(view.container, 'Show Undated');
-    expect(showUndatedOption).not.toBeNull();
-    act(() => showUndatedOption!.click());
+    const undatedOption = findMenuItem(view.container, 'Undated');
+    expect(undatedOption).not.toBeNull();
+    expect(undatedOption?.getAttribute('aria-checked')).toBe('false');
+    act(() => undatedOption!.click());
 
     const savedPrefs = JSON.parse(localStorage.getItem(PREFS_STORAGE_KEY) ?? '{}');
     expect(savedPrefs.showUndatedInCalendar).toBe(true);
@@ -280,9 +281,10 @@ describe('inline undated tasks in non-wide Calendar views', () => {
     expect(overflowMenuButton2).not.toBeNull();
     act(() => overflowMenuButton2!.click());
 
-    const hideUndatedOption = findMenuItem(view2.container, 'Hide Undated');
-    expect(hideUndatedOption).not.toBeNull();
-    act(() => hideUndatedOption!.click());
+    const undatedOption2 = findMenuItem(view2.container, 'Undated');
+    expect(undatedOption2).not.toBeNull();
+    expect(undatedOption2?.getAttribute('aria-checked')).toBe('true');
+    act(() => undatedOption2!.click());
 
     expect(view2.container.querySelector('[data-testid="calendar-inline-undated"]')).toBeNull();
     expect(JSON.parse(localStorage.getItem(PREFS_STORAGE_KEY) ?? '{}').showUndatedInCalendar).toBe(false);
@@ -448,7 +450,7 @@ describe('inline undated tasks in non-wide Calendar views', () => {
       const moreBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="More options"]');
       expect(moreBtn).not.toBeNull();
       act(() => moreBtn!.click());
-      expect(findMenuItem(view.container, 'Hide Undated')).not.toBeNull();
+      expect(findMenuItem(view.container, 'Undated')?.getAttribute('aria-checked')).toBe('true');
 
       view.unmount();
     }
@@ -469,7 +471,6 @@ describe('inline undated tasks in non-wide Calendar views', () => {
     const moreBtn = wideView.container.querySelector<HTMLButtonElement>('button[aria-label="More options"]');
     expect(moreBtn).not.toBeNull();
     act(() => moreBtn!.click());
-    expect(findMenuItem(wideView.container, 'Show Undated')).toBeNull();
-    expect(findMenuItem(wideView.container, 'Hide Undated')).toBeNull();
+    expect(findMenuItem(wideView.container, 'Undated')).toBeNull();
   });
 });

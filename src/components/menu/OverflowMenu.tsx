@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { ListChecks, RefreshCw, Search, Settings, Undo2 } from 'lucide-react';
+import { Check, ListChecks, RefreshCw, Search, Settings, Undo2 } from 'lucide-react';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { handleMenuArrowKeyDown } from './useAnchoredMenu';
 
@@ -12,6 +12,7 @@ const ICON = {
   strokeWidth: 1.6,
   strokeLinecap: 'round',
   strokeLinejoin: 'round',
+  className: 'shrink-0',
   'aria-hidden': true,
 } as const;
 
@@ -24,7 +25,7 @@ function DetailsIcon() {
   );
 }
 
-function HideCompletedIcon() {
+function CompletedIcon() {
   return (
     <svg {...ICON}>
       <path d="M17 9.5V5a2.5 2.5 0 0 0-2.5-2.5h-9A2.5 2.5 0 0 0 3 5v9a2.5 2.5 0 0 0 2.5 2.5H10" />
@@ -54,6 +55,21 @@ function UpdateAppIcon() {
   );
 }
 
+function MenuCheckbox({ checked }: { checked: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`w-[18px] h-[18px] rounded-[4px] border-[1.5px] flex items-center justify-center shrink-0 transition-colors ${
+        checked
+          ? 'border-tt-blue bg-tt-blue text-white'
+          : 'border-tt-muted bg-transparent'
+      }`}
+    >
+      {checked && <Check className="w-3.5 h-3.5" strokeWidth={2.8} />}
+    </span>
+  );
+}
+
 interface OverflowMenuProps {
   open: boolean;
   /** Bounding rect of the ⋮ button the card anchors to. */
@@ -80,7 +96,7 @@ interface OverflowMenuProps {
 
 /**
  * Three-dot "⋮" menu: rounded card anchored to the button.
- * Show/Hide Details · Hide/Show Completed · Show/Hide Overdue ·
+ * Details · Completed · Overdue · Undated ·
  * Undo · Update App · Settings.
  */
 export function OverflowMenu(props: OverflowMenuProps) {
@@ -111,7 +127,9 @@ export function OverflowMenu(props: OverflowMenuProps) {
           returnFocusRef.current = active;
         }
       }
-      cardRef.current?.querySelector<HTMLElement>('[role="menuitem"]:not([disabled])')?.focus({ preventScroll: true });
+      cardRef.current
+        ?.querySelector<HTMLElement>('[role="menuitem"]:not([disabled]), [role="menuitemcheckbox"]:not([disabled])')
+        ?.focus({ preventScroll: true });
     }
   }, [open]);
 
@@ -154,29 +172,52 @@ export function OverflowMenu(props: OverflowMenuProps) {
             Recurring
           </button>
         )}
-        <button type="button" role="menuitem" className={row} onClick={act(props.onToggleDetails)}>
+        <button
+          type="button"
+          role="menuitemcheckbox"
+          aria-checked={props.showDetails}
+          className={row}
+          onClick={act(props.onToggleDetails)}
+        >
           <DetailsIcon />
-          {props.showDetails ? 'Hide Details' : 'Show Details'}
+          <span className="flex-1 truncate min-w-0">Details</span>
+          <MenuCheckbox checked={props.showDetails} />
         </button>
         {props.showCalendarToggles !== false && (
           <>
-            <button type="button" role="menuitem" className={row} onClick={act(props.onToggleHideCompleted)}>
-              <HideCompletedIcon />
-              {props.hideCompleted ? 'Show Completed' : 'Hide Completed'}
+            <button
+              type="button"
+              role="menuitemcheckbox"
+              aria-checked={!props.hideCompleted}
+              className={row}
+              onClick={act(props.onToggleHideCompleted)}
+            >
+              <CompletedIcon />
+              <span className="flex-1 truncate min-w-0">Completed</span>
+              <MenuCheckbox checked={!props.hideCompleted} />
             </button>
-            <button type="button" role="menuitem" className={row} onClick={act(props.onToggleShowOverdue)}>
+            <button
+              type="button"
+              role="menuitemcheckbox"
+              aria-checked={props.showOverdue}
+              className={row}
+              onClick={act(props.onToggleShowOverdue)}
+            >
               <OverdueIcon />
-              {props.showOverdue ? 'Hide Overdue' : 'Show Overdue'}
+              <span className="flex-1 truncate min-w-0">Overdue</span>
+              <MenuCheckbox checked={props.showOverdue} />
             </button>
             {props.showUndatedToggle && props.onToggleShowUndatedInCalendar && (
               <button
                 type="button"
-                role="menuitem"
+                role="menuitemcheckbox"
+                aria-checked={Boolean(props.showUndatedInCalendar)}
                 className={row}
                 onClick={act(props.onToggleShowUndatedInCalendar)}
               >
                 <ListChecks className="w-5 h-5 shrink-0" strokeWidth={1.8} />
-                {props.showUndatedInCalendar ? 'Hide Undated' : 'Show Undated'}
+                <span className="flex-1 truncate min-w-0">Undated</span>
+                <MenuCheckbox checked={Boolean(props.showUndatedInCalendar)} />
               </button>
             )}
           </>

@@ -169,9 +169,9 @@ function findCompletedHeader(container: HTMLElement): HTMLButtonElement | null {
 
 function findMenuItem(container: HTMLElement, text: string): HTMLButtonElement | null {
   return (
-    Array.from(container.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]')).find((btn) =>
-      btn.textContent?.includes(text)
-    ) ?? null
+    Array.from(
+      container.querySelectorAll<HTMLButtonElement>('button[role="menuitem"], button[role="menuitemcheckbox"]')
+    ).find((btn) => btn.textContent?.includes(text)) ?? null
   );
 }
 
@@ -284,9 +284,10 @@ describe('completed tasks visibility persistence across refreshes/reopens', () =
     expect(overflowMenuButton).not.toBeNull();
     act(() => overflowMenuButton!.click());
 
-    const hideCompletedOption = findMenuItem(view1.container, 'Hide Completed');
-    expect(hideCompletedOption).not.toBeNull();
-    act(() => hideCompletedOption!.click());
+    const completedOption = findMenuItem(view1.container, 'Completed');
+    expect(completedOption).not.toBeNull();
+    expect(completedOption?.getAttribute('aria-checked')).toBe('true');
+    act(() => completedOption!.click());
 
     const savedPrefs = JSON.parse(localStorage.getItem(PREFS_STORAGE_KEY) ?? '{}') as { hideCompleted?: boolean };
     expect(savedPrefs.hideCompleted).toBe(true);
@@ -306,6 +307,8 @@ describe('completed tasks visibility persistence across refreshes/reopens', () =
     const overflowMenuButton2 = view2.container.querySelector<HTMLButtonElement>('button[aria-label="More options"]');
     expect(overflowMenuButton2).not.toBeNull();
     act(() => overflowMenuButton2!.click());
-    expect(findMenuItem(view2.container, 'Show Completed')).not.toBeNull();
+    const completedOption2 = findMenuItem(view2.container, 'Completed');
+    expect(completedOption2).not.toBeNull();
+    expect(completedOption2?.getAttribute('aria-checked')).toBe('false');
   });
 });
