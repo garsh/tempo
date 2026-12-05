@@ -281,6 +281,8 @@ describe('QuickAddSheet recurrence UI', () => {
     const minInput = view.container.querySelector<HTMLInputElement>('#repeat-min-input')!;
     const maxInput = view.container.querySelector<HTMLInputElement>('#repeat-max-input')!;
     const unitSelect = view.container.querySelector<HTMLSelectElement>('#repeat-unit-select')!;
+    expect(minInput.value).toBe('');
+    expect(maxInput.value).toBe('');
     act(() => {
       const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
       setter?.call(minInput, '7');
@@ -864,5 +866,174 @@ describe('QuickAddSheet recurrence UI', () => {
       localStorage.removeItem(PREFS_STORAGE_KEY);
       resetPrefsCache();
     }
+  });
+
+  it('leaves Min and Max empty when creating a new Approximately task and preserves empty fields on blur', async () => {
+    const setTA = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')?.set;
+    const setInput = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+    const blurInput = (el: HTMLInputElement) => {
+      el.focus();
+      el.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      el.blur();
+    };
+
+    for (const defaultDueAt of [null, '2026-06-20'] as const) {
+      const onSave = vi.fn();
+      const view = mount(
+        <QuickAddSheet
+          isOpen={true}
+          onSave={onSave}
+          onClose={vi.fn()}
+          defaultDueAt={defaultDueAt}
+        />
+      );
+
+      const titleInput = view.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Routine title"]')!;
+      act(() => {
+        setTA?.call(titleInput, 'Flush water heater');
+        titleInput.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+
+      openRepeatChoice(view.container, 'Approximately');
+      const minInput = view.container.querySelector<HTMLInputElement>('#repeat-min-input')!;
+      const maxInput = view.container.querySelector<HTMLInputElement>('#repeat-max-input')!;
+      expect(minInput.value).toBe('');
+      expect(maxInput.value).toBe('');
+
+      // Blurring empty Min and Max keeps both empty
+      act(() => {
+        blurInput(minInput);
+        blurInput(maxInput);
+      });
+      expect(minInput.value).toBe('');
+      expect(maxInput.value).toBe('');
+
+      // Typing Min and blurring Min does not auto-fill empty Max
+      act(() => {
+        setInput?.call(minInput, '7');
+        minInput.dispatchEvent(new Event('input', { bubbles: true }));
+        blurInput(minInput);
+      });
+      expect(minInput.value).toBe('7');
+      expect(maxInput.value).toBe('');
+
+      // Typing Max and submitting saves both values
+      act(() => {
+        setInput?.call(maxInput, '10');
+        maxInput.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      await act(async () => {
+        view.container.querySelector<HTMLButtonElement>('button[aria-label="Create routine"]')!.click();
+      });
+
+      expect(onSave).toHaveBeenCalledTimes(1);
+      expect(onSave.mock.calls[0][0].recurrence).toEqual({
+        type: 'after_completion',
+        intervalValue: 7,
+        maxIntervalValue: 10,
+        intervalUnit: defaultDueAt === null ? 'weeks' : 'days',
+        endOnDate: null,
+      });
+
+      view.unmount();
+    }
+  });
+
+  it('handles submitting a new Approximately task with only Min or only Max filled', async () => {
+    const setTA = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')?.set;
+    const setInput = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+
+    // Only Min filled -> maxIntervalValue matches Min
+    const onSaveMinOnly = vi.fn();
+    const viewMinOnly = mount(
+      <QuickAddSheet isOpen={true} onSave={onSaveMinOnly} onClose={vi.fn()} defaultDueAt={null} />
+    );
+    act(() => {
+      const titleInput = viewMinOnly.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Routine title"]')!;
+      setTA?.call(titleInput, 'Only min');
+      titleInput.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    openRepeatChoice(viewMinOnly.container, 'Approximately');
+    act(() => {
+      const minInput = viewMinOnly.container.querySelector<HTMLInputElement>('#repeat-min-input')!;
+      setInput?.call(minInput, '7');
+      minInput.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => {
+      viewMinOnly.container.querySelector<HTMLButtonElement>('button[aria-label="Create routine"]')!.click();
+    });
+    expect(onSaveMinOnly.mock.calls[0][0].recurrence).toEqual({
+      type: 'after_completion',
+      intervalValue: 7,
+      maxIntervalValue: 7,
+      intervalUnit: 'weeks',
+      endOnDate: null,
+    });
+    viewMinOnly.unmount();
+
+    // Only Max filled -> intervalValue falls back to 1
+    const onSaveMaxOnly = vi.fn();
+    const viewMaxOnly = mount(
+      <QuickAddSheet isOpen={true} onSave={onSaveMaxOnly} onClose={vi.fn()} defaultDueAt={null} />
+    );
+    act(() => {
+      const titleInput = viewMaxOnly.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Routine title"]')!;
+      setTA?.call(titleInput, 'Only max');
+      titleInput.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    openRepeatChoice(viewMaxOnly.container, 'Approximately');
+    act(() => {
+      const maxInput = viewMaxOnly.container.querySelector<HTMLInputElement>('#repeat-max-input')!;
+      setInput?.call(maxInput, '10');
+      maxInput.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => {
+      viewMaxOnly.container.querySelector<HTMLButtonElement>('button[aria-label="Create routine"]')!.click();
+    });
+    expect(onSaveMaxOnly.mock.calls[0][0].recurrence).toEqual({
+      type: 'after_completion',
+      intervalValue: 1,
+      maxIntervalValue: 10,
+      intervalUnit: 'weeks',
+      endOnDate: null,
+    });
+    viewMaxOnly.unmount();
+  });
+
+  it('restores Fixed interval input to 1 when switching from unfilled Approximately and keeps existing Approximately task prefilled when editing', () => {
+    const newView = mount(
+      <QuickAddSheet isOpen={true} onSave={vi.fn()} onClose={vi.fn()} defaultDueAt={null} />
+    );
+    openRepeatChoice(newView.container, 'Approximately');
+    expect(newView.container.querySelector<HTMLInputElement>('#repeat-min-input')!.value).toBe('');
+    openRepeatChoice(newView.container, 'On fixed interval');
+    expect(newView.container.querySelector<HTMLInputElement>('#repeat-interval-input')!.value).toBe('1');
+    newView.unmount();
+
+    const existingApprox: Task = {
+      id: 'approx-edit-1',
+      title: 'Vacuum rugs',
+      dueAt: null,
+      createdAt: 1000,
+      updatedAt: 1000,
+      completionHistory: [],
+      recurrence: {
+        type: 'after_completion',
+        intervalValue: 5,
+        maxIntervalValue: 7,
+        intervalUnit: 'days',
+      },
+    };
+    const editView = mount(
+      <QuickAddSheet
+        isOpen={true}
+        onSave={vi.fn()}
+        onClose={vi.fn()}
+        initialTask={existingApprox}
+      />
+    );
+    expect(editView.container.querySelector<HTMLInputElement>('#repeat-min-input')!.value).toBe('5');
+    expect(editView.container.querySelector<HTMLInputElement>('#repeat-max-input')!.value).toBe('7');
+    editView.unmount();
   });
 });

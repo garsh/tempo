@@ -73,7 +73,6 @@ export function RepeatPanel({
   recurrenceType,
   intervalValue,
   setIntervalValue,
-  maxIntervalValue,
   setMaxIntervalValue,
   minInput,
   setMinInput,
@@ -566,6 +565,7 @@ export function RepeatPanel({
                     <input
                       id="repeat-min-input"
                       type="number"
+                      inputMode="numeric"
                       min="1"
                       max="999"
                       value={minInput}
@@ -578,10 +578,19 @@ export function RepeatPanel({
                         }
                       }}
                       onBlur={() => {
-                        setMinInput(String(intervalValue));
-                        if (maxIntervalValue < intervalValue) {
-                          setMaxIntervalValue(intervalValue);
-                          setMaxInput(String(intervalValue));
+                        const trimmed = minInput.trim();
+                        if (!trimmed) return;
+                        const n = parseInt(trimmed, 10);
+                        const clampedMin = Number.isNaN(n) ? 1 : Math.min(999, Math.max(1, n));
+                        setIntervalValue(clampedMin);
+                        setMinInput(String(clampedMin));
+                        const maxTrimmed = maxInput.trim();
+                        if (maxTrimmed) {
+                          const maxNum = parseInt(maxTrimmed, 10);
+                          if (Number.isNaN(maxNum) || maxNum < clampedMin) {
+                            setMaxIntervalValue(clampedMin);
+                            setMaxInput(String(clampedMin));
+                          }
                         }
                       }}
                       className="w-full h-11 sm:h-12 px-3 bg-tt-elevated border border-tt-border rounded-xl text-tt-text text-lg sm:text-xl font-bold outline-none focus:border-tt-blue focus:ring-1 focus:ring-tt-blue transition-colors"
@@ -597,7 +606,8 @@ export function RepeatPanel({
                     <input
                       id="repeat-max-input"
                       type="number"
-                      min={intervalValue}
+                      inputMode="numeric"
+                      min={minInput.trim() ? intervalValue : 1}
                       max="999"
                       value={maxInput}
                       onChange={(e) => {
@@ -605,11 +615,16 @@ export function RepeatPanel({
                         setMaxInput(v);
                         const n = parseInt(v, 10);
                         if (!Number.isNaN(n) && n >= 1) {
-                          setMaxIntervalValue(Math.min(999, Math.max(intervalValue, n)));
+                          const floor = minInput.trim() ? intervalValue : 1;
+                          setMaxIntervalValue(Math.min(999, Math.max(floor, n)));
                         }
                       }}
                       onBlur={() => {
-                        const clamped = Math.max(intervalValue, maxIntervalValue);
+                        const trimmed = maxInput.trim();
+                        if (!trimmed) return;
+                        const n = parseInt(trimmed, 10);
+                        const floor = minInput.trim() ? intervalValue : 1;
+                        const clamped = Number.isNaN(n) ? floor : Math.min(999, Math.max(floor, n));
                         setMaxIntervalValue(clamped);
                         setMaxInput(String(clamped));
                       }}

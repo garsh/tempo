@@ -108,7 +108,7 @@ export function QuickAddSheet({
   const [intervalValue, setIntervalValue] = useState(1);
   const [maxIntervalValue, setMaxIntervalValue] = useState(2);
   const [minInput, setMinInput] = useState('1');
-  const [maxInput, setMaxInput] = useState('2');
+  const [maxInput, setMaxInput] = useState('');
   const [intervalUnit, setIntervalUnit] = useState<IntervalUnit>('days');
   const [weekdays, setWeekdays] = useState<Weekday[]>([]);
   const [useMonthDay, setUseMonthDay] = useState(false);
@@ -189,7 +189,7 @@ export function QuickAddSheet({
     setIntervalValue(1);
     setMaxIntervalValue(2);
     setMinInput('1');
-    setMaxInput('2');
+    setMaxInput('');
     setIntervalUnit('days');
     setWeekdays([]);
     setUseMonthDay(false);
@@ -249,7 +249,7 @@ export function QuickAddSheet({
           setIntervalValue(1);
           setMaxIntervalValue(2);
           setMinInput('1');
-          setMaxInput('2');
+          setMaxInput('');
           setIntervalUnit('years');
           setWeekdays([]);
           setUseMonthDay(false);
@@ -321,7 +321,7 @@ export function QuickAddSheet({
         setIntervalValue(1);
         setMaxIntervalValue(2);
         setMinInput('1');
-        setMaxInput('2');
+        setMaxInput('');
         setIntervalUnit('days');
         setWeekdays([]);
         setUseMonthDay(false);
@@ -450,6 +450,9 @@ export function QuickAddSheet({
     setIsRecurring(true);
     setRecurrenceType('fixed_interval');
     setPanel('repeat');
+    if (minInput.trim() === '') {
+      setMinInput(String(intervalValue));
+    }
     if (wasWindow || !dueAt) {
       const anchorStr = latestHistoryDateStr ?? initialLastDoneDate;
       if (anchorStr) {
@@ -466,6 +469,7 @@ export function QuickAddSheet({
   const handleSelectApproximate = () => {
     const wasOff = !isRecurring;
     const entering = wasOff || recurrenceType !== 'after_completion';
+    const isNewApprox = !initialTask?.recurrence || initialTask.recurrence.type === 'annual_window';
     const carriedDate = dueAt ? getDueDatePart(dueAt) || null : null;
     setIsRecurring(true);
     setRecurrenceType('after_completion');
@@ -478,16 +482,22 @@ export function QuickAddSheet({
     if (entering && localHistory.length === 0 && !initialLastDoneDate) {
       setFirstOpenDate((current) => carriedDate ?? current ?? todayStr);
     }
-    if (wasOff && dueAt == null && intervalValue === 1 && intervalUnit === 'days') {
-      setIntervalValue(1);
-      setMaxIntervalValue(2);
-      setMinInput('1');
-      setMaxInput('2');
-      setIntervalUnit('weeks');
-    } else {
-      const clampedMax = Math.max(intervalValue, maxIntervalValue);
-      setMaxIntervalValue(clampedMax);
-      setMaxInput(String(clampedMax));
+    if (entering) {
+      if (wasOff && dueAt == null && intervalValue === 1 && intervalUnit === 'days') {
+        setIntervalUnit('weeks');
+      }
+      if (isNewApprox && (wasOff || maxInput === '')) {
+        setIntervalValue(1);
+        setMaxIntervalValue(2);
+        setMinInput('');
+        setMaxInput('');
+      } else {
+        const clampedMax = Math.max(intervalValue, maxIntervalValue);
+        setMaxIntervalValue(clampedMax);
+        if (!isNewApprox || maxInput.trim() !== '') {
+          setMaxInput(String(clampedMax));
+        }
+      }
     }
   };
 
@@ -514,7 +524,6 @@ export function QuickAddSheet({
     try {
       let recurrence: RecurrenceRule | null = null;
       const safeMin = Math.min(999, Math.max(1, intervalValue));
-      const safeMax = Math.min(999, Math.max(safeMin, maxIntervalValue));
 
       if (isRecurring) {
         let parsedEndOnDate: string | null = null;
@@ -538,10 +547,20 @@ export function QuickAddSheet({
             endOnDate: parsedEndOnDate,
           };
         } else if (recurrenceType === 'after_completion') {
+          const parsedMin = parseInt(minInput.trim(), 10);
+          const hasMin = !Number.isNaN(parsedMin) && parsedMin >= 1;
+          const parsedMax = parseInt(maxInput.trim(), 10);
+          const hasMax = !Number.isNaN(parsedMax) && parsedMax >= 1;
+          const approxMin = hasMin ? Math.min(999, parsedMin) : 1;
+          const approxMax = hasMax
+            ? Math.min(999, Math.max(approxMin, parsedMax))
+            : hasMin
+              ? approxMin
+              : 2;
           recurrence = {
             type: 'after_completion',
-            intervalValue: safeMin,
-            maxIntervalValue: safeMax,
+            intervalValue: approxMin,
+            maxIntervalValue: approxMax,
             intervalUnit,
             endOnDate: parsedEndOnDate,
           };
