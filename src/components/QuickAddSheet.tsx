@@ -466,6 +466,7 @@ export function QuickAddSheet({
   const handleSelectApproximate = () => {
     const wasOff = !isRecurring;
     const entering = wasOff || recurrenceType !== 'after_completion';
+    const carriedDate = dueAt ? getDueDatePart(dueAt) || null : null;
     setIsRecurring(true);
     setRecurrenceType('after_completion');
     setPanel('repeat');
@@ -475,7 +476,7 @@ export function QuickAddSheet({
       setEndAfterCount('');
     }
     if (entering && localHistory.length === 0 && !initialLastDoneDate) {
-      setFirstOpenDate((current) => current ?? todayStr);
+      setFirstOpenDate((current) => carriedDate ?? current ?? todayStr);
     }
     if (wasOff && dueAt == null && intervalValue === 1 && intervalUnit === 'days') {
       setIntervalValue(1);

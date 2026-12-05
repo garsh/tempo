@@ -390,6 +390,124 @@ describe('QuickAddSheet recurrence UI', () => {
     view.unmount();
   });
 
+  it('keeps a non-today date picked before choosing Approximately as the starting date', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 5, 1, 12, 0));
+    const onSave = vi.fn();
+    const view = mount(
+      <QuickAddSheet isOpen={true} onSave={onSave} onClose={vi.fn()} defaultDueAt={null} />
+    );
+
+    const titleInput = view.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Routine title"]');
+    act(() => {
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')?.set;
+      setter?.call(titleInput, 'Replace filter');
+      titleInput!.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+    act(() => {
+      view.container.querySelector<HTMLButtonElement>('button[aria-label="Date"]')!.click();
+    });
+    const dateInput = view.container.querySelector<HTMLInputElement>('#date-choice-menu input[aria-label="Select"]')!;
+    act(() => {
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+      setter?.call(dateInput, '2026-06-15');
+      dateInput.dispatchEvent(new Event('input', { bubbles: true }));
+      dateInput.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+
+    openRepeatChoice(view.container, 'Approximately');
+    const startsBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Starts"]')!;
+    expect(startsBtn.textContent).toContain('Starts Jun 15');
+
+    const createBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Create routine"]')!;
+    await act(async () => {
+      createBtn.click();
+    });
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave.mock.calls[0][0].dueAt).toBeNull();
+    expect(onSave.mock.calls[0][0].firstOpenDate).toBe('2026-06-15');
+
+    view.unmount();
+  });
+
+  it('uses a non-today defaultDueAt as the starting date when choosing Approximately', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 5, 1, 12, 0));
+    const onSave = vi.fn();
+    const view = mount(
+      <QuickAddSheet isOpen={true} onSave={onSave} onClose={vi.fn()} defaultDueAt="2026-06-20" />
+    );
+
+    const titleInput = view.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Routine title"]');
+    act(() => {
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')?.set;
+      setter?.call(titleInput, 'Check salt');
+      titleInput!.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+    openRepeatChoice(view.container, 'Approximately');
+    const startsBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Starts"]')!;
+    expect(startsBtn.textContent).toContain('Starts Jun 20');
+
+    const createBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Create routine"]')!;
+    await act(async () => {
+      createBtn.click();
+    });
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave.mock.calls[0][0].dueAt).toBeNull();
+    expect(onSave.mock.calls[0][0].firstOpenDate).toBe('2026-06-20');
+
+    view.unmount();
+  });
+
+  it('updates firstOpenDate when switching Approximately -> Fixed -> new date -> Approximately', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 5, 1, 12, 0));
+    const onSave = vi.fn();
+    const view = mount(
+      <QuickAddSheet isOpen={true} onSave={onSave} onClose={vi.fn()} defaultDueAt={null} />
+    );
+
+    const titleInput = view.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Routine title"]');
+    act(() => {
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')?.set;
+      setter?.call(titleInput, 'Descale brewer');
+      titleInput!.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+    openRepeatChoice(view.container, 'Approximately');
+    expect(view.container.querySelector('button[aria-label="Starts"]')?.textContent).toContain('Starts Today');
+
+    openRepeatChoice(view.container, 'On fixed interval');
+    act(() => {
+      view.container.querySelector<HTMLButtonElement>('button[aria-label="Date"]')!.click();
+    });
+    const dateInput = view.container.querySelector<HTMLInputElement>('#date-choice-menu input[aria-label="Select"]')!;
+    act(() => {
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+      setter?.call(dateInput, '2026-06-25');
+      dateInput.dispatchEvent(new Event('input', { bubbles: true }));
+      dateInput.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+
+    openRepeatChoice(view.container, 'Approximately');
+    expect(view.container.querySelector('button[aria-label="Starts"]')?.textContent).toContain('Starts Jun 25');
+
+    const createBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Create routine"]')!;
+    await act(async () => {
+      createBtn.click();
+    });
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave.mock.calls[0][0].dueAt).toBeNull();
+    expect(onSave.mock.calls[0][0].firstOpenDate).toBe('2026-06-25');
+
+    view.unmount();
+  });
+
   it('preserves unsaved title and notes when defaultDueAt changes while open for a new routine (Item K)', () => {
     const view = mount(
       <QuickAddSheet
