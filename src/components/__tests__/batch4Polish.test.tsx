@@ -204,21 +204,19 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
     const sidebarView = mount(
       <DesktopSidebar
         wide={false}
-        activeNav="calendar"
-        tasksDotTone={null}
-        tasksCount={0}
+        activeNav="tasks"
         syncPhase="idle"
-        onSelectCalendar={vi.fn()}
         onSelectTasks={vi.fn()}
         onSelectRecurring={vi.fn()}
         onSelectSearch={vi.fn()}
         onNewTask={vi.fn()}
         onOpenShortcuts={vi.fn()}
+        onUpdateApp={vi.fn()}
         onOpenSettings={vi.fn()}
       />
     );
     mounted.push(sidebarView.unmount);
-    for (const label of ['New task', 'Calendar', 'Tasks', 'Recurring', 'Search', 'Shortcuts', 'Settings']) {
+    for (const label of ['New task', 'Tasks', 'Recurring', 'Search', 'Shortcuts', 'Update App', 'Settings']) {
       expect(sidebarView.container.querySelector(`button[aria-label="${label}"]`)).not.toBeNull();
     }
 

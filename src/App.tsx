@@ -97,23 +97,19 @@ import { InstallPrompt } from './components/InstallPrompt';
 import { SyncReconnectPrompt } from './components/SyncReconnectPrompt';
 import { UndoToast } from './components/ui/UndoToast';
 import { TaskGroupHeader } from './components/shell/TaskGroupHeader';
-import { DesktopSidebar } from './components/shell/DesktopSidebar';
+import { DesktopSidebar, type DesktopNavItem } from './components/shell/DesktopSidebar';
+import { NavigationDrawer, NavMenuButton, getSyncAttention } from './components/shell/NavigationDrawer';
 import { OverflowMenu } from './components/menu/OverflowMenu';
 import { TaskSearchView } from './components/search/TaskSearchView';
 import { OffCalendarTaskSections, TasksView } from './components/TasksView';
 import { RecurringTasksView } from './components/RecurringTasksView';
 import { triggerAppUpdate } from './components/PwaUpdatePrompt';
 import {
-  ArrowUpRight,
-  Calendar,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ListChecks,
   MoreVertical,
   Plus,
-  RefreshCw,
-  Search,
 } from 'lucide-react';
 
 const EMPTY_TASKS: Task[] = [];
@@ -137,7 +133,8 @@ export function App() {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeView, setActiveView] = useState<ActiveMainView>(readStoredActiveView);
-  const [isRecurringOpen, setIsRecurringOpen] = useState(false);
+  const [isNavDrawerOpen, setIsNavDrawerOpen] = useState(false);
+  const [prefs, updatePrefs] = usePrefs();
   const {
     undoToast,
     pendingUndo,
@@ -184,8 +181,18 @@ export function App() {
   const effectiveExpanded = layout.isSplit ? true : calExpanded;
   const calendarRowHeight = layout.isCompactLandscape ? 32 : layout.isDesktop ? 42 : undefined;
   const isThreePaneDashboard =
-    layout.isWideDesktop && activeView === 'calendar' && !isSearchOpen && !isRecurringOpen;
+    layout.isWideDesktop &&
+    activeView === 'tasks' &&
+    !isSearchOpen &&
+    prefs.showDated &&
+    prefs.showUndated;
   const selectedTaskId = layout.isDesktop && isTaskModalOpen ? (editingTask?.id ?? null) : null;
+
+  useEffect(() => {
+    if (layout.isDesktop) {
+      setIsNavDrawerOpen(false);
+    }
+  }, [layout.isDesktop]);
 
   const calViewRef = useRef({
     year: calYear,
@@ -210,10 +217,11 @@ export function App() {
   const monthViewRef = useRef<CalendarMonthHandle>(null);
   const monthTitleRef = useRef<SwipeableMonthTitleHandle>(null);
   const calScrollRef = useRef<HTMLDivElement>(null);
+  const navMenuButtonRef = useRef<HTMLButtonElement>(null);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const savedCalScrollTopRef = useRef<number | null>(null);
-  const restoreMoreFocusRef = useRef(false);
+  const restoreNavFocusRef = useRef(false);
 
   const handleCalendarSwipeProgress = useCallback((event: CalendarSwipeEvent) => {
     monthTitleRef.current?.applySwipe(event);
@@ -270,10 +278,9 @@ export function App() {
     monthViewRef,
     calExpanded,
     setCalExpanded,
-    active: !layout.isSplit && activeView === 'calendar' && !isSearchOpen && !isRecurringOpen,
+    active: !layout.isSplit && activeView === 'tasks' && prefs.showDated && !isSearchOpen,
   });
 
-  const [prefs, updatePrefs] = usePrefs();
   const [settingsPage, setSettingsPage] = useState<SettingsPageId>('root');
   const [overflowAnchor, setOverflowAnchor] = useState<DOMRect | null>(null);
   const changeDatePickerRef = useRef<ChangeDatePickerHandle | null>(null);
@@ -393,13 +400,10 @@ export function App() {
     );
   }, [prefs.showOverdue, calSelectedDate, activeTasks, displayedTasks, todayDate, todayKey]);
 
-  const { visiblePeriodicTasks, tasksDotTone, undatedOneTimeTasks } = useMemo(() => {
+  const { visiblePeriodicTasks, undatedOneTimeTasks } = useMemo(() => {
     const periodic: Task[] = [];
     const progressById = new Map<string, WindowProgress | null>();
     const oneTime: Task[] = [];
-    let hasOverdue = false;
-    let hasAmber = false;
-    let hasInWindow = false;
 
     for (const t of activeTasks) {
       if (t.deletedAt) continue;
@@ -408,13 +412,6 @@ export function App() {
         if (prog?.visibleInTasks) {
           periodic.push(t);
           progressById.set(t.id, prog);
-          if (prog.stage === 'at_or_past_max' && prog.overdueIntensity > 0) {
-            hasOverdue = true;
-          } else if (prog.stage === 'at_or_past_max' || prog.stage === 'not_done_yet') {
-            hasAmber = true;
-          } else {
-            hasInWindow = true;
-          }
         }
       } else if (isUndatedOneTime(t) && !isCompleted(t)) {
         oneTime.push(t);
@@ -423,13 +420,6 @@ export function App() {
 
     return {
       visiblePeriodicTasks: sortWindowTasks(periodic, todayDate, progressById),
-      tasksDotTone: hasOverdue
-        ? ('overdue' as const)
-        : hasAmber
-          ? ('amber' as const)
-          : hasInWindow
-            ? ('green' as const)
-            : null,
       undatedOneTimeTasks: sortUndatedOneTimeTasks(oneTime),
     };
   }, [activeTasks, todayDate]);
@@ -454,7 +444,7 @@ export function App() {
   }, [cancelPull]);
 
   const closeSearch = useCallback((restoreFocus = true) => {
-    restoreMoreFocusRef.current = restoreFocus;
+    restoreNavFocusRef.current = restoreFocus;
     setIsSearchOpen(false);
     setSearchQuery('');
   }, []);
@@ -462,11 +452,13 @@ export function App() {
   const handleJumpToDate = useCallback(
     (dateStr: string, expandCompleted: boolean) => {
       savedCalScrollTopRef.current = null;
-      restoreMoreFocusRef.current = false;
+      restoreNavFocusRef.current = false;
       setIsSearchOpen(false);
-      setIsRecurringOpen(false);
-      setActiveView('calendar');
+      setActiveView('tasks');
       setSearchQuery('');
+      if (!prefs.showDated) {
+        updatePrefs({ showDated: true });
+      }
       if (expandCompleted) {
         if (prefs.hideCompleted) {
           updatePrefs({ hideCompleted: false });
@@ -480,7 +472,7 @@ export function App() {
         applyCalendarTarget({ year: y, monthIndex: m - 1, dateStr });
       }
     },
-    [applyCalendarTarget, prefs.hideCompleted, updatePrefs]
+    [applyCalendarTarget, prefs.hideCompleted, prefs.showDated, updatePrefs]
   );
 
   useLayoutEffect(() => {
@@ -489,9 +481,12 @@ export function App() {
       calScrollRef.current.scrollTop = savedCalScrollTopRef.current;
     }
     savedCalScrollTopRef.current = null;
-    if (restoreMoreFocusRef.current) {
-      restoreMoreFocusRef.current = false;
-      moreButtonRef.current?.focus({ preventScroll: true });
+    if (restoreNavFocusRef.current) {
+      restoreNavFocusRef.current = false;
+      const focusTarget = navMenuButtonRef.current?.isConnected
+        ? navMenuButtonRef.current
+        : moreButtonRef.current;
+      focusTarget?.focus({ preventScroll: true });
     }
   }, [isSearchOpen]);
 
@@ -511,8 +506,8 @@ export function App() {
   todayKeyRef.current = todayKey;
   const hideCompletedRef = useRef(prefs.hideCompleted);
   hideCompletedRef.current = prefs.hideCompleted;
-  const isRecurringOpenRef = useRef(isRecurringOpen);
-  isRecurringOpenRef.current = isRecurringOpen;
+  const activeViewRef = useRef(activeView);
+  activeViewRef.current = activeView;
   const isSearchOpenRef = useRef(isSearchOpen);
   isSearchOpenRef.current = isSearchOpen;
 
@@ -544,7 +539,7 @@ export function App() {
         (dateStr && dateStr < currentTodayKey) ||
           (!dateStr && target.dueAt && getDueDatePart(target.dueAt) < currentTodayKey)
       );
-      if (hideCompletedRef.current || isRecurringOpenRef.current || isSearchOpenRef.current || isOverdue) {
+      if (hideCompletedRef.current || activeViewRef.current === 'recurring' || isSearchOpenRef.current || isOverdue) {
         showUndoToast(`Completed "${target.title}"`, async () => {
           await uncompleteTask(id, targetDate);
           scheduleSync();
@@ -708,7 +703,8 @@ export function App() {
     pendingScrollTaskId,
     allTasks,
     activeView,
-    isRecurringOpen,
+    prefs.showDated,
+    prefs.showUndated,
     isSearchOpen,
     calSelectedDate,
     collapsedGroups,
@@ -888,6 +884,7 @@ export function App() {
   const hasBlockingModal =
     isTaskModalOpen ||
     isSettingsModalOpen ||
+    isNavDrawerOpen ||
     !!overflowAnchor ||
     showShortcutsHelp ||
     !!skipOccurrenceTask ||
@@ -895,45 +892,35 @@ export function App() {
     !!pendingMove ||
     isMonthYearPickerOpen;
 
-  const canOpenSearch =
-    !isSearchOpen && (!isRecurringOpen || layout.isDesktop) && !hasBlockingModal;
+  const canOpenSearch = !isSearchOpen && !hasBlockingModal;
   const canUseNavShortcuts = !isSearchOpen && !hasBlockingModal;
 
   useKeyboardShortcuts(
     {
       onCapture: !hasBlockingModal ? () => openCapture() : undefined,
       onSearch: canOpenSearch ? openSearch : undefined,
-      onViewCalendar: canUseNavShortcuts
-        ? () => {
-            setIsRecurringOpen(false);
-            setActiveView('calendar');
-          }
-        : undefined,
-      onViewTasks: canUseNavShortcuts
-        ? () => {
-            setIsRecurringOpen(false);
-            setActiveView('tasks');
-          }
-        : undefined,
+      onViewTasks: canUseNavShortcuts ? () => setActiveView('tasks') : undefined,
       onViewRecurring: canUseNavShortcuts
         ? () => {
             setOverflowAnchor(null);
-            setIsRecurringOpen(true);
+            setActiveView('recurring');
           }
         : undefined,
       onToday: canUseNavShortcuts
         ? () => {
-            setIsRecurringOpen(false);
-            setActiveView('calendar');
+            setActiveView('tasks');
+            if (!prefs.showDated) {
+              updatePrefs({ showDated: true });
+            }
             handleJumpToToday();
           }
         : undefined,
       onPrevPeriod:
-        canUseNavShortcuts && activeView === 'calendar' && !isRecurringOpen
+        canUseNavShortcuts && activeView === 'tasks' && prefs.showDated
           ? () => handleStepCalendar(-1)
           : undefined,
       onNextPeriod:
-        canUseNavShortcuts && activeView === 'calendar' && !isRecurringOpen
+        canUseNavShortcuts && activeView === 'tasks' && prefs.showDated
           ? () => handleStepCalendar(1)
           : undefined,
       onEscape: () => {
@@ -958,8 +945,8 @@ export function App() {
           setIsSettingsModalOpen(false);
           return;
         }
-        if (isRecurringOpen) {
-          setIsRecurringOpen(false);
+        if (isNavDrawerOpen) {
+          setIsNavDrawerOpen(false);
           return;
         }
         if (isSearchOpen) {
@@ -1150,7 +1137,7 @@ export function App() {
   );
 
   const renderSelectedDayListContent = (selectedDate: string) => {
-    const showInlineUndated = !isThreePaneDashboard && prefs.showUndatedInCalendar;
+    const showInlineUndated = !isThreePaneDashboard && prefs.showUndated;
     const hasInlineUndatedTasks =
       showInlineUndated && (visiblePeriodicTasks.length > 0 || undatedOneTimeTasks.length > 0);
 
@@ -1310,6 +1297,21 @@ export function App() {
     </button>
   );
 
+  const renderMobileOverflowButton = () => (
+    <button
+      ref={moreButtonRef}
+      type="button"
+      className="w-9 h-9 sm:w-10 sm:h-10 compact-landscape:w-8 compact-landscape:h-8 flex items-center justify-center text-tt-text hover:bg-tt-sidebar rounded-lg transition-colors cursor-pointer"
+      onClick={openOverflow}
+      title="More options"
+      aria-label="More options"
+      aria-haspopup="menu"
+      aria-expanded={!!overflowAnchor}
+    >
+      <MoreVertical className="w-5 h-5 text-tt-secondary" strokeWidth={2} />
+    </button>
+  );
+
   const renderDesktopSelectedDayPane = (className: string) => {
     const selectedSubtitle = calSelectedDate ? formatSelectedDaySubtitle(calSelectedDate) : null;
     return (
@@ -1348,12 +1350,27 @@ export function App() {
 
   const tasksCount = visiblePeriodicTasks.length + undatedOneTimeTasks.length;
   const resolvedDefaultDueAt =
-    activeView === 'tasks' ? null : (calSelectedDate ?? undefined);
-  const desktopActiveNav = isSearchOpen
-    ? 'search'
-    : isRecurringOpen
-      ? 'recurring'
-      : activeView;
+    activeView === 'tasks' && !prefs.showDated ? null : (calSelectedDate ?? undefined);
+  const desktopActiveNav: DesktopNavItem = isSearchOpen ? 'search' : activeView;
+  const syncPhaseForUi =
+    syncStatus.phase === 'syncing'
+      ? 'syncing'
+      : syncStatus.lastError
+        ? 'error'
+        : syncStatus.phase;
+  const syncNeedsAuth = Boolean(syncStatus.authPrompt);
+  const syncAttention = getSyncAttention(syncPhaseForUi, syncNeedsAuth);
+
+  const selectTasksView = () => {
+    setIsSearchOpen(false);
+    setActiveView('tasks');
+  };
+
+  const selectRecurringView = () => {
+    setIsSearchOpen(false);
+    setOverflowAnchor(null);
+    setActiveView('recurring');
+  };
 
   return (
     <div className="h-dvh bg-tt-bg desktop:bg-tt-surface text-tt-text flex flex-col desktop:flex-row overflow-hidden tt-safe-x">
@@ -1361,34 +1378,14 @@ export function App() {
         <DesktopSidebar
           wide={layout.isWideDesktop}
           activeNav={desktopActiveNav}
-          tasksDotTone={tasksDotTone}
-          tasksCount={tasksCount}
-          syncPhase={
-            syncStatus.phase === 'syncing'
-              ? 'syncing'
-              : syncStatus.lastError
-                ? 'error'
-                : syncStatus.phase
-          }
-          syncNeedsAuth={Boolean(syncStatus.authPrompt)}
-          onSelectCalendar={() => {
-            setIsSearchOpen(false);
-            setIsRecurringOpen(false);
-            setActiveView('calendar');
-          }}
-          onSelectTasks={() => {
-            setIsSearchOpen(false);
-            setIsRecurringOpen(false);
-            setActiveView('tasks');
-          }}
-          onSelectRecurring={() => {
-            setIsSearchOpen(false);
-            setOverflowAnchor(null);
-            setIsRecurringOpen(true);
-          }}
+          syncPhase={syncPhaseForUi}
+          syncNeedsAuth={syncNeedsAuth}
+          onSelectTasks={selectTasksView}
+          onSelectRecurring={selectRecurringView}
           onSelectSearch={openSearch}
           onNewTask={() => openCapture()}
           onOpenShortcuts={() => setShowShortcutsHelp(true)}
+          onUpdateApp={triggerAppUpdate}
           onOpenSettings={() => openSettings('root')}
         />
       )}
@@ -1415,13 +1412,26 @@ export function App() {
               onRequestDelete={setDeleteConfirmTask}
               inputRef={searchInputRef}
             />
-          ) : isRecurringOpen ? (
+          ) : activeView === 'recurring' ? (
             <RecurringTasksView
               tasks={activeTasks}
               showDetails={prefs.showDetails}
               embedded={layout.isDesktop}
+              compactHeader={!layout.isSplit}
+              headerLeft={
+                !layout.isDesktop ? (
+                  <NavMenuButton
+                    buttonRef={navMenuButtonRef}
+                    onClick={() => setIsNavDrawerOpen(true)}
+                    expanded={isNavDrawerOpen}
+                    syncAttention={syncAttention}
+                  />
+                ) : undefined
+              }
+              headerRight={
+                layout.isDesktop ? renderDesktopOverflowButton() : renderMobileOverflowButton()
+              }
               selectedTaskId={selectedTaskId}
-              onClose={() => setIsRecurringOpen(false)}
               onComplete={handleComplete}
               onUncomplete={handleUncomplete}
               onEdit={handleEdit}
@@ -1437,141 +1447,31 @@ export function App() {
               {!layout.isDesktop && (
                 <header className="shrink-0 flex items-center justify-between gap-1 sm:gap-2 h-14 sm:h-16 compact-landscape:h-12 px-2.5 sm:px-5 bg-tt-bg border-b border-tt-border text-tt-text z-20">
                   <div className="flex items-center gap-1 sm:gap-2 min-w-0">
-                    {layout.isSplit && !layout.isCompactLandscape ? (
-                      <div
-                        role="tablist"
-                        aria-label="Main view"
-                        className="shrink-0 inline-flex items-center p-0.5 rounded-xl bg-tt-sidebar border border-tt-border"
-                      >
-                        <button
-                          type="button"
-                          role="tab"
-                          aria-selected={activeView === 'calendar'}
-                          onClick={() => setActiveView('calendar')}
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[13px] font-semibold transition-colors cursor-pointer ${
-                            activeView === 'calendar'
-                              ? 'bg-tt-surface text-tt-blue shadow-xs'
-                              : 'text-tt-secondary hover:text-tt-text'
-                          }`}
-                        >
-                          <Calendar className="w-3.5 h-3.5" />
-                          <span>Calendar</span>
-                        </button>
-                        <button
-                          type="button"
-                          role="tab"
-                          aria-selected={activeView === 'tasks'}
-                          onClick={() => setActiveView('tasks')}
-                          className={`relative inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[13px] font-semibold transition-colors cursor-pointer ${
-                            activeView === 'tasks'
-                              ? 'bg-tt-surface text-tt-blue shadow-xs'
-                              : 'text-tt-secondary hover:text-tt-text'
-                          }`}
-                        >
-                          <ListChecks className="w-3.5 h-3.5" />
-                          <span>Tasks</span>
-                          {tasksDotTone && (
-                            <span
-                              data-testid="tasks-nav-dot"
-                              aria-hidden="true"
-                              className={`w-2 h-2 rounded-full ${
-                                tasksDotTone === 'overdue'
-                                  ? 'bg-tt-overdue'
-                                  : tasksDotTone === 'amber'
-                                    ? 'bg-amber-500'
-                                    : 'bg-tt-ring-green'
-                              }`}
-                            />
-                          )}
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setActiveView((v) => (v === 'calendar' ? 'tasks' : 'calendar'))}
-                        aria-label={activeView === 'calendar' ? 'Switch to Tasks view' : 'Switch to Calendar view'}
-                        title={activeView === 'calendar' ? 'Tasks' : 'Calendar'}
-                        className="relative shrink-0 w-9 h-9 sm:w-10 sm:h-10 compact-landscape:w-8 compact-landscape:h-8 flex items-center justify-center rounded-lg text-tt-blue hover:bg-tt-blue-soft transition-colors cursor-pointer"
-                      >
-                        {activeView === 'calendar' ? (
-                          <>
-                            <ListChecks className="w-5 h-5" strokeWidth={2} />
-                            {tasksDotTone && (
-                              <span
-                                data-testid="tasks-nav-dot"
-                                aria-hidden="true"
-                                className={`absolute top-1.5 right-1.5 w-2 h-2 rounded-full ring-2 ring-tt-bg ${
-                                  tasksDotTone === 'overdue'
-                                    ? 'bg-tt-overdue'
-                                    : tasksDotTone === 'amber'
-                                      ? 'bg-amber-500'
-                                      : 'bg-tt-ring-green'
-                                }`}
-                              />
-                            )}
-                          </>
-                        ) : (
-                          <Calendar className="w-5 h-5" strokeWidth={2} />
-                        )}
-                      </button>
-                    )}
+                    <NavMenuButton
+                      buttonRef={navMenuButtonRef}
+                      onClick={() => setIsNavDrawerOpen(true)}
+                      expanded={isNavDrawerOpen}
+                      syncAttention={syncAttention}
+                    />
 
-                    {activeView === 'calendar' ? (
+                    {prefs.showDated ? (
                       renderMonthTitleSelector()
                     ) : (
-                      (!layout.isSplit || layout.isCompactLandscape) && (
-                        <h1 className="px-1 text-[20px] sm:text-[22px] compact-landscape:text-[18px] font-bold tracking-tight text-tt-text">
-                          Tasks
-                        </h1>
-                      )
+                      <h1 className="px-1 text-[20px] sm:text-[22px] compact-landscape:text-[18px] font-bold tracking-tight text-tt-text">
+                        Tasks
+                      </h1>
                     )}
                   </div>
 
                   <div className="shrink-0 flex items-center gap-0.5 sm:gap-1">
-                    {activeView === 'calendar' && renderCalendarNavButtons(false)}
-                    {layout.isSplit && !layout.isCompactLandscape && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setOverflowAnchor(null);
-                            setIsRecurringOpen(true);
-                          }}
-                          aria-label="Recurring tasks"
-                          title="Recurring tasks"
-                          className="w-9 h-9 flex items-center justify-center rounded-lg text-tt-secondary hover:text-tt-text hover:bg-tt-sidebar transition-colors cursor-pointer"
-                        >
-                          <RefreshCw className="w-4 h-4" strokeWidth={2} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={openSearch}
-                          aria-label="Search tasks"
-                          title="Search tasks"
-                          className="w-9 h-9 flex items-center justify-center rounded-lg text-tt-secondary hover:text-tt-text hover:bg-tt-sidebar transition-colors cursor-pointer"
-                        >
-                          <Search className="w-4 h-4" strokeWidth={2} />
-                        </button>
-                      </>
-                    )}
-                    <button
-                      ref={moreButtonRef}
-                      type="button"
-                      className="w-9 h-9 sm:w-10 sm:h-10 compact-landscape:w-8 compact-landscape:h-8 flex items-center justify-center text-tt-text hover:bg-tt-sidebar rounded-lg transition-colors cursor-pointer"
-                      onClick={openOverflow}
-                      title="More options"
-                      aria-label="More options"
-                      aria-haspopup="menu"
-                      aria-expanded={!!overflowAnchor}
-                    >
-                      <MoreVertical className="w-5 h-5 text-tt-secondary" strokeWidth={2} />
-                    </button>
+                    {prefs.showDated && renderCalendarNavButtons(false)}
+                    {renderMobileOverflowButton()}
                   </div>
                 </header>
               )}
 
-              {/* Desktop Tasks Workspace Header */}
-              {layout.isDesktop && activeView === 'tasks' && (
+              {/* Desktop Tasks Workspace Header (Undated-only mode) */}
+              {layout.isDesktop && !prefs.showDated && (
                 <header className="shrink-0 h-14 px-5 border-b border-tt-border bg-tt-surface flex items-center justify-between gap-2 z-20">
                   <div className="flex items-baseline gap-2.5 min-w-0">
                     <h1 className="text-[18px] font-bold tracking-tight text-tt-text">Tasks</h1>
@@ -1586,7 +1486,7 @@ export function App() {
               {/* Main Content Area */}
               <div className="flex-1 flex min-h-0 relative">
                 <main className="flex-1 min-w-0 flex flex-col min-h-0 bg-tt-bg desktop:bg-tt-surface">
-                  {activeView === 'tasks' ? (
+                  {!prefs.showDated ? (
                     <TasksView
                       periodicTasks={visiblePeriodicTasks}
                       oneTimeTasks={undatedOneTimeTasks}
@@ -1596,10 +1496,7 @@ export function App() {
                       selectedTaskId={selectedTaskId}
                       onToggleGroup={toggleGroup}
                       onDragActiveChange={handleDragActiveChange}
-                      onReorderOneTime={(taskIds) => {
-                        void reorderTasks(taskIds);
-                        scheduleSync();
-                      }}
+                      onReorderOneTime={handleReorder}
                       onSelect={handleEdit}
                       onComplete={handleComplete}
                       onUncomplete={handleUncomplete}
@@ -1618,39 +1515,18 @@ export function App() {
                       {renderDesktopCalendarMonthPane('w-[304px] min-[1440px]:w-[336px] 2xl:w-[360px]')}
                       {renderDesktopSelectedDayPane('border-r border-tt-border')}
                       <section
-                        aria-label="Off-calendar tasks"
+                        aria-label="Undated tasks"
                         className="flex-1 min-w-0 flex flex-col min-h-0 bg-tt-bg/50 dark:bg-tt-bg/60"
                       >
                         <div className="shrink-0 h-14 px-4 border-b border-tt-border flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2 min-w-0">
-                            <h2 className="text-[16px] font-bold text-tt-text">Tasks</h2>
-                            {tasksDotTone && (
-                              <span
-                                aria-hidden="true"
-                                className={`w-2 h-2 rounded-full ${
-                                  tasksDotTone === 'overdue'
-                                    ? 'bg-tt-overdue'
-                                    : tasksDotTone === 'amber'
-                                      ? 'bg-amber-500'
-                                      : 'bg-tt-ring-green'
-                                }`}
-                              />
-                            )}
+                            <h2 className="text-[16px] font-bold text-tt-text">Undated</h2>
                             {tasksCount > 0 && (
                               <span className="text-[12px] text-tt-muted tabular-nums">
                                 {tasksCount}
                               </span>
                             )}
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => setActiveView('tasks')}
-                            aria-label="Open full Tasks view"
-                            title="Expand Tasks view (2)"
-                            className="shrink-0 w-7 h-7 flex items-center justify-center rounded-lg text-tt-secondary hover:text-tt-text hover:bg-tt-hover transition-colors cursor-pointer"
-                          >
-                            <ArrowUpRight className="w-4 h-4" />
-                          </button>
                         </div>
                         <TasksView
                           periodicTasks={visiblePeriodicTasks}
@@ -1829,6 +1705,21 @@ export function App() {
         />
       )}
 
+      {!layout.isDesktop && (
+        <NavigationDrawer
+          open={isNavDrawerOpen}
+          activeNav={desktopActiveNav}
+          syncPhase={syncPhaseForUi}
+          syncNeedsAuth={syncNeedsAuth}
+          onClose={() => setIsNavDrawerOpen(false)}
+          onSelectTasks={selectTasksView}
+          onSelectRecurring={selectRecurringView}
+          onSelectSearch={openSearch}
+          onUpdateApp={triggerAppUpdate}
+          onOpenSettings={() => openSettings('root')}
+        />
+      )}
+
       <SettingsPage
         key={isSettingsModalOpen ? `open-${settingsPage}` : 'closed'}
         isOpen={isSettingsModalOpen}
@@ -1851,23 +1742,23 @@ export function App() {
         showDetails={prefs.showDetails}
         hideCompleted={prefs.hideCompleted}
         showOverdue={prefs.showOverdue}
-        showUndatedInCalendar={prefs.showUndatedInCalendar}
-        showCalendarToggles={activeView === 'calendar' && !isRecurringOpen}
-        showUndatedToggle={!layout.isWideDesktop}
+        showDated={prefs.showDated}
+        showUndated={prefs.showUndated}
+        showTasksToggles={activeView === 'tasks'}
         onClose={() => setOverflowAnchor(null)}
-        onSearch={openSearch}
-        onRecurring={() => {
-          setOverflowAnchor(null);
-          setIsRecurringOpen(true);
-        }}
         onToggleDetails={() => updatePrefs({ showDetails: !prefs.showDetails })}
         onToggleHideCompleted={() => updatePrefs({ hideCompleted: !prefs.hideCompleted })}
         onToggleShowOverdue={() => updatePrefs({ showOverdue: !prefs.showOverdue })}
-        onToggleShowUndatedInCalendar={() =>
-          updatePrefs({ showUndatedInCalendar: !prefs.showUndatedInCalendar })
-        }
-        onSettings={() => openSettings('root')}
-        onUpdateApp={triggerAppUpdate}
+        onToggleShowDated={() => {
+          if (prefs.showUndated) {
+            updatePrefs({ showDated: !prefs.showDated });
+          }
+        }}
+        onToggleShowUndated={() => {
+          if (prefs.showDated) {
+            updatePrefs({ showUndated: !prefs.showUndated });
+          }
+        }}
         undoLabel={pendingUndo?.message}
         onUndo={pendingUndo ? () => { void handleConsumeUndo(); } : undefined}
       />

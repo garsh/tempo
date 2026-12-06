@@ -215,7 +215,7 @@ describe('inline undated tasks in non-wide Calendar views', () => {
     document.body.replaceChildren();
   });
 
-  it('defaults to off on mobile portrait', async () => {
+  it('defaults to showing both Dated and Undated inline on mobile portrait', async () => {
     const todayKey = formatDate(new Date());
     mockDbState.tasks = [
       makeTask('1', 'Today Task', { dueAt: todayKey }),
@@ -229,13 +229,13 @@ describe('inline undated tasks in non-wide Calendar views', () => {
       await Promise.resolve();
     });
 
-    expect(view.container.querySelector('[data-testid="calendar-inline-undated"]')).toBeNull();
+    expect(view.container.querySelector('[data-testid="calendar-inline-undated"]')).not.toBeNull();
     expect(view.container.textContent).toContain('Today Task');
-    expect(view.container.textContent).not.toContain('Undated One-Time Task');
-    expect(view.container.textContent).not.toContain('Periodic Task');
+    expect(view.container.textContent).toContain('Undated One-Time Task');
+    expect(view.container.textContent).toContain('Periodic Task');
   });
 
-  it('toggles "Show Undated" via OverflowMenu and persists preference across remount', async () => {
+  it('toggles "Undated" and "Dated" via OverflowMenu, enforces at-least-one guard, and persists across remount', async () => {
     const todayKey = formatDate(new Date());
     mockDbState.tasks = [
       makeTask('1', 'Today Task', { dueAt: todayKey }),
@@ -253,16 +253,38 @@ describe('inline undated tasks in non-wide Calendar views', () => {
     expect(overflowMenuButton).not.toBeNull();
     act(() => overflowMenuButton!.click());
 
+    const datedOption = findMenuItem(view.container, 'Dated');
     const undatedOption = findMenuItem(view.container, 'Undated');
-    expect(undatedOption).not.toBeNull();
-    expect(undatedOption?.getAttribute('aria-checked')).toBe('false');
+    expect(datedOption?.getAttribute('aria-checked')).toBe('true');
+    expect(undatedOption?.getAttribute('aria-checked')).toBe('true');
+
+    // Uncheck Undated -> only Dated remains, so Dated becomes disabled
     act(() => undatedOption!.click());
 
-    const savedPrefs = JSON.parse(localStorage.getItem(PREFS_STORAGE_KEY) ?? '{}');
-    expect(savedPrefs.showUndatedInCalendar).toBe(true);
-    expect(view.container.querySelector('[data-testid="calendar-inline-undated"]')).not.toBeNull();
+    let savedPrefs = JSON.parse(localStorage.getItem(PREFS_STORAGE_KEY) ?? '{}');
+    expect(savedPrefs.showUndated).toBe(false);
+    expect(savedPrefs.showDated).toBe(true);
+    expect(view.container.querySelector('[data-testid="calendar-inline-undated"]')).toBeNull();
+    expect(view.container.textContent).toContain('Today Task');
+    expect(view.container.textContent).not.toContain('Undated One-Time Task');
+    expect(view.container.textContent).not.toContain('Periodic Task');
+    expect(findMenuItem(view.container, 'Dated')?.disabled).toBe(true);
+
+    // Re-check Undated, then uncheck Dated -> Undated-only mode
+    act(() => findMenuItem(view.container, 'Undated')!.click());
+    expect(findMenuItem(view.container, 'Dated')?.disabled).toBe(false);
+    act(() => findMenuItem(view.container, 'Dated')!.click());
+
+    savedPrefs = JSON.parse(localStorage.getItem(PREFS_STORAGE_KEY) ?? '{}');
+    expect(savedPrefs.showDated).toBe(false);
+    expect(savedPrefs.showUndated).toBe(true);
+    expect(view.container.querySelector('[data-testid="tasks-view"]')).not.toBeNull();
+    expect(view.container.textContent).not.toContain('Today Task');
     expect(view.container.textContent).toContain('Undated One-Time Task');
     expect(view.container.textContent).toContain('Periodic Task');
+    expect(findMenuItem(view.container, 'Undated')?.disabled).toBe(true);
+    expect(findMenuItem(view.container, 'Completed')).toBeNull();
+    expect(findMenuItem(view.container, 'Overdue')).toBeNull();
 
     view.unmount();
     resetPrefsCache();
@@ -273,21 +295,21 @@ describe('inline undated tasks in non-wide Calendar views', () => {
       await Promise.resolve();
     });
 
-    expect(view2.container.querySelector('[data-testid="calendar-inline-undated"]')).not.toBeNull();
+    expect(view2.container.querySelector('[data-testid="tasks-view"]')).not.toBeNull();
     expect(view2.container.textContent).toContain('Undated One-Time Task');
-    expect(view2.container.textContent).toContain('Periodic Task');
+    expect(view2.container.textContent).not.toContain('Today Task');
 
     const overflowMenuButton2 = view2.container.querySelector<HTMLButtonElement>('button[aria-label="More options"]');
     expect(overflowMenuButton2).not.toBeNull();
     act(() => overflowMenuButton2!.click());
 
-    const undatedOption2 = findMenuItem(view2.container, 'Undated');
-    expect(undatedOption2).not.toBeNull();
-    expect(undatedOption2?.getAttribute('aria-checked')).toBe('true');
-    act(() => undatedOption2!.click());
+    const datedOption2 = findMenuItem(view2.container, 'Dated');
+    expect(datedOption2?.getAttribute('aria-checked')).toBe('false');
+    act(() => datedOption2!.click());
 
-    expect(view2.container.querySelector('[data-testid="calendar-inline-undated"]')).toBeNull();
-    expect(JSON.parse(localStorage.getItem(PREFS_STORAGE_KEY) ?? '{}').showUndatedInCalendar).toBe(false);
+    expect(view2.container.querySelector('[data-testid="calendar-inline-undated"]')).not.toBeNull();
+    expect(view2.container.textContent).toContain('Today Task');
+    expect(JSON.parse(localStorage.getItem(PREFS_STORAGE_KEY) ?? '{}').showDated).toBe(true);
   });
 
   it('renders Choice 1 DOM order: Overdue -> Today -> Recurring -> One-Time -> Completed', async () => {
@@ -304,7 +326,6 @@ describe('inline undated tasks in non-wide Calendar views', () => {
         completionHistory: [now],
       }),
     ];
-    localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify({ showUndatedInCalendar: true }));
 
     const view = mount(<App />);
     mounted.push(view.unmount);
@@ -324,7 +345,7 @@ describe('inline undated tasks in non-wide Calendar views', () => {
     expect(containerText.indexOf('One-Time Task')).toBeLessThan(containerText.indexOf('Completed Task'));
   });
 
-  it('collapses each Calendar section, persists across remount, and keeps Tasks view independent', async () => {
+  it('collapses each Calendar section, persists across remount, and keeps Undated-only view independent', async () => {
     const todayKey = formatDate(new Date());
     const now = Date.now();
     mockDbState.tasks = [
@@ -338,7 +359,6 @@ describe('inline undated tasks in non-wide Calendar views', () => {
         completionHistory: [now],
       }),
     ];
-    localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify({ showUndatedInCalendar: true }));
 
     const view = mount(<App />);
     mounted.push(view.unmount);
@@ -371,16 +391,14 @@ describe('inline undated tasks in non-wide Calendar views', () => {
     });
     expect(localStorage.getItem(CALENDAR_COMPLETED_COLLAPSED_STORAGE_KEY)).toBe('true');
 
-    // Switching to dedicated Tasks view should keep its One-Time & Recurring groups expanded
-    const switchToTasksBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Switch to Tasks view"]');
-    expect(switchToTasksBtn).not.toBeNull();
-    act(() => switchToTasksBtn!.click());
+    // Toggling Dated off switches to standalone TasksView whose groups stay expanded independently
+    act(() => view.container.querySelector<HTMLButtonElement>('button[aria-label="More options"]')!.click());
+    act(() => findMenuItem(view.container, 'Dated')!.click());
 
     expect(view.container.textContent).toContain('Periodic Task');
     expect(view.container.textContent).toContain('Undated One-Time Task');
 
-    const switchToCalBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Switch to Calendar view"]');
-    act(() => switchToCalBtn!.click());
+    act(() => findMenuItem(view.container, 'Dated')!.click());
 
     view.unmount();
 
@@ -403,7 +421,6 @@ describe('inline undated tasks in non-wide Calendar views', () => {
       makeTask('1', 'Undated One-Time Task'),
       makeTask('2', 'Periodic Task', { recurrence: WINDOW_RECURRENCE }),
     ];
-    localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify({ showUndatedInCalendar: true }));
 
     const view = mount(<App />);
     mounted.push(view.unmount);
@@ -439,14 +456,13 @@ describe('inline undated tasks in non-wide Calendar views', () => {
     });
   });
 
-  it('supports Show Undated across all non-wide tiers and omits it on wide-desktop', async () => {
+  it('supports Dated and Undated across all non-wide tiers and toggles 3rd pane on wide-desktop', async () => {
     const todayKey = formatDate(new Date());
     mockDbState.tasks = [
       makeTask('1', 'Today Task', { dueAt: todayKey }),
       makeTask('2', 'Undated One-Time Task'),
       makeTask('3', 'Periodic Task', { recurrence: WINDOW_RECURRENCE }),
     ];
-    localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify({ showUndatedInCalendar: true }));
 
     const nonWideTiers: Array<[string, (q: string) => boolean]> = [
       ['compact-landscape', (q) => q === MEDIA_SPLIT || q === MEDIA_COMPACT_LANDSCAPE],
@@ -471,6 +487,7 @@ describe('inline undated tasks in non-wide Calendar views', () => {
       const moreBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="More options"]');
       expect(moreBtn).not.toBeNull();
       act(() => moreBtn!.click());
+      expect(findMenuItem(view.container, 'Dated')?.getAttribute('aria-checked')).toBe('true');
       expect(findMenuItem(view.container, 'Undated')?.getAttribute('aria-checked')).toBe('true');
 
       view.unmount();
@@ -488,10 +505,26 @@ describe('inline undated tasks in non-wide Calendar views', () => {
     const selectedDayPane = wideView.container.querySelector('section[aria-label="Selected day tasks"]');
     expect(selectedDayPane).not.toBeNull();
     expect(selectedDayPane!.querySelector('[data-testid="calendar-inline-undated"]')).toBeNull();
+    expect(wideView.container.querySelector('section[aria-label="Undated tasks"]')).not.toBeNull();
 
     const moreBtn = wideView.container.querySelector<HTMLButtonElement>('button[aria-label="More options"]');
     expect(moreBtn).not.toBeNull();
     act(() => moreBtn!.click());
-    expect(findMenuItem(wideView.container, 'Undated')).toBeNull();
+    expect(findMenuItem(wideView.container, 'Dated')?.getAttribute('aria-checked')).toBe('true');
+    const wideUndatedToggle = findMenuItem(wideView.container, 'Undated');
+    expect(wideUndatedToggle?.getAttribute('aria-checked')).toBe('true');
+
+    // Toggling Undated off on wide-desktop hides the 3rd pane -> 2-pane calendar
+    act(() => wideUndatedToggle!.click());
+    expect(wideView.container.querySelector('[data-testid="calendar-three-pane"]')).toBeNull();
+    expect(wideView.container.querySelector('[data-testid="calendar-split-pane"]')).not.toBeNull();
+    expect(wideView.container.textContent).not.toContain('Undated One-Time Task');
+
+    // Re-enable Undated, then disable Dated -> full TasksView
+    act(() => findMenuItem(wideView.container, 'Undated')!.click());
+    act(() => findMenuItem(wideView.container, 'Dated')!.click());
+    expect(wideView.container.querySelector('[data-testid="tasks-view"]')).not.toBeNull();
+    expect(wideView.container.textContent).not.toContain('Today Task');
+    expect(wideView.container.textContent).toContain('Undated One-Time Task');
   });
 });

@@ -672,12 +672,14 @@ describe('Batch 3 interactions (Items L, M, O, T)', () => {
         showDetails={false}
         hideCompleted={false}
         showOverdue={true}
+        showDated={true}
+        showUndated={true}
         onClose={onClose}
         onToggleDetails={vi.fn()}
         onToggleHideCompleted={vi.fn()}
         onToggleShowOverdue={vi.fn()}
-        onUpdateApp={vi.fn()}
-        onSettings={vi.fn()}
+        onToggleShowDated={vi.fn()}
+        onToggleShowUndated={vi.fn()}
       />
     );
     mounted.push(view.unmount);
@@ -685,33 +687,34 @@ describe('Batch 3 interactions (Items L, M, O, T)', () => {
     const menu = view.container.querySelector<HTMLElement>('[role="menu"]')!;
     expect(menu.style.maxHeight).toBeTruthy();
     const items = Array.from(menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"], [role="menuitemcheckbox"]'));
+    const enabledItems = items.filter((item) => !item.disabled);
     const undoItem = items.find((item) => item.dataset.testid === 'overflow-undo');
     expect(undoItem?.disabled).toBe(true);
     expect(undoItem?.textContent).toBe('Undo');
-    expect(document.activeElement).toBe(items[0]);
+    expect(document.activeElement).toBe(enabledItems[0]);
     expect(document.activeElement).not.toBe(undoItem);
 
     act(() => {
-      items[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+      enabledItems[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
     });
-    expect(document.activeElement).toBe(items[1]);
+    expect(document.activeElement).toBe(enabledItems[1]);
 
     act(() => {
-      items[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }));
+      enabledItems[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }));
     });
-    expect(document.activeElement).toBe(items[items.length - 1]);
+    expect(document.activeElement).toBe(enabledItems[enabledItems.length - 1]);
 
     act(() => {
-      items[items.length - 1].dispatchEvent(
+      enabledItems[enabledItems.length - 1].dispatchEvent(
         new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true })
       );
     });
-    expect(document.activeElement).toBe(items[0]);
+    expect(document.activeElement).toBe(enabledItems[0]);
 
     act(() => {
-      items[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
+      enabledItems[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
     });
-    expect(document.activeElement).toBe(items[items.length - 1]);
+    expect(document.activeElement).toBe(enabledItems[enabledItems.length - 1]);
 
     act(() => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
@@ -730,13 +733,15 @@ describe('Batch 3 interactions (Items L, M, O, T)', () => {
         showDetails={false}
         hideCompleted={false}
         showOverdue={false}
-        showCalendarToggles={false}
+        showDated={true}
+        showUndated={true}
+        showTasksToggles={false}
         onClose={onClose}
         onToggleDetails={vi.fn()}
         onToggleHideCompleted={vi.fn()}
         onToggleShowOverdue={vi.fn()}
-        onUpdateApp={vi.fn()}
-        onSettings={vi.fn()}
+        onToggleShowDated={vi.fn()}
+        onToggleShowUndated={vi.fn()}
         undoLabel='Deleted "Buy milk"'
         onUndo={onUndo}
       />
@@ -745,10 +750,9 @@ describe('Batch 3 interactions (Items L, M, O, T)', () => {
 
     const items = Array.from(view.container.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
     const undoItem = items.find((item) => item.dataset.testid === 'overflow-undo')!;
-    const updateIdx = items.findIndex((item) => item.textContent?.includes('Update App'));
     expect(undoItem.disabled).toBe(false);
     expect(undoItem.textContent).toBe('Undo · Deleted "Buy milk"');
-    expect(items.indexOf(undoItem)).toBe(updateIdx - 1);
+    expect(items).toHaveLength(1);
 
     act(() => {
       undoItem.click();
@@ -757,12 +761,13 @@ describe('Batch 3 interactions (Items L, M, O, T)', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('renders Show/Hide options as right-justified checkbox items with accurate checked states', () => {
+  it('renders Show/Hide options as right-justified checkbox items, guards the last Dated/Undated toggle, and hides Completed/Overdue when Dated is off', () => {
     const onClose = vi.fn();
     const onToggleDetails = vi.fn();
     const onToggleHideCompleted = vi.fn();
     const onToggleShowOverdue = vi.fn();
-    const onToggleShowUndatedInCalendar = vi.fn();
+    const onToggleShowDated = vi.fn();
+    const onToggleShowUndated = vi.fn();
 
     const view = mount(
       <OverflowMenu
@@ -771,15 +776,14 @@ describe('Batch 3 interactions (Items L, M, O, T)', () => {
         showDetails={true}
         hideCompleted={false}
         showOverdue={false}
-        showUndatedInCalendar={true}
-        showUndatedToggle={true}
+        showDated={true}
+        showUndated={true}
         onClose={onClose}
         onToggleDetails={onToggleDetails}
         onToggleHideCompleted={onToggleHideCompleted}
         onToggleShowOverdue={onToggleShowOverdue}
-        onToggleShowUndatedInCalendar={onToggleShowUndatedInCalendar}
-        onUpdateApp={vi.fn()}
-        onSettings={vi.fn()}
+        onToggleShowDated={onToggleShowDated}
+        onToggleShowUndated={onToggleShowUndated}
       />
     );
     mounted.push(view.unmount);
@@ -789,21 +793,27 @@ describe('Batch 3 interactions (Items L, M, O, T)', () => {
     );
     expect(checkboxItems.map((el) => el.textContent?.trim())).toEqual([
       'Details',
+      'Dated',
+      'Undated',
       'Completed',
       'Overdue',
-      'Undated',
     ]);
     expect(checkboxItems.map((el) => el.getAttribute('aria-checked'))).toEqual([
       'true',
       'true',
-      'false',
       'true',
+      'true',
+      'false',
     ]);
     for (const el of checkboxItems) {
       expect(el.textContent).not.toMatch(/\b(Show|Hide)\b/);
     }
+    expect(view.container.textContent).not.toContain('Search');
+    expect(view.container.textContent).not.toContain('Recurring');
+    expect(view.container.textContent).not.toContain('Update App');
+    expect(view.container.textContent).not.toContain('Settings');
 
-    // Verify inverted hideCompleted polarity when hideCompleted={true}
+    // Verify inverted hideCompleted polarity and disabled Dated when Undated is off
     view.rerender(
       <OverflowMenu
         open={true}
@@ -811,15 +821,14 @@ describe('Batch 3 interactions (Items L, M, O, T)', () => {
         showDetails={false}
         hideCompleted={true}
         showOverdue={true}
-        showUndatedInCalendar={false}
-        showUndatedToggle={true}
+        showDated={true}
+        showUndated={false}
         onClose={onClose}
         onToggleDetails={onToggleDetails}
         onToggleHideCompleted={onToggleHideCompleted}
         onToggleShowOverdue={onToggleShowOverdue}
-        onToggleShowUndatedInCalendar={onToggleShowUndatedInCalendar}
-        onUpdateApp={vi.fn()}
-        onSettings={vi.fn()}
+        onToggleShowDated={onToggleShowDated}
+        onToggleShowUndated={onToggleShowUndated}
       />
     );
     const rerenderedItems = Array.from(
@@ -827,20 +836,54 @@ describe('Batch 3 interactions (Items L, M, O, T)', () => {
     );
     expect(rerenderedItems.map((el) => el.getAttribute('aria-checked'))).toEqual([
       'false',
-      'false',
       'true',
       'false',
+      'false',
+      'true',
     ]);
+    expect(rerenderedItems[1].disabled).toBe(true);
+    expect(rerenderedItems[2].disabled).toBe(false);
 
     act(() => rerenderedItems[0].click());
     expect(onToggleDetails).toHaveBeenCalledTimes(1);
     act(() => rerenderedItems[1].click());
-    expect(onToggleHideCompleted).toHaveBeenCalledTimes(1);
+    expect(onToggleShowDated).not.toHaveBeenCalled();
     act(() => rerenderedItems[2].click());
-    expect(onToggleShowOverdue).toHaveBeenCalledTimes(1);
+    expect(onToggleShowUndated).toHaveBeenCalledTimes(1);
     act(() => rerenderedItems[3].click());
-    expect(onToggleShowUndatedInCalendar).toHaveBeenCalledTimes(1);
+    expect(onToggleHideCompleted).toHaveBeenCalledTimes(1);
+    act(() => rerenderedItems[4].click());
+    expect(onToggleShowOverdue).toHaveBeenCalledTimes(1);
     expect(onClose).not.toHaveBeenCalled();
+
+    // When Dated is off, Completed and Overdue are hidden and Undated is disabled
+    view.rerender(
+      <OverflowMenu
+        open={true}
+        anchor={new DOMRect(100, 100, 32, 32)}
+        showDetails={false}
+        hideCompleted={false}
+        showOverdue={true}
+        showDated={false}
+        showUndated={true}
+        onClose={onClose}
+        onToggleDetails={onToggleDetails}
+        onToggleHideCompleted={onToggleHideCompleted}
+        onToggleShowOverdue={onToggleShowOverdue}
+        onToggleShowDated={onToggleShowDated}
+        onToggleShowUndated={onToggleShowUndated}
+      />
+    );
+    const undatedOnlyItems = Array.from(
+      view.container.querySelectorAll<HTMLButtonElement>('[role="menuitemcheckbox"]')
+    );
+    expect(undatedOnlyItems.map((el) => el.textContent?.trim())).toEqual([
+      'Details',
+      'Dated',
+      'Undated',
+    ]);
+    expect(undatedOnlyItems[1].disabled).toBe(false);
+    expect(undatedOnlyItems[2].disabled).toBe(true);
   });
 
   it('Item O: bottomBannerCoordinator yields lower-priority banners in strict order (undo > pwa-update > sync-reconnect > install)', () => {

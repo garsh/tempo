@@ -227,23 +227,26 @@ describe('calendar swiping (week and month shifting)', () => {
   });
 
   describe('active main view storage', () => {
-    it('defaults to calendar when unset or invalid', () => {
+    it('defaults to tasks when unset or invalid and migrates legacy calendar to tasks', () => {
       const storage = createMockStorage();
-      expect(readStoredActiveView(storage)).toBe('calendar');
+      expect(readStoredActiveView(storage)).toBe('tasks');
 
       storage.setItem(ACTIVE_VIEW_STORAGE_KEY, 'invalid-view');
-      expect(readStoredActiveView(storage)).toBe('calendar');
+      expect(readStoredActiveView(storage)).toBe('tasks');
+
+      storage.setItem(ACTIVE_VIEW_STORAGE_KEY, 'calendar');
+      expect(readStoredActiveView(storage)).toBe('tasks');
     });
 
-    it('persists and restores tasks and calendar views', () => {
+    it('persists and restores tasks and recurring views', () => {
       const storage = createMockStorage();
+      saveStoredActiveView('recurring', storage);
+      expect(storage.getItem(ACTIVE_VIEW_STORAGE_KEY)).toBe('recurring');
+      expect(readStoredActiveView(storage)).toBe('recurring');
+
       saveStoredActiveView('tasks', storage);
       expect(storage.getItem(ACTIVE_VIEW_STORAGE_KEY)).toBe('tasks');
       expect(readStoredActiveView(storage)).toBe('tasks');
-
-      saveStoredActiveView('calendar', storage);
-      expect(storage.getItem(ACTIVE_VIEW_STORAGE_KEY)).toBe('calendar');
-      expect(readStoredActiveView(storage)).toBe('calendar');
     });
 
     it('handles storage errors gracefully when reading/saving active view', () => {
@@ -255,8 +258,8 @@ describe('calendar swiping (week and month shifting)', () => {
           throw new Error('Quota exceeded');
         },
       };
-      expect(readStoredActiveView(faultyStorage)).toBe('calendar');
-      expect(() => saveStoredActiveView('tasks', faultyStorage)).not.toThrow();
+      expect(readStoredActiveView(faultyStorage)).toBe('tasks');
+      expect(() => saveStoredActiveView('recurring', faultyStorage)).not.toThrow();
     });
   });
 

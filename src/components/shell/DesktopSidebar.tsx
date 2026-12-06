@@ -1,36 +1,29 @@
 import {
-  Calendar,
+  CalendarCheck,
+  Download,
   Keyboard,
-  ListChecks,
   Plus,
   RefreshCw,
   Search,
   Settings,
 } from 'lucide-react';
 import type { SyncStatusSnapshot } from '../../sync/autoSync';
+import { getSyncAttention, syncAttentionDotClass } from './NavigationDrawer';
 
-export type DesktopNavItem = 'calendar' | 'tasks' | 'recurring' | 'search';
+export type DesktopNavItem = 'tasks' | 'recurring' | 'search';
 
 interface DesktopSidebarProps {
   wide: boolean;
   activeNav: DesktopNavItem;
-  tasksDotTone: 'overdue' | 'amber' | 'green' | null;
-  tasksCount: number;
   syncPhase: SyncStatusSnapshot['phase'];
   syncNeedsAuth?: boolean;
-  onSelectCalendar: () => void;
   onSelectTasks: () => void;
   onSelectRecurring: () => void;
   onSelectSearch: () => void;
   onNewTask: () => void;
   onOpenShortcuts: () => void;
+  onUpdateApp: () => void;
   onOpenSettings: () => void;
-}
-
-function dotToneClass(tone: 'overdue' | 'amber' | 'green'): string {
-  if (tone === 'overdue') return 'bg-tt-overdue';
-  if (tone === 'amber') return 'bg-amber-500';
-  return 'bg-tt-ring-green';
 }
 
 /**
@@ -40,18 +33,17 @@ function dotToneClass(tone: 'overdue' | 'amber' | 'green'): string {
 export function DesktopSidebar({
   wide,
   activeNav,
-  tasksDotTone,
-  tasksCount,
   syncPhase,
   syncNeedsAuth = false,
-  onSelectCalendar,
   onSelectTasks,
   onSelectRecurring,
   onSelectSearch,
   onNewTask,
   onOpenShortcuts,
+  onUpdateApp,
   onOpenSettings,
 }: DesktopSidebarProps) {
+  const syncAttention = getSyncAttention(syncPhase, syncNeedsAuth);
   const navBtn = (active: boolean) =>
     `relative w-full flex items-center ${
       wide ? 'justify-start px-3 gap-2.5 h-9' : 'justify-center px-0 h-10'
@@ -118,52 +110,14 @@ export function DesktopSidebar({
       >
         <button
           type="button"
-          onClick={onSelectCalendar}
-          aria-label={wide ? undefined : 'Calendar'}
-          aria-current={activeNav === 'calendar' ? 'page' : undefined}
-          title={wide ? undefined : 'Calendar (1)'}
-          className={navBtn(activeNav === 'calendar')}
-        >
-          <Calendar className="w-[18px] h-[18px] shrink-0" strokeWidth={2} />
-          {wide && <span className="flex-1 text-left truncate">Calendar</span>}
-        </button>
-
-        <button
-          type="button"
           onClick={onSelectTasks}
           aria-label={wide ? undefined : 'Tasks'}
           aria-current={activeNav === 'tasks' ? 'page' : undefined}
-          title={wide ? undefined : 'Tasks (2)'}
+          title={wide ? undefined : 'Tasks (1)'}
           className={navBtn(activeNav === 'tasks')}
         >
-          <ListChecks className="w-[18px] h-[18px] shrink-0" strokeWidth={2} />
-          {wide ? (
-            <>
-              <span className="flex-1 text-left truncate">Tasks</span>
-              {tasksDotTone && (
-                <span
-                  data-testid="tasks-nav-dot"
-                  aria-hidden="true"
-                  className={`w-2 h-2 rounded-full shrink-0 ${dotToneClass(tasksDotTone)}`}
-                />
-              )}
-              {tasksCount > 0 && (
-                <span className="text-[12px] text-tt-secondary tabular-nums shrink-0">
-                  {tasksCount}
-                </span>
-              )}
-            </>
-          ) : (
-            tasksDotTone && (
-              <span
-                data-testid="tasks-nav-dot"
-                aria-hidden="true"
-                className={`absolute top-2 right-2 w-2 h-2 rounded-full ring-2 ring-tt-sidebar ${dotToneClass(
-                  tasksDotTone
-                )}`}
-              />
-            )
-          )}
+          <CalendarCheck className="w-[18px] h-[18px] shrink-0" strokeWidth={2} />
+          {wide && <span className="flex-1 text-left truncate">Tasks</span>}
         </button>
 
         <button
@@ -171,12 +125,14 @@ export function DesktopSidebar({
           onClick={onSelectRecurring}
           aria-label={wide ? undefined : 'Recurring'}
           aria-current={activeNav === 'recurring' ? 'page' : undefined}
-          title={wide ? undefined : 'Recurring (3)'}
+          title={wide ? undefined : 'Recurring (2)'}
           className={navBtn(activeNav === 'recurring')}
         >
           <RefreshCw className="w-[18px] h-[18px] shrink-0" strokeWidth={2} />
           {wide && <span className="flex-1 text-left truncate">Recurring</span>}
         </button>
+
+        <div className="my-2 mx-1 h-px bg-tt-border/60" role="separator" />
 
         <button
           type="button"
@@ -220,6 +176,17 @@ export function DesktopSidebar({
 
         <button
           type="button"
+          onClick={onUpdateApp}
+          aria-label={wide ? undefined : 'Update App'}
+          title={wide ? undefined : 'Update App'}
+          className={navBtn(false)}
+        >
+          <Download className="w-[18px] h-[18px] shrink-0 text-tt-secondary" strokeWidth={1.9} />
+          {wide && <span className="flex-1 text-left truncate text-tt-secondary">Update App</span>}
+        </button>
+
+        <button
+          type="button"
           onClick={onOpenSettings}
           aria-label={wide ? undefined : 'Settings'}
           title={wide ? undefined : 'Settings'}
@@ -227,16 +194,12 @@ export function DesktopSidebar({
         >
           <span className="relative shrink-0">
             <Settings className="w-[18px] h-[18px] text-tt-secondary" strokeWidth={1.9} />
-            {(syncPhase === 'error' || syncPhase === 'syncing' || syncNeedsAuth) && (
+            {syncAttention && (
               <span
                 aria-hidden="true"
-                className={`absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full ring-2 ring-tt-sidebar ${
-                  syncPhase === 'error'
-                    ? 'bg-tt-overdue'
-                    : syncPhase === 'syncing'
-                      ? 'bg-tt-blue animate-pulse'
-                      : 'bg-tt-icon-amber'
-                }`}
+                className={`absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full ring-2 ring-tt-sidebar ${syncAttentionDotClass(
+                  syncAttention
+                )}`}
               />
             )}
           </span>

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import type { Task } from '../types/task';
 import {
@@ -31,8 +31,11 @@ interface RecurringTasksViewProps {
   tasks: Task[];
   showDetails: boolean;
   embedded?: boolean;
+  compactHeader?: boolean;
+  headerLeft?: ReactNode;
+  headerRight?: ReactNode;
   selectedTaskId?: string | null;
-  onClose: () => void;
+  onClose?: () => void;
   onComplete: (id: string, dateStr?: string) => void;
   onUncomplete?: (id: string, dateStr?: string) => void;
   onEdit: (task: Task) => void;
@@ -44,7 +47,7 @@ interface RecurringTasksViewProps {
 }
 
 /**
- * Full-screen management view opened from Overflow (⋮) → Recurring (or embedded in desktop workspace).
+ * Full-screen management view opened from the navigation drawer or desktop sidebar.
  * Lists all active recurring tasks (Approximate min–max windows, Annual Time of Year windows,
  * and Fixed Interval schedules) in a unified flat list ordered by closeness to being due.
  */
@@ -52,6 +55,9 @@ export function RecurringTasksView({
   tasks,
   showDetails,
   embedded = false,
+  compactHeader = false,
+  headerLeft,
+  headerRight,
   selectedTaskId = null,
   onClose,
   onComplete,
@@ -119,58 +125,72 @@ export function RecurringTasksView({
     });
   }, [entries, filter]);
 
+  const renderFilterPills = () => (
+    <div
+      role="group"
+      aria-label="Filter recurring tasks"
+      className="flex items-center gap-1 overflow-x-auto min-w-0"
+    >
+      {FILTER_OPTIONS.map((opt) => {
+        const active = filter === opt.id;
+        return (
+          <button
+            key={opt.id}
+            type="button"
+            aria-pressed={active}
+            onClick={() => setFilter(opt.id)}
+            className={`shrink-0 whitespace-nowrap px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+              active
+                ? 'bg-tt-blue-soft text-tt-blue dark:text-blue-300'
+                : 'text-tt-secondary hover:text-tt-text hover:bg-tt-hover'
+            }`}
+          >
+            {opt.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+
   return (
     <>
       <header className="shrink-0 flex items-center justify-between gap-2 h-14 sm:h-16 compact-landscape:h-12 desktop:h-14 px-2.5 sm:px-5 bg-tt-bg desktop:bg-tt-surface border-b border-tt-border text-tt-text z-20">
-        <div className="flex items-center gap-2 shrink-0">
-          {!embedded && (
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Back"
-              title="Back"
-              className="shrink-0 w-9 h-9 sm:w-10 sm:h-10 compact-landscape:w-8 compact-landscape:h-8 flex items-center justify-center rounded-lg text-tt-secondary hover:text-tt-text hover:bg-tt-sidebar transition-colors cursor-pointer"
-            >
-              <ArrowLeft className="w-5 h-5" strokeWidth={2} />
-            </button>
-          )}
-          <h1 className="text-[20px] sm:text-[22px] desktop:text-[18px] font-bold tracking-tight text-tt-text truncate">
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+          {headerLeft ??
+            (!embedded && onClose ? (
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Back"
+                title="Back"
+                className="shrink-0 w-9 h-9 sm:w-10 sm:h-10 compact-landscape:w-8 compact-landscape:h-8 flex items-center justify-center rounded-lg text-tt-secondary hover:text-tt-text hover:bg-tt-sidebar transition-colors cursor-pointer"
+              >
+                <ArrowLeft className="w-5 h-5" strokeWidth={2} />
+              </button>
+            ) : null)}
+          <h1 className="text-[20px] sm:text-[22px] compact-landscape:text-[18px] desktop:text-[18px] font-bold tracking-tight text-tt-text truncate">
             Recurring
           </h1>
           {entries.length > 0 && (
-            <span className="text-xs font-medium text-tt-muted tabular-nums">
+            <span className="text-xs font-medium text-tt-muted tabular-nums shrink-0">
               {filteredEntries.length}
             </span>
           )}
         </div>
 
-        {entries.length > 0 && (
-          <div
-            role="group"
-            aria-label="Filter recurring tasks"
-            className="flex items-center gap-1 overflow-x-auto min-w-0"
-          >
-            {FILTER_OPTIONS.map((opt) => {
-              const active = filter === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setFilter(opt.id)}
-                  className={`shrink-0 whitespace-nowrap px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                    active
-                      ? 'bg-tt-blue-soft text-tt-blue dark:text-blue-300'
-                      : 'text-tt-secondary hover:text-tt-text hover:bg-tt-hover'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
+        {(headerRight || (!compactHeader && entries.length > 0)) && (
+          <div className="shrink-0 flex items-center gap-1 sm:gap-2 min-w-0">
+            {!compactHeader && entries.length > 0 && renderFilterPills()}
+            {headerRight}
           </div>
         )}
       </header>
+
+      {compactHeader && entries.length > 0 && (
+        <div className="shrink-0 px-2.5 sm:px-5 py-1.5 bg-tt-bg border-b border-tt-border">
+          {renderFilterPills()}
+        </div>
+      )}
 
       <div className="flex-1 flex min-h-0 relative">
         <main className="flex-1 min-w-0 flex flex-col min-h-0 bg-tt-bg desktop:bg-tt-surface">

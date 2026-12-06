@@ -5,7 +5,6 @@ export type ShortcutHandlers = {
   onSearch?: () => void;
   onEscape?: () => void;
   onOpenHelp?: () => void;
-  onViewCalendar?: () => void;
   onViewTasks?: () => void;
   onViewRecurring?: () => void;
   onToday?: () => void;
@@ -62,18 +61,12 @@ export function useKeyboardShortcuts(handlers: ShortcutHandlers, enabled: boolea
           h.onOpenHelp?.();
           break;
         case '1':
-          if (h.onViewCalendar) {
-            e.preventDefault();
-            h.onViewCalendar();
-          }
-          break;
-        case '2':
           if (h.onViewTasks) {
             e.preventDefault();
             h.onViewTasks();
           }
           break;
-        case '3':
+        case '2':
           if (h.onViewRecurring) {
             e.preventDefault();
             h.onViewRecurring();

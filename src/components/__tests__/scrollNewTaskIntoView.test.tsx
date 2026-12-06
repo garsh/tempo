@@ -581,7 +581,7 @@ describe('App scroll new task into view integration', () => {
     expect(scrollToSpy).not.toHaveBeenCalled();
   });
 
-  it('expands a collapsed Tasks One-Time group and scrolls to reveal a newly-added undated task', async () => {
+  it('expands a collapsed One-Time group in Tasks view and scrolls to reveal a newly-added undated task', async () => {
     mockDbState.tasks = [
       makeTask({ id: 'undated-1', title: 'Existing undated task', dueAt: null }),
     ];
@@ -589,12 +589,6 @@ describe('App scroll new task into view integration', () => {
 
     const view = mount(<App />);
     mounted.push(view.unmount);
-
-    act(() => {
-      view.container
-        .querySelector<HTMLButtonElement>('button[aria-label="Switch to Tasks view"]')!
-        .click();
-    });
 
     const { scrollToSpy } = attachScrollerSpy(view.container);
 
@@ -612,6 +606,17 @@ describe('App scroll new task into view integration', () => {
       view.container.querySelector<HTMLButtonElement>('button[aria-label="Add task"]')!.click();
     });
     setTitleInput(view.container, 'New bottom undated task');
+
+    act(() => {
+      view.container.querySelector<HTMLButtonElement>('button[aria-label="Date"]')!.click();
+    });
+    const noDateItem = Array.from(view.container.querySelectorAll<HTMLButtonElement>('button')).find(
+      (btn) => btn.textContent?.includes('No date')
+    );
+    expect(noDateItem).toBeTruthy();
+    act(() => {
+      noDateItem!.click();
+    });
 
     await act(async () => {
       view.container.querySelector<HTMLButtonElement>('button[aria-label="Create routine"]')!.click();

@@ -28,7 +28,8 @@ describe('prefs persistence', () => {
     expect(p.theme).toBe('system');
     expect(p.newTaskPosition).toBe('bottom');
     expect(p.showOverdue).toBe(true);
-    expect(p.showUndatedInCalendar).toBe(false);
+    expect(p.showDated).toBe(true);
+    expect(p.showUndated).toBe(true);
     expect(p.hideCompleted).toBe(false);
     expect(p.showDetails).toBe(false);
     expect(p.hemisphere).toBe('north');
@@ -42,7 +43,8 @@ describe('prefs persistence', () => {
       showDetails: true,
       hideCompleted: true,
       showOverdue: false,
-      showUndatedInCalendar: true,
+      showDated: false,
+      showUndated: true,
       weekStart: 1 as const,
       hemisphere: 'south' as const,
     };
@@ -51,7 +53,17 @@ describe('prefs persistence', () => {
     expect(loadPrefs(storage)).toEqual(next);
   });
 
-  it('survives corrupt JSON, drops invalid values, and ignores legacy keys', () => {
+  it('prevents both showDated and showUndated from being false simultaneously', () => {
+    const coerced = sanitizePrefs({ showDated: false, showUndated: false });
+    expect(coerced.showDated).toBe(true);
+    expect(coerced.showUndated).toBe(false);
+
+    const datedOnly = sanitizePrefs({ showDated: true, showUndated: false });
+    expect(datedOnly.showDated).toBe(true);
+    expect(datedOnly.showUndated).toBe(false);
+  });
+
+  it('survives corrupt JSON, drops invalid values, and upgrades legacy showUndatedInCalendar', () => {
     storage.setItem(PREFS_STORAGE_KEY, '{not json');
     expect(loadPrefs(storage)).toEqual(DEFAULT_PREFS);
     const p = sanitizePrefs({
@@ -61,7 +73,9 @@ describe('prefs persistence', () => {
       hemisphere: 'equator',
       newTaskPosition: 'middle',
       showOverdue: 'yes',
-      showUndatedInCalendar: 'yes',
+      showDated: 'yes',
+      showUndated: 'no',
+      showUndatedInCalendar: false,
       defaultReminderTime: '08:30',
       defaultListId: 'work',
       groupBy: 'none',
@@ -70,6 +84,7 @@ describe('prefs persistence', () => {
       smartLists: { tomorrow: true, bogus: true, inbox: 'yes' },
     });
     expect(p).toEqual(DEFAULT_PREFS);
+    expect('showUndatedInCalendar' in p).toBe(false);
     expect('smartLists' in p).toBe(false);
     expect('groupBy' in p).toBe(false);
     expect('sortBy' in p).toBe(false);

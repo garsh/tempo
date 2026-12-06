@@ -197,27 +197,28 @@ export function saveStoredCalendarExpanded(
   }
 }
 
-export type ActiveMainView = 'calendar' | 'tasks';
+export type ActiveMainView = 'tasks' | 'recurring';
 
 export const ACTIVE_VIEW_STORAGE_KEY = 'tempo_active_view';
 
 /**
- * Reads which primary view ('calendar' | 'tasks') was last active.
- * Defaults to 'calendar' if unset or invalid.
+ * Reads which primary view ('tasks' | 'recurring') was last active.
+ * Maps legacy 'calendar' to 'tasks' and defaults to 'tasks' if unset or invalid.
  */
 export function readStoredActiveView(storage?: Pick<Storage, 'getItem'>): ActiveMainView {
   try {
     const s = storage ?? (typeof localStorage !== 'undefined' ? localStorage : undefined);
     const raw = s?.getItem(ACTIVE_VIEW_STORAGE_KEY);
-    if (raw === 'tasks' || raw === 'calendar') return raw;
+    if (raw === 'recurring') return 'recurring';
+    if (raw === 'tasks' || raw === 'calendar') return 'tasks';
   } catch {
     /* ignore storage access errors */
   }
-  return 'calendar';
+  return 'tasks';
 }
 
 /**
- * Persists which primary view ('calendar' | 'tasks') is currently active.
+ * Persists which primary view ('tasks' | 'recurring') is currently active.
  */
 export function saveStoredActiveView(
   view: ActiveMainView,

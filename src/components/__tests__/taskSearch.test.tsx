@@ -138,45 +138,64 @@ describe('TaskSearchView & App Search integration', () => {
     }
   });
 
-  it('opens via OverflowMenu, focuses the search input, unmounts calendar controls, and restores focus to More on Back', async () => {
-    const todayStr = formatDate(new Date());
-    mockDbState.tasks = [
-      makeTask({ id: 't1', title: 'Buy milk', dueAt: todayStr }),
-    ];
+  it('opens via NavigationDrawer, focuses the search input, unmounts calendar controls, and restores focus to Open menu on Back', async () => {
+    const matchMediaSpy = vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query: string) =>
+        ({
+          matches: false,
+          media: query,
+          onchange: null,
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          dispatchEvent: vi.fn(),
+        }) as unknown as MediaQueryList
+    );
+    try {
+      const todayStr = formatDate(new Date());
+      mockDbState.tasks = [
+        makeTask({ id: 't1', title: 'Buy milk', dueAt: todayStr }),
+      ];
 
-    const view = mount(<App />);
-    mounted.push(view.unmount);
+      const view = mount(<App />);
+      mounted.push(view.unmount);
 
-    const moreBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="More options"]')!;
-    expect(moreBtn).toBeTruthy();
+      const menuBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Open menu"]')!;
+      expect(menuBtn).toBeTruthy();
 
-    act(() => {
-      moreBtn.click();
-    });
+      act(() => {
+        menuBtn.click();
+      });
 
-    const searchMenuItem = Array.from(
-      view.container.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')
-    ).find((b) => b.textContent?.includes('Search'));
-    expect(searchMenuItem).toBeTruthy();
+      const drawer = view.container.querySelector('[data-testid="navigation-drawer"]');
+      expect(drawer).toBeTruthy();
+      const searchNavBtn = Array.from(
+        drawer!.querySelectorAll<HTMLButtonElement>('button')
+      ).find((b) => b.textContent?.includes('Search'));
+      expect(searchNavBtn).toBeTruthy();
 
-    act(() => {
-      searchMenuItem!.click();
-    });
+      act(() => {
+        searchNavBtn!.click();
+      });
 
-    const input = view.container.querySelector<HTMLInputElement>('[data-testid="search-tasks-input"]');
-    expect(input).toBeTruthy();
-    expect(document.activeElement).toBe(input);
-    expect(view.container.querySelector('button[aria-label="Choose month and year"]')).toBeNull();
+      const input = view.container.querySelector<HTMLInputElement>('[data-testid="search-tasks-input"]');
+      expect(input).toBeTruthy();
+      expect(document.activeElement).toBe(input);
+      expect(view.container.querySelector('button[aria-label="Choose month and year"]')).toBeNull();
 
-    const closeBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Close search"]')!;
-    act(() => {
-      closeBtn.click();
-    });
+      const closeBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Close search"]')!;
+      act(() => {
+        closeBtn.click();
+      });
 
-    expect(view.container.querySelector('[data-testid="search-tasks-input"]')).toBeNull();
-    const restoredMoreBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="More options"]');
-    expect(restoredMoreBtn).toBeTruthy();
-    expect(document.activeElement).toBe(restoredMoreBtn);
+      expect(view.container.querySelector('[data-testid="search-tasks-input"]')).toBeNull();
+      const restoredMenuBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Open menu"]');
+      expect(restoredMenuBtn).toBeTruthy();
+      expect(document.activeElement).toBe(restoredMenuBtn);
+    } finally {
+      matchMediaSpy.mockRestore();
+    }
   });
 
   it('opens via / shortcut and ignores / when QuickAddSheet, OverflowMenu, or DeleteConfirmDialog is open', () => {
@@ -260,7 +279,7 @@ describe('TaskSearchView & App Search integration', () => {
     expect(view.container.querySelector<HTMLInputElement>('[data-testid="search-tasks-input"]')!.value).toBe('');
     expect(view.container.querySelector('[data-testid="search-tasks-input"]')).toBeTruthy();
 
-    // Second Escape closes search and restores focus to More options
+    // Second Escape closes search and restores focus to More options on desktop
     act(() => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     });

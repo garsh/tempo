@@ -206,6 +206,23 @@ dialog::backdrop {
   overscroll-behavior: contain;
 }
 
+.tt-nav-drawer {
+  transform: translateX(0);
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@starting-style {
+  .tt-nav-drawer[open] {
+    transform: translateX(-100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tt-nav-drawer {
+    transition: none;
+  }
+}
+
 .tt-search-mark {
   background-color: var(--tt-mark-bg);
   color: var(--tt-mark-text);

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Check, ListChecks, RefreshCw, Search, Settings, Undo2 } from 'lucide-react';
+import { Calendar, Check, ListChecks, Undo2 } from 'lucide-react';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { handleMenuArrowKeyDown } from './useAnchoredMenu';
 
@@ -44,17 +44,6 @@ function OverdueIcon() {
   );
 }
 
-function UpdateAppIcon() {
-  return (
-    <svg {...ICON}>
-      <path d="M2.5 10a7.5 7.5 0 0 1 12.8-5.3L17.5 7" />
-      <path d="M17.5 2.5V7H13" />
-      <path d="M17.5 10a7.5 7.5 0 0 1-12.8 5.3L2.5 13" />
-      <path d="M2.5 17.5V13H7" />
-    </svg>
-  );
-}
-
 function MenuCheckbox({ checked }: { checked: boolean }) {
   return (
     <span
@@ -77,18 +66,15 @@ interface OverflowMenuProps {
   showDetails: boolean;
   hideCompleted: boolean;
   showOverdue: boolean;
-  showUndatedInCalendar?: boolean;
-  showCalendarToggles?: boolean;
-  showUndatedToggle?: boolean;
+  showDated: boolean;
+  showUndated: boolean;
+  showTasksToggles?: boolean;
   onClose: () => void;
   onToggleDetails: () => void;
   onToggleHideCompleted: () => void;
   onToggleShowOverdue: () => void;
-  onToggleShowUndatedInCalendar?: () => void;
-  onSearch?: () => void;
-  onRecurring?: () => void;
-  onSettings: () => void;
-  onUpdateApp?: () => void;
+  onToggleShowDated: () => void;
+  onToggleShowUndated: () => void;
   /** Toast message for the last undo. Absent or empty greys the Undo row out. */
   undoLabel?: string | null;
   onUndo?: () => void;
@@ -96,8 +82,7 @@ interface OverflowMenuProps {
 
 /**
  * Three-dot "⋮" menu: rounded card anchored to the button.
- * Details · Completed · Overdue · Undated ·
- * Undo · Update App · Settings.
+ * Current-view display toggles (Details · Dated · Undated · Completed · Overdue) and Undo.
  */
 export function OverflowMenu(props: OverflowMenuProps) {
   const { open, anchor, onClose } = props;
@@ -142,8 +127,13 @@ export function OverflowMenu(props: OverflowMenuProps) {
   };
   const row =
     'w-full h-[43px] flex items-center pl-[20px] pr-[18px] gap-[12px] text-left text-[18px] leading-none text-tt-text outline-none cursor-pointer hover:bg-tt-hover focus-visible:bg-tt-hover active:bg-tt-hover';
+  const disabledRow =
+    'w-full h-[43px] flex items-center pl-[20px] pr-[18px] gap-[12px] text-left text-[18px] leading-none text-tt-muted opacity-50 outline-none cursor-default';
   const undoEnabled = Boolean(props.undoLabel && props.onUndo);
   const undoText = undoEnabled ? `Undo · ${props.undoLabel}` : 'Undo';
+  const datedDisabled = !props.showUndated;
+  const undatedDisabled = !props.showDated;
+  const lastToggleHint = 'At least one of Dated or Undated must stay visible';
 
   return (
     <div className="fixed inset-0 z-[65]" onClick={handleDismiss} data-testid="overflow-menu-layer">
@@ -160,18 +150,6 @@ export function OverflowMenu(props: OverflowMenuProps) {
           maxHeight: typeof window !== 'undefined' ? `calc(100dvh - ${pos.top + 8}px)` : undefined,
         }}
       >
-        {props.onSearch && (
-          <button type="button" role="menuitem" className={row} onClick={act(props.onSearch)}>
-            <Search className="w-5 h-5 shrink-0" strokeWidth={1.8} />
-            Search
-          </button>
-        )}
-        {props.onRecurring && (
-          <button type="button" role="menuitem" className={row} onClick={act(props.onRecurring)}>
-            <RefreshCw className="w-5 h-5 shrink-0" strokeWidth={1.8} />
-            Recurring
-          </button>
-        )}
         <button
           type="button"
           role="menuitemcheckbox"
@@ -183,42 +161,61 @@ export function OverflowMenu(props: OverflowMenuProps) {
           <span className="flex-1 truncate min-w-0">Details</span>
           <MenuCheckbox checked={props.showDetails} />
         </button>
-        {props.showCalendarToggles !== false && (
+        {props.showTasksToggles !== false && (
           <>
             <button
               type="button"
               role="menuitemcheckbox"
-              aria-checked={!props.hideCompleted}
-              className={row}
-              onClick={props.onToggleHideCompleted}
+              aria-checked={props.showDated}
+              disabled={datedDisabled}
+              aria-disabled={datedDisabled ? true : undefined}
+              title={datedDisabled ? lastToggleHint : undefined}
+              className={datedDisabled ? disabledRow : row}
+              onClick={datedDisabled ? undefined : props.onToggleShowDated}
             >
-              <CompletedIcon />
-              <span className="flex-1 truncate min-w-0">Completed</span>
-              <MenuCheckbox checked={!props.hideCompleted} />
+              <Calendar className="w-5 h-5 shrink-0" strokeWidth={1.8} />
+              <span className="flex-1 truncate min-w-0">Dated</span>
+              <MenuCheckbox checked={props.showDated} />
             </button>
             <button
               type="button"
               role="menuitemcheckbox"
-              aria-checked={props.showOverdue}
-              className={row}
-              onClick={props.onToggleShowOverdue}
+              aria-checked={props.showUndated}
+              disabled={undatedDisabled}
+              aria-disabled={undatedDisabled ? true : undefined}
+              title={undatedDisabled ? lastToggleHint : undefined}
+              className={undatedDisabled ? disabledRow : row}
+              onClick={undatedDisabled ? undefined : props.onToggleShowUndated}
             >
-              <OverdueIcon />
-              <span className="flex-1 truncate min-w-0">Overdue</span>
-              <MenuCheckbox checked={props.showOverdue} />
+              <ListChecks className="w-5 h-5 shrink-0" strokeWidth={1.8} />
+              <span className="flex-1 truncate min-w-0">Undated</span>
+              <MenuCheckbox checked={props.showUndated} />
             </button>
-            {props.showUndatedToggle && props.onToggleShowUndatedInCalendar && (
-              <button
-                type="button"
-                role="menuitemcheckbox"
-                aria-checked={Boolean(props.showUndatedInCalendar)}
-                className={row}
-                onClick={props.onToggleShowUndatedInCalendar}
-              >
-                <ListChecks className="w-5 h-5 shrink-0" strokeWidth={1.8} />
-                <span className="flex-1 truncate min-w-0">Undated</span>
-                <MenuCheckbox checked={Boolean(props.showUndatedInCalendar)} />
-              </button>
+            {props.showDated && (
+              <>
+                <button
+                  type="button"
+                  role="menuitemcheckbox"
+                  aria-checked={!props.hideCompleted}
+                  className={row}
+                  onClick={props.onToggleHideCompleted}
+                >
+                  <CompletedIcon />
+                  <span className="flex-1 truncate min-w-0">Completed</span>
+                  <MenuCheckbox checked={!props.hideCompleted} />
+                </button>
+                <button
+                  type="button"
+                  role="menuitemcheckbox"
+                  aria-checked={props.showOverdue}
+                  className={row}
+                  onClick={props.onToggleShowOverdue}
+                >
+                  <OverdueIcon />
+                  <span className="flex-1 truncate min-w-0">Overdue</span>
+                  <MenuCheckbox checked={props.showOverdue} />
+                </button>
+              </>
             )}
           </>
         )}
@@ -227,11 +224,7 @@ export function OverflowMenu(props: OverflowMenuProps) {
           type="button"
           role="menuitem"
           data-testid="overflow-undo"
-          className={
-            undoEnabled
-              ? row
-              : 'w-full h-[43px] flex items-center pl-[20px] pr-[18px] gap-[12px] text-left text-[18px] leading-none text-tt-muted opacity-50 outline-none cursor-default'
-          }
+          className={undoEnabled ? row : disabledRow}
           disabled={!undoEnabled}
           aria-disabled={undoEnabled ? undefined : true}
           title={undoEnabled ? undoText : 'Nothing to undo'}
@@ -239,14 +232,6 @@ export function OverflowMenu(props: OverflowMenuProps) {
         >
           <Undo2 className="w-5 h-5 shrink-0" strokeWidth={1.8} />
           <span className="truncate min-w-0">{undoText}</span>
-        </button>
-        <button type="button" role="menuitem" className={row} onClick={act(props.onUpdateApp)}>
-          <UpdateAppIcon />
-          Update App
-        </button>
-        <button type="button" role="menuitem" className={row} onClick={act(props.onSettings)}>
-          <Settings className="w-5 h-5 shrink-0" strokeWidth={1.8} />
-          Settings
         </button>
       </div>
     </div>

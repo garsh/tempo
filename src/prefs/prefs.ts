@@ -24,8 +24,10 @@ export interface Prefs {
   hideCompleted: boolean;
   /** Calendar views show overdue tasks. */
   showOverdue: boolean;
-  /** Non-wide Calendar views show off-calendar (periodic & undated one-time) tasks inline. */
-  showUndatedInCalendar: boolean;
+  /** Calendar views show dated calendar grid and dated task sections. */
+  showDated: boolean;
+  /** Calendar views show off-calendar (periodic & undated one-time) tasks. */
+  showUndated: boolean;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -36,7 +38,8 @@ export const DEFAULT_PREFS: Prefs = {
   showDetails: false,
   hideCompleted: false,
   showOverdue: true,
-  showUndatedInCalendar: false,
+  showDated: true,
+  showUndated: true,
 };
 
 export const PREFS_STORAGE_KEY = 'tempo_prefs_v1';
@@ -46,6 +49,11 @@ const oneOf = <T extends string | number>(v: unknown, allowed: readonly T[], fal
 
 export function sanitizePrefs(raw: unknown): Prefs {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<Record<keyof Prefs, unknown>>;
+  let showDated = typeof r.showDated === 'boolean' ? r.showDated : DEFAULT_PREFS.showDated;
+  const showUndated = typeof r.showUndated === 'boolean' ? r.showUndated : DEFAULT_PREFS.showUndated;
+  if (!showDated && !showUndated) {
+    showDated = true;
+  }
   return {
     theme: oneOf(r.theme, ['system', 'light', 'dark'] as const, DEFAULT_PREFS.theme),
     weekStart: oneOf(r.weekStart, [0, 1, 6] as const, DEFAULT_PREFS.weekStart),
@@ -54,10 +62,8 @@ export function sanitizePrefs(raw: unknown): Prefs {
     showDetails: typeof r.showDetails === 'boolean' ? r.showDetails : DEFAULT_PREFS.showDetails,
     hideCompleted: typeof r.hideCompleted === 'boolean' ? r.hideCompleted : DEFAULT_PREFS.hideCompleted,
     showOverdue: typeof r.showOverdue === 'boolean' ? r.showOverdue : DEFAULT_PREFS.showOverdue,
-    showUndatedInCalendar:
-      typeof r.showUndatedInCalendar === 'boolean'
-        ? r.showUndatedInCalendar
-        : DEFAULT_PREFS.showUndatedInCalendar,
+    showDated,
+    showUndated,
   };
 }
 

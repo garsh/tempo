@@ -588,10 +588,12 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
     expect(wideView.container.querySelector('[data-testid="desktop-sidebar"]')).toBeTruthy();
     expect(threePane).toBeTruthy();
     const todayPane = threePane!.querySelector('section[aria-label="Selected day tasks"]');
-    const tasksPane = threePane!.querySelector('section[aria-label="Off-calendar tasks"]');
+    const undatedPane = threePane!.querySelector('section[aria-label="Undated tasks"]');
     expect(todayPane).toBeTruthy();
-    expect(tasksPane).toBeTruthy();
-    for (const pane of [todayPane!, tasksPane!]) {
+    expect(undatedPane).toBeTruthy();
+    expect(undatedPane!.querySelector('h2')?.textContent).toBe('Undated');
+    expect(undatedPane!.querySelector('button[aria-label="Open full Tasks view"]')).toBeNull();
+    for (const pane of [todayPane!, undatedPane!]) {
       expect(pane.className).toContain('flex-1');
       expect(pane.className).toContain('min-w-0');
       expect(pane.className).not.toContain('max-w-');
@@ -605,13 +607,15 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
     const sidebar = wideView.container.querySelector('[data-testid="desktop-sidebar"]')!;
     const newTaskBtn = sidebar.querySelector<HTMLButtonElement>('button[aria-label="New task"]')!;
     expect(newTaskBtn).toBeTruthy();
+    expect(sidebar.textContent).not.toContain('Calendar');
+    expect(sidebar.textContent).toContain('Update App');
 
-    // No redundant Add buttons in 3-pane Calendar headers
+    // No redundant Add buttons in 3-pane Tasks headers
     const hasButtonWithText = (root: Element, text: string) =>
       Array.from(root.querySelectorAll('button')).some((b) => b.textContent?.trim() === text);
     expect(hasButtonWithText(todayPane!, 'Add')).toBe(false);
-    expect(hasButtonWithText(tasksPane!, 'Add')).toBe(false);
-    expect(tasksPane!.querySelector('button[aria-label="Add undated task"]')).toBeNull();
+    expect(hasButtonWithText(undatedPane!, 'Add')).toBe(false);
+    expect(undatedPane!.querySelector('button[aria-label="Add undated task"]')).toBeNull();
 
     act(() => {
       newTaskBtn.click();
@@ -624,33 +628,25 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
     });
     expect(wideView.container.querySelector('[data-testid="quick-add-sheet"]')).toBeNull();
 
-    // Switching to Tasks view on desktop keeps New task in sidebar and omits header Add task button
+    // Switching to Recurring view on desktop keeps New task in sidebar and shows desktop overflow menu
+    const sidebarRecurringBtn = Array.from(sidebar.querySelectorAll<HTMLButtonElement>('button')).find(
+      (b) => b.textContent?.includes('Recurring')
+    )!;
+    act(() => {
+      sidebarRecurringBtn.click();
+    });
+    expect(wideView.container.querySelector('[data-testid="recurring-tasks-view"]')).toBeTruthy();
+    const recurringHeader = wideView.container.querySelector('header');
+    expect(recurringHeader).toBeTruthy();
+    expect(hasButtonWithText(recurringHeader!, 'Add task')).toBe(false);
+    expect(recurringHeader!.querySelector('button[aria-label="More options"]')).toBeTruthy();
+
+    // Switch back to Tasks so activeView returns to 'tasks' for subsequent mounts
     const sidebarTasksBtn = Array.from(sidebar.querySelectorAll<HTMLButtonElement>('button')).find(
       (b) => b.textContent?.includes('Tasks')
     )!;
     act(() => {
       sidebarTasksBtn.click();
-    });
-    const tasksHeader = wideView.container.querySelector('header');
-    expect(tasksHeader).toBeTruthy();
-    expect(hasButtonWithText(tasksHeader!, 'Add task')).toBe(false);
-    expect(sidebar.querySelector<HTMLButtonElement>('button[aria-label="New task"]')).toBeTruthy();
-    act(() => {
-      sidebar.querySelector<HTMLButtonElement>('button[aria-label="New task"]')!.click();
-    });
-    const tasksDrawer = wideView.container.querySelector('[data-testid="quick-add-sheet"]');
-    expect(tasksDrawer?.getAttribute('data-presentation')).toBe('drawer');
-    expect(tasksDrawer?.querySelector('button[aria-label="Date"]')?.textContent).toContain('No date');
-    act(() => {
-      tasksDrawer?.querySelector<HTMLButtonElement>('button[aria-label="Close"]')?.click();
-    });
-
-    // Switch back to Calendar so activeView returns to 'calendar' for subsequent mounts
-    const sidebarCalendarBtn = Array.from(sidebar.querySelectorAll<HTMLButtonElement>('button')).find(
-      (b) => b.textContent?.includes('Calendar')
-    )!;
-    act(() => {
-      sidebarCalendarBtn.click();
     });
 
     wideView.unmount();
@@ -672,7 +668,7 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
 
     narrowDesktopView.unmount();
 
-    // 3. Compact Landscape -> 2-pane split without sidebar
+    // 3. Compact Landscape -> 2-pane split without sidebar, with NavigationDrawer
     vi.restoreAllMocks();
     stubMatchMedia((q) => q === MEDIA_SPLIT || q === MEDIA_COMPACT_LANDSCAPE);
 
@@ -682,5 +678,37 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
     expect(landscapeView.container.querySelector('[data-testid="desktop-sidebar"]')).toBeNull();
     expect(landscapeView.container.querySelector('[data-testid="calendar-split-pane"]')).toBeTruthy();
     expect(readStoredCalendarExpanded()).toBe(false);
+
+    const menuBtn = landscapeView.container.querySelector<HTMLButtonElement>('button[aria-label="Open menu"]')!;
+    expect(menuBtn).toBeTruthy();
+    act(() => {
+      menuBtn.click();
+    });
+    const navDrawer = landscapeView.container.querySelector('[data-testid="navigation-drawer"]');
+    expect(navDrawer).toBeTruthy();
+    for (const label of ['Tasks', 'Recurring', 'Search', 'Update App', 'Settings']) {
+      expect(navDrawer!.textContent).toContain(label);
+    }
+    const drawerRecurringBtn = Array.from(navDrawer!.querySelectorAll<HTMLButtonElement>('button')).find(
+      (b) => b.textContent?.includes('Recurring')
+    )!;
+    act(() => {
+      drawerRecurringBtn.click();
+    });
+    expect(landscapeView.container.querySelector('[data-testid="navigation-drawer"]')).toBeNull();
+    expect(landscapeView.container.querySelector('[data-testid="recurring-tasks-view"]')).toBeTruthy();
+    // Reset activeView back to 'tasks'
+    act(() => {
+      landscapeView.container.querySelector<HTMLButtonElement>('button[aria-label="Open menu"]')!.click();
+    });
+    const drawerTasksBtn = Array.from(
+      landscapeView.container
+        .querySelector('[data-testid="navigation-drawer"]')!
+        .querySelectorAll<HTMLButtonElement>('button')
+    ).find((b) => b.textContent?.includes('Tasks'))!;
+    act(() => {
+      drawerTasksBtn.click();
+    });
+    expect(landscapeView.container.querySelector('[data-testid="calendar-split-pane"]')).toBeTruthy();
   });
 });
