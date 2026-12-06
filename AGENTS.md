@@ -1,8 +1,18 @@
 # Tempo: Agent Guidelines & Instructions
 
 ## Project Overview
-Tempo is a local-first, zero-backend Progressive Web App (PWA) for managing periodic and recurring routines (chores, habits, maintenance).
+Tempo is a personal, local-first, zero-backend Progressive Web App (PWA) for managing dated tasks, undated tasks, and recurring/periodic routines (chores, habits, maintenance).
 It syncs data to the user's private Google Drive hidden application folder (`drive.appdata`).
+
+## Expected Usage Patterns & UX Principles
+Keep these real-world usage patterns in mind when proposing UI, navigation, or feature changes:
+- **Daily primary workspace (`Tasks` — Calendar + Undated)**: Used almost exclusively every day. Prioritize vertical space and low header clutter (especially on mobile portrait and compact landscape), and avoid dedicating permanent chrome (such as a bottom tab bar) to infrequently visited views.
+- **Flexible `Tasks` visibility**: Users want independent view options to show or hide dated calendar tasks and undated tasks (both visible by default).
+- **Infrequent secondary destinations**:
+  - `Recurring` is a real destination for reviewing active recurring schedules (e.g., checking whether a routine is already configured), but is only visited occasionally (~once per month).
+  - **Future extensibility**: A separate "Long-Term Planning" view (for uncommitted / someday-maybe tasks, distinct from committed undated tasks) is under consideration for later. Navigation and screen organization should accommodate additional occasional views cleanly without redesign.
+- **Rare, transitory utilities (`Search`)**: Search is seldom used and purely transitory (find a task, act on it or jump to its date, then return). Avoid giving it dedicated mobile header space; keep it tucked in a menu/drawer (with `/` shortcut on desktop).
+- **Personal scope**: Single-user personal task manager (no collaboration/backend); organizational lists and folders are intentionally out of scope.
 
 ## Local GPU Subagent Offloading Policy (MANDATORY)
 You have access to the `local-gpu-subagent` MCP server backed by a local RTX 5070 Ti. To conserve cloud quota, you MUST obey these routing rules on every turn:
