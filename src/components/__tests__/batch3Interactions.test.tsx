@@ -546,6 +546,14 @@ describe('Batch 3 interactions (Items L, M, O, T)', () => {
     });
     expect(view.container.querySelector('button[aria-label="Close shortcuts"]')).toBeNull();
 
+    // `c` no longer opens QuickAddSheet or gets prevented
+    const cEvent = new KeyboardEvent('keydown', { key: 'c', bubbles: true, cancelable: true });
+    act(() => {
+      document.dispatchEvent(cEvent);
+    });
+    expect(cEvent.defaultPrevented).toBe(false);
+    expect(view.container.querySelector('[data-testid="quick-add-sheet"]')).toBeNull();
+
     // Opening QuickAddSheet via `n` blocks `?` from opening Shortcuts
     act(() => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true, cancelable: true }));

@@ -8,9 +8,10 @@ interface ShortcutsHelpDialogProps {
 }
 
 export const KEYBOARD_SHORTCUTS: readonly [string, string][] = [
-  ['n / c', 'New task (capture)'],
+  ['n', 'New task'],
   ['/', 'Search tasks'],
-  ['1 / 2', 'Tasks / Recurring'],
+  ['1', 'Tasks'],
+  ['2', 'Recurring'],
   ['t', 'Jump to Today'],
   ['[ / ]', 'Previous / Next period'],
   ['Esc', 'Close modals'],

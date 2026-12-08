@@ -187,8 +187,11 @@ describe('SettingsPage consolidated preferences', () => {
     act(() => {
       rowParent('Keyboard shortcuts')?.querySelector('button')?.click();
     });
-    expect(view.container.textContent).toContain('New task (capture)');
-    expect(view.container.textContent).toContain('n / c');
+    expect(view.container.textContent).toContain('New task');
+    expect(view.container.textContent).not.toContain('New task (capture)');
+    const kbdTexts = Array.from(view.container.querySelectorAll('kbd')).map((el) => el.textContent?.trim());
+    expect(kbdTexts).toContain('n');
+    expect(kbdTexts).not.toContain('n / c');
     expect(view.container.querySelector('[aria-label="Close shortcuts"]')).toBeNull();
     expect(view.container.textContent).not.toContain('Help & Feedback');
     expect(view.container.textContent).not.toContain('Load sample tasks');

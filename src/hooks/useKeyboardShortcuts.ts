@@ -47,7 +47,6 @@ export function useKeyboardShortcuts(handlers: ShortcutHandlers, enabled: boolea
 
       switch (e.key) {
         case 'n':
-        case 'c':
           e.preventDefault();
           h.onCapture?.();
           break;

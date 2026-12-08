@@ -493,8 +493,15 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
     clickNav('Keyboard shortcuts');
     expect(root?.getAttribute('data-settings-page')).toBe('shortcuts');
     expect(nav.nextElementSibling?.textContent).not.toContain('Keyboard shortcuts');
-    expect(view.container.textContent).toContain('New task (capture)');
-    expect(view.container.textContent).toContain('n / c');
+    expect(view.container.textContent).toContain('New task');
+    expect(view.container.textContent).not.toContain('New task (capture)');
+    const kbdTexts = Array.from(view.container.querySelectorAll('kbd')).map((el) => el.textContent?.trim());
+    expect(kbdTexts).toContain('n');
+    expect(kbdTexts).not.toContain('n / c');
+    expect(kbdTexts).toContain('1');
+    expect(kbdTexts).toContain('2');
+    expect(kbdTexts).not.toContain('1 / 2');
+    expect(view.container.textContent).not.toContain('Tasks / Recurring');
     expect(view.container.querySelector('[aria-label="Close shortcuts"]')).toBeNull();
   });
 
