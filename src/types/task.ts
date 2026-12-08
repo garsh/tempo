@@ -1,3 +1,5 @@
+import type { SyncedPrefs } from '../prefs/prefs';
+
 export type RecurrenceType = 'after_completion' | 'fixed_interval' | 'annual_window';
 
 export type IntervalUnit = 'days' | 'weeks' | 'months' | 'years';
@@ -106,6 +108,7 @@ export interface SyncData {
   /** Epoch ms watermark: soft-delete tombstones with deletedAt <= this value have been pruned. */
   tombstonesPrunedBefore?: number;
   tasks: Task[];
+  prefs?: SyncedPrefs;
 }
 
 export type TaskInput = Omit<

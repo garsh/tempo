@@ -436,7 +436,7 @@ function AccountPage({
 
         <div className="px-5 space-y-3 text-[16px] desktop:text-[15px] leading-relaxed text-tt-text">
           <p>
-            Signing in with Google backs up your tasks to a private file in your Google Drive, keeping them accessible and in sync across your devices. Only you have access to this file, and Tempo cannot see any of your other Google Drive files.
+            Signing in with Google backs up your tasks and preferences to a private file in your Google Drive, keeping them accessible and in sync across your devices. Only you have access to this file, and Tempo cannot see any of your other Google Drive files.
           </p>
           <p>
             Signing in is optional — without it, Tempo still works normally and keeps your tasks on this device.
@@ -893,6 +893,11 @@ function DataDiagnosticsPage({
               .
             </li>
           )}
+          {(preview.incomingPrefsChanged ?? 0) > 0 && (
+            <li>
+              <strong>Preferences:</strong> {preview.incomingPrefsChanged} preference(s) will be updated.
+            </li>
+          )}
         </ul>
         <p>
           Tempo merges backups using newest-edit-wins and combines completion history rather than wiping unrelated
@@ -966,7 +971,7 @@ function DataDiagnosticsPage({
         <>
           <Card className="p-4 space-y-3">
             <p className="text-[18px] desktop:text-[15px] leading-relaxed text-tt-secondary">
-              Exports your active tasks. Restoring a JSON backup merges with your current tasks after confirmation.
+              Exports your active tasks and preferences. Restoring a JSON backup merges with your current tasks and preferences after confirmation.
             </p>
             <div className="space-y-2.5">
               <button

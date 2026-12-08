@@ -5,6 +5,13 @@ import { compactSyncData, parseSyncPayload, SyncPayloadError } from '../../domai
 import { getTombstonesPrunedBefore, markLocalRestorePending } from '../../sync/syncWatermark';
 import { isCompleted, isRecurring } from '../../domain/recurrence';
 import { recordDiagEvent } from '../../domain/diagnostics';
+import {
+  applySyncedPrefs,
+  getSyncedPrefs,
+  hasSyncedPrefs,
+  mergePrefs,
+  PREF_KEYS,
+} from '../../prefs/prefs';
 
 /** Settings › Integrations & Import: JSON backup / restore. */
 
@@ -19,6 +26,7 @@ export interface JsonImportPreview {
   newTasksToAdd: number;
   existingTasksToUpdate: number;
   existingLocalTasksKept: number;
+  incomingPrefsChanged?: number;
 }
 
 function parseBackupContent(content: string): ReturnType<typeof parseSyncPayload> {
@@ -39,10 +47,12 @@ function parseBackupContent(content: string): ReturnType<typeof parseSyncPayload
 
 export async function exportJsonBackup(): Promise<string> {
   const tasks = await db.tasks.toArray();
+  const syncedPrefs = getSyncedPrefs();
   const data = compactSyncData({
     version: SYNC_VERSION,
     exportedAt: Date.now(),
     tasks: tasks.filter((t) => !t.deletedAt),
+    ...(hasSyncedPrefs(syncedPrefs) ? { prefs: syncedPrefs } : {}),
   });
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -98,6 +108,17 @@ export async function previewJsonBackup(content: string): Promise<JsonImportPrev
     (t) => !t.deletedAt && !incomingTaskIds.has(t.id)
   ).length;
 
+  let incomingPrefsChanged = 0;
+  if (incoming.prefs) {
+    const localPrefs = getSyncedPrefs();
+    const mergedPrefs = mergePrefs(localPrefs, incoming.prefs);
+    for (const key of PREF_KEYS) {
+      if (mergedPrefs.values[key] !== localPrefs.values[key]) {
+        incomingPrefsChanged += 1;
+      }
+    }
+  }
+
   return {
     exportedAt: incoming.exportedAt,
     incomingActiveTasks,
@@ -109,6 +130,7 @@ export async function previewJsonBackup(content: string): Promise<JsonImportPrev
     newTasksToAdd,
     existingTasksToUpdate,
     existingLocalTasksKept,
+    ...(incomingPrefsChanged > 0 ? { incomingPrefsChanged } : {}),
   };
 }
 
@@ -135,6 +157,9 @@ export async function importJsonBackup(content: string): Promise<string> {
       await db.tasks.bulkDelete(prunedTaskIds);
     }
   });
+  if (incoming.prefs) {
+    applySyncedPrefs(incoming.prefs);
+  }
   markLocalRestorePending();
   recordDiagEvent('json_import', `incoming=${incomingTasks.length} merged=${mergedTasksCount}`);
   const activeIncoming = incomingTasks.filter((t) => !t.deletedAt).length;

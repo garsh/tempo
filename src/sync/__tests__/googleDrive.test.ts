@@ -30,6 +30,13 @@ import {
   syncWithGoogleDrive,
 } from '../googleDrive';
 import { compactSyncData, SyncPayloadError, utf8ByteLength } from '../../domain/syncPayload';
+import {
+  DEFAULT_PREFS,
+  getSyncedPrefs,
+  resetPrefsCache,
+  saveSyncedPrefs,
+  updatePrefs,
+} from '../../prefs/prefs';
 
 function createMockStorage(initial: Record<string, string> = {}) {
   const store = new Map<string, string>(Object.entries(initial));
@@ -77,6 +84,8 @@ function wireMockDbTables(seed: {
 describe('googleDrive', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    resetPrefsCache();
+    vi.stubGlobal('localStorage', createMockStorage());
     (db.tasks.toArray as ReturnType<typeof vi.fn>).mockResolvedValue([]);
     (db.tasks.bulkGet as ReturnType<typeof vi.fn>).mockResolvedValue([]);
     (db.tasks.bulkPut as ReturnType<typeof vi.fn>).mockReset();
@@ -84,6 +93,7 @@ describe('googleDrive', () => {
   });
 
   afterEach(() => {
+    resetPrefsCache();
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });
@@ -1217,6 +1227,249 @@ describe('googleDrive', () => {
       expect(result.success).toBe(true);
       expect(sawTombstoneOnRetry).toBe(true);
       expect(stores.tasks.has('expired-tombstone')).toBe(false);
+    });
+
+    it('uploads customized local prefs to Drive even when tasks match', async () => {
+      const storage = createMockStorage();
+      vi.stubGlobal('localStorage', storage);
+      resetPrefsCache();
+      updatePrefs({ theme: 'dark', weekStart: 1 }, 5000);
+
+      wireMockDbTables({
+        tasks: [
+          {
+            id: 'same-1',
+            title: 'Same task',
+            completionHistory: [],
+            createdAt: 10,
+            updatedAt: 20,
+          },
+        ],
+      });
+
+      const mockFetch = vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ files: [{ id: 'drive-file-123' }] }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          headers: new Headers({ ETag: '"v1"' }),
+          text: async () =>
+            JSON.stringify({
+              version: 5,
+              exportedAt: 100,
+              tasks: [
+                {
+                  id: 'same-1',
+                  title: 'Same task',
+                  completionHistory: [],
+                  createdAt: 10,
+                  updatedAt: 20,
+                },
+              ],
+            }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          headers: new Headers({ ETag: '"v2"' }),
+        });
+      vi.stubGlobal('fetch', mockFetch);
+
+      const result = await syncWithGoogleDrive('token-123');
+      expect(result.success).toBe(true);
+      expect(mockFetch).toHaveBeenCalledTimes(3);
+      const uploadBody = JSON.parse(String(mockFetch.mock.calls[2]?.[1]?.body)) as SyncData;
+      expect(uploadBody.version).toBe(SYNC_VERSION);
+      expect(uploadBody.prefs?.values.theme).toBe('dark');
+      expect(uploadBody.prefs?.values.weekStart).toBe(1);
+      expect(uploadBody.prefs?.updatedAt).toEqual({ theme: 5000, weekStart: 5000 });
+    });
+
+    it('downloads and applies remote prefs on a fresh device and skips upload', async () => {
+      const storage = createMockStorage();
+      vi.stubGlobal('localStorage', storage);
+      resetPrefsCache();
+      wireMockDbTables({ tasks: [] });
+
+      const remotePrefs = {
+        values: { ...DEFAULT_PREFS, theme: 'light' as const, hemisphere: 'south' as const },
+        updatedAt: { theme: 2000, hemisphere: 2000 },
+      };
+
+      const mockFetch = vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ files: [{ id: 'drive-file-123' }] }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          headers: new Headers({ ETag: '"v1"' }),
+          text: async () =>
+            JSON.stringify({
+              version: SYNC_VERSION,
+              exportedAt: 3000,
+              tasks: [],
+              prefs: remotePrefs,
+            }),
+        });
+      vi.stubGlobal('fetch', mockFetch);
+
+      const result = await syncWithGoogleDrive('token-123');
+      expect(result.success).toBe(true);
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+      expect(getSyncedPrefs().values.theme).toBe('light');
+      expect(getSyncedPrefs().values.hemisphere).toBe('south');
+    });
+
+    it('merges concurrent per-field pref edits across local and remote and uploads merged result', async () => {
+      const storage = createMockStorage();
+      vi.stubGlobal('localStorage', storage);
+      resetPrefsCache();
+      updatePrefs({ theme: 'dark', showDetails: true }, 4000);
+      wireMockDbTables({ tasks: [] });
+
+      const mockFetch = vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ files: [{ id: 'drive-file-123' }] }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          headers: new Headers({ ETag: '"v1"' }),
+          text: async () =>
+            JSON.stringify({
+              version: SYNC_VERSION,
+              exportedAt: 5000,
+              tasks: [],
+              prefs: {
+                values: {
+                  ...DEFAULT_PREFS,
+                  theme: 'light',
+                  weekStart: 1,
+                },
+                updatedAt: {
+                  theme: 3000,
+                  weekStart: 6000,
+                },
+              },
+            }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          headers: new Headers({ ETag: '"v2"' }),
+        });
+      vi.stubGlobal('fetch', mockFetch);
+
+      await syncWithGoogleDrive('token-123');
+      expect(mockFetch).toHaveBeenCalledTimes(3);
+      const uploadBody = JSON.parse(String(mockFetch.mock.calls[2]?.[1]?.body)) as SyncData;
+      expect(uploadBody.prefs?.values.theme).toBe('dark');
+      expect(uploadBody.prefs?.values.showDetails).toBe(true);
+      expect(uploadBody.prefs?.values.weekStart).toBe(1);
+      expect(getSyncedPrefs().values.weekStart).toBe(1);
+      expect(getSyncedPrefs().values.theme).toBe('dark');
+    });
+
+    it('does not clobber a local preference changed while syncWithGoogleDrive is in-flight', async () => {
+      const storage = createMockStorage();
+      vi.stubGlobal('localStorage', storage);
+      resetPrefsCache();
+      updatePrefs({ theme: 'light', showDetails: true }, 1000);
+      wireMockDbTables({ tasks: [] });
+
+      const mockFetch = vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ files: [{ id: 'drive-file-123' }] }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          headers: new Headers({ ETag: '"v1"' }),
+          text: async () =>
+            JSON.stringify({
+              version: SYNC_VERSION,
+              exportedAt: 2500,
+              tasks: [],
+              prefs: {
+                values: { ...DEFAULT_PREFS, theme: 'dark', weekStart: 1 },
+                updatedAt: { theme: 2000, weekStart: 2000 },
+              },
+            }),
+        })
+        .mockImplementationOnce(async () => {
+          // User edits theme locally while upload is in-flight
+          updatePrefs({ theme: 'system' }, 5000);
+          return {
+            ok: true,
+            status: 200,
+            headers: new Headers({ ETag: '"v2"' }),
+          };
+        });
+      vi.stubGlobal('fetch', mockFetch);
+
+      await syncWithGoogleDrive('token-123');
+      expect(getSyncedPrefs().values.theme).toBe('system');
+      expect(getSyncedPrefs().values.weekStart).toBe(1);
+    });
+
+    it('adopts remote prefs on 30-day stale snapshot replacement when present in Drive backup', async () => {
+      const now = 1_795_461_688_588;
+      vi.useFakeTimers();
+      vi.setSystemTime(now);
+
+      const storage = createMockStorage({
+        tempo_drive_backup_file_id: 'drive-file-123',
+        tempo_last_synced_file_id: 'drive-file-123',
+        tempo_last_synced_at: String(now - TOMBSTONE_TTL_MS - 1000),
+      });
+      vi.stubGlobal('localStorage', storage);
+      resetPrefsCache();
+      saveSyncedPrefs(
+        {
+          values: { ...DEFAULT_PREFS, theme: 'dark', weekStart: 6 },
+          updatedAt: { theme: now - 5000, weekStart: now - 5000 },
+        },
+        storage
+      );
+      wireMockDbTables({ tasks: [] });
+
+      const mockFetch = vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ files: [{ id: 'drive-file-123' }] }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          headers: new Headers({ ETag: '"v1"' }),
+          text: async () =>
+            JSON.stringify({
+              version: SYNC_VERSION,
+              exportedAt: now - 10_000,
+              tasks: [],
+              prefs: {
+                values: { ...DEFAULT_PREFS, theme: 'light', weekStart: 1 },
+                updatedAt: { theme: now - 20_000, weekStart: now - 20_000 },
+              },
+            }),
+        });
+      vi.stubGlobal('fetch', mockFetch);
+
+      await syncWithGoogleDrive('token-123');
+      expect(getSyncedPrefs().values.theme).toBe('light');
+      expect(getSyncedPrefs().values.weekStart).toBe(1);
     });
   });
 

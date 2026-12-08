@@ -1,10 +1,19 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   DEFAULT_PREFS,
   PREFS_STORAGE_KEY,
+  LEGACY_PREF_TIMESTAMP,
   loadPrefs,
+  loadSyncedPrefs,
   sanitizePrefs,
   savePrefs,
+  updatePrefs,
+  applySyncedPrefs,
+  mergePrefs,
+  resetPrefsCache,
+  subscribePrefs,
+  subscribeLocalPrefsChange,
+  type SyncedPrefs,
 } from '../prefs';
 
 function memoryStorage() {
@@ -20,6 +29,12 @@ describe('prefs persistence', () => {
   let storage: ReturnType<typeof memoryStorage>;
   beforeEach(() => {
     storage = memoryStorage();
+    resetPrefsCache();
+  });
+
+  afterEach(() => {
+    resetPrefsCache();
+    vi.unstubAllGlobals();
   });
 
   it('returns defaults on a fresh profile', () => {
@@ -91,5 +106,190 @@ describe('prefs persistence', () => {
     expect('viewMode' in p).toBe(false);
     expect('defaultReminderTime' in p).toBe(false);
     expect('defaultListId' in p).toBe(false);
+  });
+
+  it('updatePrefs stamps per-field updatedAt only for changed fields', () => {
+    vi.stubGlobal('localStorage', storage);
+    const now = Date.now();
+    const patch = { theme: 'dark' as const };
+    updatePrefs(patch, now);
+    const synced = loadSyncedPrefs(storage);
+    expect(synced.updatedAt.theme).toBe(now);
+    expect(synced.updatedAt.weekStart).toBeUndefined();
+    vi.unstubAllGlobals();
+  });
+
+  it('updatePrefs no-ops when values are unchanged', () => {
+    vi.stubGlobal('localStorage', storage);
+    const now = Date.now();
+    const patch = { theme: 'system' as const };
+    updatePrefs(patch, now);
+    const synced = loadSyncedPrefs(storage);
+    expect(synced.updatedAt.theme).toBeUndefined();
+    vi.unstubAllGlobals();
+  });
+
+  it('updatePrefs preserves top-level `theme` in localStorage JSON for theme-init.js', () => {
+    vi.stubGlobal('localStorage', storage);
+    const now = Date.now();
+    const patch = { theme: 'dark' as const };
+    updatePrefs(patch, now);
+    const raw = storage.getItem(PREFS_STORAGE_KEY);
+    expect(JSON.parse(raw!).theme).toBe('dark');
+    vi.unstubAllGlobals();
+  });
+
+  it('updatePrefs fires subscribeLocalPrefsChange only on local changes', () => {
+    vi.stubGlobal('localStorage', storage);
+    const now = Date.now();
+    let localChanged = 0;
+    const unsub = subscribeLocalPrefsChange(() => {
+      localChanged += 1;
+    });
+    try {
+      updatePrefs({ theme: 'dark' as const }, now);
+      updatePrefs({ theme: 'dark' as const }, now + 1);
+      expect(localChanged).toBe(1);
+    } finally {
+      unsub();
+    }
+  });
+
+  it('Legacy `tempo_prefs_v1` without `_updatedAt` assigns `LEGACY_PREF_TIMESTAMP` to non-default fields', () => {
+    storage.setItem(PREFS_STORAGE_KEY, JSON.stringify({ theme: 'dark' }));
+    const synced = loadSyncedPrefs(storage);
+    expect(synced.updatedAt.theme).toBe(LEGACY_PREF_TIMESTAMP);
+    expect(synced.updatedAt.weekStart).toBeUndefined();
+  });
+
+  it('mergePrefs merges non-overlapping per-field edits from two devices without clobbering either', () => {
+    const local: SyncedPrefs = {
+      values: { ...DEFAULT_PREFS, theme: 'dark' },
+      updatedAt: { theme: 1000 },
+    };
+    const remote: SyncedPrefs = {
+      values: { ...DEFAULT_PREFS, weekStart: 1 },
+      updatedAt: { weekStart: 2000 },
+    };
+    const merged = mergePrefs(local, remote);
+    expect(merged.values.theme).toBe('dark');
+    expect(merged.values.weekStart).toBe(1);
+    expect(merged.updatedAt.theme).toBe(1000);
+    expect(merged.updatedAt.weekStart).toBe(2000);
+  });
+
+  it('mergePrefs fresh device adopts remote prefs (including legacy @1 prefs)', () => {
+    const local: SyncedPrefs = { values: DEFAULT_PREFS, updatedAt: {} };
+    const remote: SyncedPrefs = {
+      values: { ...DEFAULT_PREFS, theme: 'dark' },
+      updatedAt: { theme: LEGACY_PREF_TIMESTAMP },
+    };
+    const merged = mergePrefs(local, remote);
+    expect(merged.values.theme).toBe('dark');
+    expect(merged.updatedAt.theme).toBe(LEGACY_PREF_TIMESTAMP);
+  });
+
+  it('mergePrefs explicitly resetting a pref back to its default value beats an older non-default value', () => {
+    const local: SyncedPrefs = {
+      values: { ...DEFAULT_PREFS, theme: 'system' },
+      updatedAt: { theme: 3000 },
+    };
+    const remote: SyncedPrefs = {
+      values: { ...DEFAULT_PREFS, theme: 'dark' },
+      updatedAt: { theme: 2000 },
+    };
+    const merged = mergePrefs(local, remote);
+    expect(merged.values.theme).toBe('system');
+    expect(merged.updatedAt.theme).toBe(3000);
+  });
+
+  it('mergePrefs exact timestamp tie picks remote deterministically', () => {
+    const local: SyncedPrefs = {
+      values: { ...DEFAULT_PREFS, theme: 'dark' },
+      updatedAt: { theme: 2000 },
+    };
+    const remote: SyncedPrefs = {
+      values: { ...DEFAULT_PREFS, theme: 'light' },
+      updatedAt: { theme: 2000 },
+    };
+    const merged = mergePrefs(local, remote);
+    expect(merged.values.theme).toBe('light');
+    expect(merged.updatedAt.theme).toBe(2000);
+  });
+
+  it('mergePrefs concurrent `showDated: false` + `showUndated: false` enforces the invariant deterministically and commutatively', () => {
+    const local: SyncedPrefs = {
+      values: { ...DEFAULT_PREFS, showDated: false, showUndated: true },
+      updatedAt: { showDated: 1000 },
+    };
+    const remote: SyncedPrefs = {
+      values: { ...DEFAULT_PREFS, showDated: true, showUndated: false },
+      updatedAt: { showUndated: 2000 },
+    };
+    const mergedLR = mergePrefs(local, remote);
+    const mergedRL = mergePrefs(remote, local);
+    expect(mergedLR).toEqual(mergedRL);
+    expect(mergedLR.values.showDated).toBe(true);
+    expect(mergedLR.values.showUndated).toBe(false);
+    expect(mergedLR.updatedAt.showDated).toBe(2000);
+    expect(mergedLR.updatedAt.showUndated).toBe(2000);
+  });
+
+  it('applySyncedPrefs re-merges with live local prefs so an in-flight local edit is not clobbered', () => {
+    vi.stubGlobal('localStorage', storage);
+    const now = Date.now();
+    updatePrefs({ theme: 'dark' as const }, now);
+    const incoming: SyncedPrefs = {
+      values: { ...DEFAULT_PREFS, weekStart: 1 },
+      updatedAt: { weekStart: 3000 },
+    };
+    applySyncedPrefs(incoming);
+    const synced = loadSyncedPrefs(storage);
+    expect(synced.values.theme).toBe('dark');
+    expect(synced.values.weekStart).toBe(1);
+    expect(synced.updatedAt.theme).toBe(now);
+    expect(synced.updatedAt.weekStart).toBe(3000);
+    vi.unstubAllGlobals();
+  });
+
+  it('applySyncedPrefs fires `subscribePrefs` listeners when values change, and does NOT fire `subscribeLocalPrefsChange`', () => {
+    vi.stubGlobal('localStorage', storage);
+    let prefsChanged = false;
+    let localChanged = false;
+    const unsubPrefs = subscribePrefs(() => {
+      prefsChanged = true;
+    });
+    const unsubLocal = subscribeLocalPrefsChange(() => {
+      localChanged = true;
+    });
+    try {
+      const incoming: SyncedPrefs = {
+        values: { ...DEFAULT_PREFS, theme: 'dark' },
+        updatedAt: { theme: 3000 },
+      };
+      applySyncedPrefs(incoming);
+      expect(prefsChanged).toBe(true);
+      expect(localChanged).toBe(false);
+    } finally {
+      unsubPrefs();
+      unsubLocal();
+    }
+  });
+
+  it('applySyncedPrefs supports `{ replaceBefore }` for 30-day stale snapshot replacement while preserving local edits made at or after `replaceBefore`', () => {
+    vi.stubGlobal('localStorage', storage);
+    const now = Date.now();
+    updatePrefs({ theme: 'dark' as const }, now);
+    const incoming: SyncedPrefs = {
+      values: { ...DEFAULT_PREFS, weekStart: 1 },
+      updatedAt: { weekStart: now - 31 * 24 * 60 * 60 * 1000 },
+    };
+    applySyncedPrefs(incoming, { replaceBefore: now - 30 * 24 * 60 * 60 * 1000 });
+    const synced = loadSyncedPrefs(storage);
+    expect(synced.values.theme).toBe('dark');
+    expect(synced.values.weekStart).toBe(1);
+    expect(synced.updatedAt.theme).toBe(now);
+    expect(synced.updatedAt.weekStart).toBe(now - 31 * 24 * 60 * 60 * 1000);
+    vi.unstubAllGlobals();
   });
 });

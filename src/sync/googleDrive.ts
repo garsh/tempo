@@ -19,6 +19,13 @@ import {
   recordSyncedFile,
   setTombstonesPrunedBefore,
 } from './syncWatermark';
+import {
+  applySyncedPrefs,
+  getSyncedPrefs,
+  hasSyncedPrefs,
+  mergePrefs,
+  type SyncedPrefs,
+} from '../prefs/prefs';
 import type { SyncData, Task } from '../types/task';
 
 const BACKUP_FILENAME = 'tempo_backup.json';
@@ -32,8 +39,8 @@ const DRIVE_DATA_TIMEOUT_MS = 60_000;
 /** Use Google Drive's resumable upload protocol above 4 MB (simple media upload limit is 5 MB). */
 export const SIMPLE_UPLOAD_MAX_BYTES = 4 * 1024 * 1024;
 
-/** Sync payload version: tasks only. */
-export const SYNC_VERSION = 5;
+/** Sync payload version: tasks and preferences. */
+export const SYNC_VERSION = 6;
 
 export interface DriveSyncResult {
   success: boolean;
@@ -265,6 +272,7 @@ export async function downloadDriveBackup(
         ? { tombstonesPrunedBefore: parsed.tombstonesPrunedBefore }
         : {}),
       tasks: parsed.tasks,
+      ...(parsed.prefs !== undefined ? { prefs: parsed.prefs } : {}),
     };
     return { data, etag: res.headers.get('ETag') };
   } catch (err) {
@@ -392,6 +400,7 @@ interface PrunedEntityIds {
 
 interface MergedSyncResult {
   tasks: Task[];
+  prefs?: SyncedPrefs;
   tombstonesPrunedBefore: number;
   prunedIds: PrunedEntityIds;
   /** Last sync is at least the tombstone window old; write `tasks` only after the Drive upload succeeds. */
@@ -465,6 +474,7 @@ async function mergeRemoteIntoLocal(
   isCancelled?: () => boolean
 ): Promise<MergedSyncResult> {
   const remoteTasks: Task[] = remoteData?.tasks || [];
+  const localPrefs = getSyncedPrefs();
   const localPrunedBefore = getTombstonesPrunedBefore(fileId);
   const localSyncedBefore = getLocalSyncedBeforeForFile(fileId, now);
   let effectivePrunedBefore = Math.max(
@@ -486,8 +496,15 @@ async function mergeRemoteIntoLocal(
         'drive_sync_stale_replace',
         `local=${localTasks.length} remote=${remoteTasks.length} drop=${dropIds.length}`
       );
+      const stalePrefs =
+        remoteData.prefs !== undefined
+          ? remoteData.prefs
+          : hasSyncedPrefs(localPrefs)
+            ? localPrefs
+            : undefined;
       return {
         tasks: remoteTasks,
+        ...(stalePrefs !== undefined ? { prefs: stalePrefs } : {}),
         tombstonesPrunedBefore: remoteData.tombstonesPrunedBefore ?? 0,
         prunedIds: { tasks: dropIds },
         replaceLocal: true,
@@ -510,6 +527,7 @@ async function mergeRemoteIntoLocal(
     };
 
     const mergedTasks = mergeTasks(localTasks, remoteTasks, pruneOptions);
+    const mergedPrefs = mergePrefs(localPrefs, remoteData?.prefs);
     const tasksToPut = getChangedEntities(localTasks, mergedTasks);
 
     if (isCancelled?.()) throw new SyncCancelledError();
@@ -527,6 +545,7 @@ async function mergeRemoteIntoLocal(
 
     return {
       tasks: mergedTasks,
+      ...(hasSyncedPrefs(mergedPrefs) ? { prefs: mergedPrefs } : {}),
       tombstonesPrunedBefore: effectivePrunedBefore,
       prunedIds,
     };
@@ -540,6 +559,7 @@ function syncContentSignature(data: SyncData): string {
   return JSON.stringify({
     tombstonesPrunedBefore: compact.tombstonesPrunedBefore ?? 0,
     tasks: byId(compact.tasks),
+    ...(compact.prefs ? { prefs: compact.prefs } : {}),
   });
 }
 
@@ -574,6 +594,7 @@ export async function syncWithGoogleDrive(
         ? { tombstonesPrunedBefore: merged.tombstonesPrunedBefore }
         : {}),
       tasks: merged.tasks,
+      ...(merged.prefs ? { prefs: merged.prefs } : {}),
     };
 
     if (remoteData !== null && syncContentSignature(remoteData) === syncContentSignature(syncPayload)) {
@@ -585,8 +606,14 @@ export async function syncWithGoogleDrive(
     assertNotCancelled();
     if (merged.replaceLocal) {
       await replaceLocalTasks(merged.tasks, merged.prunedIds.tasks);
+      if (merged.prefs && remoteData?.prefs !== undefined) {
+        applySyncedPrefs(merged.prefs, { replaceBefore: now });
+      }
     } else {
       await deletePrunedEntities(merged.prunedIds, merged.tombstonesPrunedBefore);
+      if (merged.prefs) {
+        applySyncedPrefs(merged.prefs);
+      }
     }
     assertNotCancelled();
     recordSyncedFile(fileId);

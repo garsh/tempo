@@ -127,7 +127,7 @@ describe('SettingsPage Backup & Diagnostics', () => {
 
     expect(jsonCard.firstElementChild?.tagName).toBe('P');
     const jsonNoteText =
-      'Exports your active tasks. Restoring a JSON backup merges with your current tasks after confirmation.';
+      'Exports your active tasks and preferences. Restoring a JSON backup merges with your current tasks and preferences after confirmation.';
     expect(jsonCard.firstElementChild?.textContent).toContain(jsonNoteText);
     expect(jsonCard.firstElementChild?.textContent).not.toMatch(/lists|folders|tombstone/i);
     const jsonCardText = jsonCard.textContent ?? '';

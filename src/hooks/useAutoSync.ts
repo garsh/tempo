@@ -28,6 +28,7 @@ import {
 } from '../sync/googleAuth';
 import { getGoogleAccount, setGoogleAccount } from '../sync/googleAccount';
 import { clearSyncWatermarkState } from '../sync/syncWatermark';
+import { subscribeLocalPrefsChange } from '../prefs/prefs';
 
 export interface SyncNowResult {
   synced: boolean;
@@ -150,12 +151,17 @@ export function useAutoSync(): {
       refreshStatus('idle');
     });
 
+    const unsubscribeLocalPrefs = subscribeLocalPrefsChange(() => {
+      triggerDebouncedSync();
+    });
+
     return () => {
       unsubscribeSyncStatus();
       clearInterval(interval);
       document.removeEventListener('visibilitychange', onVis);
       window.removeEventListener('online', onOnline);
       unsubscribeSignOut();
+      unsubscribeLocalPrefs();
     };
   }, [syncNow, refreshStatus]);
 

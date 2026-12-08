@@ -338,7 +338,7 @@ describe('SettingsPage consolidated preferences', () => {
     expect(signInBtn.className).toContain('h-12 desktop:h-11');
 
     const explanationPara = Array.from(view.container.querySelectorAll('p')).find((p) =>
-      p.textContent?.includes('backs up your tasks to a private file in your Google Drive')
+      p.textContent?.includes('backs up your tasks and preferences to a private file in your Google Drive')
     );
     expect(explanationPara).toBeTruthy();
     expect(explanationPara!.parentElement?.className).toContain('text-tt-text');

@@ -1,8 +1,9 @@
 import { useSyncExternalStore } from 'react';
 
 /**
- * Device-local UI preferences (theme, calendar week start, display toggles).
- * Stored as one JSON blob in localStorage; not synced to Drive.
+ * UI preferences (theme, calendar week start, display toggles).
+ * Stored as one JSON blob in localStorage and synced to Google Drive with
+ * per-field Last-Write-Wins (LWW) timestamps.
  */
 
 export type ThemePref = 'system' | 'light' | 'dark';
@@ -28,6 +29,33 @@ export interface Prefs {
   showDated: boolean;
   /** Calendar views show off-calendar (periodic & undated one-time) tasks. */
   showUndated: boolean;
+}
+
+export type PrefKey = keyof Prefs;
+
+export const PREF_KEYS: readonly PrefKey[] = [
+  'theme',
+  'weekStart',
+  'hemisphere',
+  'newTaskPosition',
+  'showDetails',
+  'hideCompleted',
+  'showOverdue',
+  'showDated',
+  'showUndated',
+] as const;
+
+/**
+ * Timestamp assigned to legacy pre-sync non-default values that lack an explicit timestamp:
+ * beats untouched defaults (0), loses to any real Date.now() edit.
+ */
+export const LEGACY_PREF_TIMESTAMP = 1;
+
+export type PrefsUpdatedAt = Partial<Record<PrefKey, number>>;
+
+export interface SyncedPrefs {
+  values: Prefs;
+  updatedAt: PrefsUpdatedAt;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -67,6 +95,100 @@ export function sanitizePrefs(raw: unknown): Prefs {
   };
 }
 
+function sanitizePrefsUpdatedAt(raw: unknown, clamp?: (ts: number) => number): PrefsUpdatedAt {
+  if (!raw || typeof raw !== 'object') return {};
+  const r = raw as Record<string, unknown>;
+  const result: PrefsUpdatedAt = {};
+  for (const key of PREF_KEYS) {
+    const val = r[key];
+    if (typeof val === 'number' && Number.isFinite(val) && val > 0) {
+      const ts = clamp ? clamp(val) : val;
+      if (Number.isFinite(ts) && ts > 0) {
+        result[key] = ts;
+      }
+    }
+  }
+  return result;
+}
+
+export function sanitizeSyncedPrefs(raw: unknown, clamp?: (ts: number) => number): SyncedPrefs {
+  const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  const hasValuesObj = Boolean(r.values && typeof r.values === 'object' && !Array.isArray(r.values));
+  const rawValues = hasValuesObj ? r.values : r;
+  const rawUpdatedAt = hasValuesObj ? r.updatedAt : (r._updatedAt ?? r.updatedAt);
+  const values = sanitizePrefs(rawValues);
+  const updatedAt = sanitizePrefsUpdatedAt(rawUpdatedAt, clamp);
+  for (const key of PREF_KEYS) {
+    if ((updatedAt[key] ?? 0) === 0 && values[key] !== DEFAULT_PREFS[key]) {
+      updatedAt[key] = LEGACY_PREF_TIMESTAMP;
+    }
+  }
+  return { values, updatedAt: sanitizePrefsUpdatedAt(updatedAt) };
+}
+
+export function hasSyncedPrefs(synced: SyncedPrefs | null | undefined): boolean {
+  if (!synced) return false;
+  return PREF_KEYS.some(
+    (key) => (synced.updatedAt[key] ?? 0) > 0 || synced.values[key] !== DEFAULT_PREFS[key]
+  );
+}
+
+export function syncedPrefsEqual(a: SyncedPrefs, b: SyncedPrefs): boolean {
+  return PREF_KEYS.every(
+    (k) => a.values[k] === b.values[k] && (a.updatedAt[k] ?? 0) === (b.updatedAt[k] ?? 0)
+  );
+}
+
+function enforceDatedOrUndated(
+  values: Prefs,
+  updatedAt: PrefsUpdatedAt
+): { values: Prefs; updatedAt: PrefsUpdatedAt } {
+  let nextValues = values;
+  let nextUpdatedAt = updatedAt;
+  if (!nextValues.showDated && !nextValues.showUndated) {
+    const tsDated = nextUpdatedAt.showDated ?? 0;
+    const tsUndated = nextUpdatedAt.showUndated ?? 0;
+    if (tsDated > tsUndated) {
+      nextValues = { ...nextValues, showUndated: true };
+      nextUpdatedAt = { ...nextUpdatedAt, showUndated: tsDated };
+    } else {
+      nextValues = { ...nextValues, showDated: true };
+      if (tsUndated > 0) {
+        nextUpdatedAt = { ...nextUpdatedAt, showDated: tsUndated };
+      }
+    }
+  }
+  return { values: nextValues, updatedAt: sanitizePrefsUpdatedAt(nextUpdatedAt) };
+}
+
+/** Merge two SyncedPrefs snapshots using per-field Last-Write-Wins timestamps. */
+export function mergePrefs(local: SyncedPrefs, remote: SyncedPrefs | null | undefined): SyncedPrefs {
+  const l = sanitizeSyncedPrefs(local);
+  if (!remote) return l;
+  const r = sanitizeSyncedPrefs(remote);
+  const mergedValues: Record<string, unknown> = {};
+  const mergedUpdatedAt: PrefsUpdatedAt = {};
+
+  for (const key of PREF_KEYS) {
+    const lTs = l.updatedAt[key] ?? 0;
+    const rTs = r.updatedAt[key] ?? 0;
+    if (rTs > lTs) {
+      mergedValues[key] = r.values[key];
+      mergedUpdatedAt[key] = rTs;
+    } else if (lTs > rTs) {
+      mergedValues[key] = l.values[key];
+      mergedUpdatedAt[key] = lTs;
+    } else if (rTs > 0) {
+      mergedValues[key] = r.values[key];
+      mergedUpdatedAt[key] = rTs;
+    } else {
+      mergedValues[key] = DEFAULT_PREFS[key];
+    }
+  }
+
+  return enforceDatedOrUndated(mergedValues as unknown as Prefs, mergedUpdatedAt);
+}
+
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
 
 function defaultStorage(): StorageLike | null {
@@ -77,37 +199,118 @@ function defaultStorage(): StorageLike | null {
   }
 }
 
-export function loadPrefs(storage: StorageLike | null = defaultStorage()): Prefs {
-  if (!storage) return sanitizePrefs({});
+export function loadSyncedPrefs(storage: StorageLike | null = defaultStorage()): SyncedPrefs {
+  if (!storage) return sanitizeSyncedPrefs({});
   try {
     const raw = storage.getItem(PREFS_STORAGE_KEY);
-    return sanitizePrefs(raw ? JSON.parse(raw) : {});
+    return sanitizeSyncedPrefs(raw ? JSON.parse(raw) : {});
   } catch {
-    return sanitizePrefs({});
+    return sanitizeSyncedPrefs({});
   }
 }
 
-export function savePrefs(prefs: Prefs, storage: StorageLike | null = defaultStorage()): void {
+export function loadPrefs(storage: StorageLike | null = defaultStorage()): Prefs {
+  return loadSyncedPrefs(storage).values;
+}
+
+export function saveSyncedPrefs(
+  synced: SyncedPrefs,
+  storage: StorageLike | null = defaultStorage()
+): void {
+  const clean = sanitizeSyncedPrefs(synced);
+  const hasTs = Object.keys(clean.updatedAt).length > 0;
   try {
-    storage?.setItem(PREFS_STORAGE_KEY, JSON.stringify(prefs));
+    storage?.setItem(
+      PREFS_STORAGE_KEY,
+      JSON.stringify(hasTs ? { ...clean.values, _updatedAt: clean.updatedAt } : clean.values)
+    );
   } catch {
     /* storage full / private mode */
   }
 }
 
-let current: Prefs | null = null;
-const listeners = new Set<() => void>();
-
-export function getPrefs(): Prefs {
-  if (!current) current = loadPrefs();
-  return current;
+export function savePrefs(prefs: Prefs, storage: StorageLike | null = defaultStorage()): void {
+  saveSyncedPrefs({ values: sanitizePrefs(prefs), updatedAt: {} }, storage);
 }
 
-export function updatePrefs(patch: Partial<Prefs>): Prefs {
-  const next = sanitizePrefs({ ...getPrefs(), ...patch });
-  current = next;
-  savePrefs(next);
+let currentSynced: SyncedPrefs | null = null;
+let currentStorage: StorageLike | null = null;
+const listeners = new Set<() => void>();
+const localChangeListeners = new Set<() => void>();
+
+export function getSyncedPrefs(): SyncedPrefs {
+  const storage = defaultStorage();
+  if (!currentSynced || currentStorage !== storage) {
+    currentStorage = storage;
+    currentSynced = loadSyncedPrefs(storage);
+  }
+  return currentSynced;
+}
+
+export function getPrefs(): Prefs {
+  return getSyncedPrefs().values;
+}
+
+export function updatePrefs(patch: Partial<Prefs>, now = Date.now()): Prefs {
+  const prev = getSyncedPrefs();
+  const nextValues = sanitizePrefs({ ...prev.values, ...patch });
+  const nextUpdatedAt: PrefsUpdatedAt = { ...prev.updatedAt };
+  let changed = false;
+
+  for (const key of PREF_KEYS) {
+    if (nextValues[key] !== prev.values[key]) {
+      nextUpdatedAt[key] = Math.max(now, (prev.updatedAt[key] ?? 0) + 1);
+      changed = true;
+    }
+  }
+
+  if (!changed) return prev.values;
+
+  const nextSynced = sanitizeSyncedPrefs({ values: nextValues, updatedAt: nextUpdatedAt });
+  currentStorage = defaultStorage();
+  currentSynced = nextSynced;
+  saveSyncedPrefs(nextSynced, currentStorage);
   listeners.forEach((l) => l());
+  localChangeListeners.forEach((l) => l());
+  return nextSynced.values;
+}
+
+export function applySyncedPrefs(
+  incoming: SyncedPrefs,
+  options?: { replaceBefore?: number }
+): SyncedPrefs {
+  const live = getSyncedPrefs();
+  const cleanIncoming = sanitizeSyncedPrefs(incoming);
+
+  let next: SyncedPrefs;
+  if (options?.replaceBefore !== undefined) {
+    const values: Record<string, unknown> = {};
+    const updatedAt: PrefsUpdatedAt = {};
+    for (const key of PREF_KEYS) {
+      const liveTs = live.updatedAt[key] ?? 0;
+      if (liveTs >= options.replaceBefore) {
+        values[key] = live.values[key];
+        if (liveTs > 0) updatedAt[key] = liveTs;
+      } else {
+        values[key] = cleanIncoming.values[key];
+        const incTs = cleanIncoming.updatedAt[key] ?? 0;
+        if (incTs > 0) updatedAt[key] = incTs;
+      }
+    }
+    next = enforceDatedOrUndated(values as unknown as Prefs, updatedAt);
+  } else {
+    next = mergePrefs(live, cleanIncoming);
+  }
+
+  if (syncedPrefsEqual(live, next)) return live;
+
+  const valuesChanged = PREF_KEYS.some((k) => live.values[k] !== next.values[k]);
+  currentStorage = defaultStorage();
+  currentSynced = next;
+  saveSyncedPrefs(next, currentStorage);
+  if (valuesChanged) {
+    listeners.forEach((l) => l());
+  }
   return next;
 }
 
@@ -116,15 +319,22 @@ export function subscribePrefs(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+export function subscribeLocalPrefsChange(listener: () => void): () => void {
+  localChangeListeners.add(listener);
+  return () => localChangeListeners.delete(listener);
+}
+
 /** Test helper: forget the in-memory copy so the next read hits storage. */
 export function resetPrefsCache(): void {
-  current = null;
+  currentSynced = null;
+  currentStorage = null;
 }
 
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (e) => {
-    if (e.key !== PREFS_STORAGE_KEY) return;
-    current = null;
+    if (e.key !== PREFS_STORAGE_KEY && e.key !== null) return;
+    currentSynced = null;
+    currentStorage = null;
     listeners.forEach((l) => l());
   });
 }

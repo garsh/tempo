@@ -646,4 +646,121 @@ describe('compactSyncData', () => {
     expect(parsed.tasks[1]?.startDate).toBe('2026-11-01');
     expect(parsed.tasks[2]?.dueAt).toBeUndefined();
   });
+
+  it('parses and clamps prefs, stripping unknown keys and __proto__, and ignores malformed prefs', () => {
+    const future = now + CLOCK_SKEW_MS + 60_000;
+    const rawJson = JSON.stringify({
+      tasks: [],
+      prefs: {
+        values: {
+          theme: 'dark',
+          weekStart: 1,
+          hemisphere: 'south',
+          newTaskPosition: 'top',
+          showDetails: true,
+          hideCompleted: 'invalid',
+          unknownKey: 123,
+        },
+        updatedAt: {
+          theme: future,
+          weekStart: 500,
+          unknownKey: 999,
+        },
+      },
+    }).replace('"values":', '"__proto__":{"polluted":true},"values":');
+
+    const parsed = parseSyncPayload(rawJson, { now });
+    expect(parsed.prefs).toEqual({
+      values: {
+        theme: 'dark',
+        weekStart: 1,
+        hemisphere: 'south',
+        newTaskPosition: 'top',
+        showDetails: true,
+        hideCompleted: false,
+        showOverdue: true,
+        showDated: true,
+        showUndated: true,
+      },
+      updatedAt: {
+        theme: now,
+        weekStart: 500,
+        hemisphere: 1,
+        newTaskPosition: 1,
+        showDetails: 1,
+      },
+    });
+    expect(parsed.prefs).not.toHaveProperty('polluted');
+    expect(parsed.prefs?.values).not.toHaveProperty('unknownKey');
+    expect(parsed.prefs?.updatedAt).not.toHaveProperty('unknownKey');
+
+    const badPrefs = parseSyncPayload(JSON.stringify({ tasks: [], prefs: ['not', 'an', 'object'] }), { now });
+    expect(badPrefs.prefs).toBeUndefined();
+
+    const defaultOnly = parseSyncPayload(
+      JSON.stringify({
+        tasks: [],
+        prefs: {
+          values: {
+            theme: 'system',
+            weekStart: 0,
+            hemisphere: 'north',
+            newTaskPosition: 'bottom',
+            showDetails: false,
+            hideCompleted: false,
+            showOverdue: true,
+            showDated: true,
+            showUndated: true,
+          },
+          updatedAt: {},
+        },
+      }),
+      { now }
+    );
+    expect(defaultOnly.prefs).toBeUndefined();
+  });
+
+  it('compactSyncData omits untouched default prefs and keeps customized or timestamped prefs', () => {
+    const untouched = compactSyncData({
+      version: 6,
+      exportedAt: now,
+      tasks: [],
+      prefs: {
+        values: {
+          theme: 'system',
+          weekStart: 0,
+          hemisphere: 'north',
+          newTaskPosition: 'bottom',
+          showDetails: false,
+          hideCompleted: false,
+          showOverdue: true,
+          showDated: true,
+          showUndated: true,
+        },
+        updatedAt: {},
+      },
+    });
+    expect(untouched.prefs).toBeUndefined();
+
+    const customized = compactSyncData({
+      version: 6,
+      exportedAt: now,
+      tasks: [],
+      prefs: {
+        values: {
+          theme: 'system',
+          weekStart: 0,
+          hemisphere: 'north',
+          newTaskPosition: 'bottom',
+          showDetails: false,
+          hideCompleted: false,
+          showOverdue: true,
+          showDated: true,
+          showUndated: true,
+        },
+        updatedAt: { theme: 1234 },
+      },
+    });
+    expect(customized.prefs?.updatedAt).toEqual({ theme: 1234 });
+  });
 });

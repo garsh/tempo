@@ -1,6 +1,13 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import type { Task } from '../../../types/task';
+import {
+  DEFAULT_PREFS,
+  getSyncedPrefs,
+  resetPrefsCache,
+  updatePrefs,
+  type SyncedPrefs,
+} from '../../../prefs/prefs';
 
 // Mock DB module
 const mockTasks: Task[] = [];
@@ -40,6 +47,7 @@ describe('dataTransfer', () => {
   beforeEach(() => {
     mockTasks.length = 0;
     localStorage.clear();
+    resetPrefsCache();
     vi.clearAllMocks();
 
     // Mock DOM URL create/revoke and anchor click for headless test environment
@@ -52,6 +60,7 @@ describe('dataTransfer', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+    resetPrefsCache();
   });
 
   describe('importJsonBackup', () => {
@@ -208,6 +217,25 @@ describe('dataTransfer', () => {
       expect(msg).toBe('Imported 1 task!');
       expect(mockTasks.map((t) => t.id)).toEqual(['t-active', 't-del']);
     });
+
+    it('merges incoming prefs using LWW', async () => {
+      updatePrefs({ theme: 'light', weekStart: 1 }, 2000);
+      const incomingPayload = {
+        version: 6,
+        exportedAt: 3000,
+        tasks: [{ id: 't-1', title: 'Task 1', completionHistory: [], createdAt: 1, updatedAt: 1 }],
+        prefs: {
+          values: { ...DEFAULT_PREFS, theme: 'dark', weekStart: 6, hemisphere: 'south' },
+          updatedAt: { theme: 2500, weekStart: 1500, hemisphere: 2500 },
+        },
+      };
+
+      await importJsonBackup(JSON.stringify(incomingPayload));
+      const synced = getSyncedPrefs();
+      expect(synced.values.theme).toBe('dark');
+      expect(synced.values.weekStart).toBe(1);
+      expect(synced.values.hemisphere).toBe('south');
+    });
   });
 
   describe('previewJsonBackup', () => {
@@ -302,6 +330,37 @@ describe('dataTransfer', () => {
         'Invalid format: tasks array missing.'
       );
     });
+
+    it('returns incomingPrefsChanged count without mutating local prefs', async () => {
+      updatePrefs({ theme: 'light', weekStart: 0 }, 1000);
+      const preview = await previewJsonBackup(
+        JSON.stringify({
+          version: 6,
+          exportedAt: 1700000000000,
+          tasks: [{ id: 't-1', title: 'Task 1', completionHistory: [], createdAt: 1, updatedAt: 1 }],
+          prefs: {
+            values: { ...DEFAULT_PREFS, theme: 'dark', weekStart: 1 },
+            updatedAt: { theme: 1500, weekStart: 1500 },
+          },
+        })
+      );
+
+      expect(preview).toEqual({
+        exportedAt: 1700000000000,
+        incomingActiveTasks: 1,
+        incomingOpenTasks: 1,
+        incomingCompletedTasks: 0,
+        incomingRecurringTasks: 0,
+        incomingTombstonedTasks: 0,
+        skippedPrunedTombstones: 0,
+        newTasksToAdd: 1,
+        existingTasksToUpdate: 0,
+        existingLocalTasksKept: 0,
+        incomingPrefsChanged: 2,
+      });
+      expect(getSyncedPrefs().values.theme).toBe('light');
+      expect(getSyncedPrefs().values.weekStart).toBe(0);
+    });
   });
 
   describe('exportJsonBackup', () => {
@@ -349,6 +408,47 @@ describe('dataTransfer', () => {
       ]);
       expect(exported.lists).toBeUndefined();
       expect(exported.folders).toBeUndefined();
+    });
+
+    it('includes prefs in backup when modified', async () => {
+      updatePrefs({ theme: 'dark', weekStart: 1 }, 5000);
+      let capturedBlob: Blob | null = null;
+      vi.stubGlobal('URL', {
+        createObjectURL: vi.fn((blob: Blob) => {
+          capturedBlob = blob;
+          return 'blob:http://localhost/mock-blob-id';
+        }),
+        revokeObjectURL: vi.fn(),
+      });
+
+      const clickSpy = vi.fn();
+      vi.spyOn(document, 'createElement').mockReturnValue({
+        set href(_val: string) {},
+        set download(_val: string) {},
+        get download() {
+          return 'tempo-backup-2026-11-18.json';
+        },
+        click: clickSpy,
+      } as unknown as HTMLElement);
+
+      vi.useFakeTimers();
+      const message = await exportJsonBackup();
+      expect(message).toContain('Exported 0 tasks');
+      expect(clickSpy).toHaveBeenCalled();
+      expect(URL.createObjectURL).toHaveBeenCalled();
+      expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(60_000);
+      expect(URL.revokeObjectURL).toHaveBeenCalled();
+
+      const exported = JSON.parse(await capturedBlob!.text()) as {
+        tasks: Task[];
+        prefs?: SyncedPrefs;
+      };
+      expect(exported.tasks).toEqual([]);
+      expect(exported.prefs).toEqual({
+        values: { ...DEFAULT_PREFS, theme: 'dark', weekStart: 1 },
+        updatedAt: { theme: 5000, weekStart: 5000 },
+      });
     });
   });
 });

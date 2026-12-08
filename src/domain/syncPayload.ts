@@ -1,3 +1,4 @@
+import { hasSyncedPrefs, sanitizeSyncedPrefs, type SyncedPrefs } from '../prefs/prefs';
 import type {
   AnnualWindow,
   RecurrenceRule,
@@ -49,6 +50,8 @@ export interface ParsedSyncPayload {
   exportedAt?: number;
   /** Present when the backup declared a tombstone prune watermark. */
   tombstonesPrunedBefore?: number;
+  /** Present when the backup included non-default or explicitly timestamped preferences. */
+  prefs?: SyncedPrefs;
 }
 
 export interface ParseSyncOptions {
@@ -518,6 +521,7 @@ export function parseSyncPayload(text: string, opts: ParseSyncOptions = {}): Par
   let taskRows: unknown[];
   let exportedAt: number | undefined;
   let tombstonesPrunedBefore: number | undefined;
+  let prefs: SyncedPrefs | undefined;
 
   if (Array.isArray(parsed)) {
     taskRows = requireBoundedRecords(parsed, maxRecords);
@@ -531,6 +535,10 @@ export function parseSyncPayload(text: string, opts: ParseSyncOptions = {}): Par
     if (stamped !== undefined) exportedAt = clampTimestamp(stamped, now);
     const pruned = asFinite(record.tombstonesPrunedBefore);
     if (pruned !== undefined && pruned > 0) tombstonesPrunedBefore = clampTimestamp(pruned, now);
+    if (record.prefs && typeof record.prefs === 'object' && !Array.isArray(record.prefs)) {
+      const sanitized = sanitizeSyncedPrefs(record.prefs, (ts) => clampTimestamp(ts, now));
+      if (hasSyncedPrefs(sanitized)) prefs = sanitized;
+    }
   } else {
     throw new SyncPayloadError('Invalid format: tasks array missing.', 'invalid');
   }
@@ -539,6 +547,7 @@ export function parseSyncPayload(text: string, opts: ParseSyncOptions = {}): Par
     tasks: taskRows.map((row) => sanitizeTask(row, now)).filter((row): row is Task => row !== null),
     exportedAt,
     ...(tombstonesPrunedBefore !== undefined ? { tombstonesPrunedBefore } : {}),
+    ...(prefs !== undefined ? { prefs } : {}),
   };
 }
 
@@ -640,6 +649,7 @@ function compactTaskForSync(task: Task): Task {
 
 /** Strip redundant whitespace/default fields and tombstone payloads before uploading to Drive. */
 export function compactSyncData(data: SyncData): SyncData {
+  const cleanPrefs = data.prefs ? sanitizeSyncedPrefs(data.prefs) : undefined;
   return {
     version: data.version,
     exportedAt: data.exportedAt,
@@ -649,5 +659,6 @@ export function compactSyncData(data: SyncData): SyncData {
       ? { tombstonesPrunedBefore: data.tombstonesPrunedBefore }
       : {}),
     tasks: data.tasks.map(compactTaskForSync),
+    ...(cleanPrefs && hasSyncedPrefs(cleanPrefs) ? { prefs: cleanPrefs } : {}),
   };
 }
