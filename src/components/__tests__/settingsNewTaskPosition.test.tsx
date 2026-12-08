@@ -55,7 +55,7 @@ describe('SettingsPage consolidated preferences', () => {
     document.body.replaceChildren();
   });
 
-  it('defaults to Bottom of list and changes newTaskPosition via a single select box', () => {
+  it('defaults to Bottom and changes newTaskPosition via a single select box', () => {
     const view = mount(
       <SettingsPage
         isOpen={true}
@@ -105,10 +105,21 @@ describe('SettingsPage consolidated preferences', () => {
     );
 
     expect(view.container.querySelectorAll('[role="radiogroup"]')).toHaveLength(0);
+    expect(view.container.textContent).not.toContain('Overrides device light / dark mode');
+    expect(view.container.textContent).not.toContain('Where newly added tasks appear');
+    expect(view.container.textContent).not.toContain('Used for seasonal repeat presets');
 
+    const placementSelect = getSelectByLabel(view.container, 'New task placement');
     const themeSelect = getSelectByLabel(view.container, 'Theme');
     const weekStartSelect = getSelectByLabel(view.container, 'Week starts on');
-    const seasonsSelect = getSelectByLabel(view.container, 'Seasons');
+    const seasonsSelect = getSelectByLabel(view.container, 'Hemisphere (for seasons)');
+
+    expect(Array.from(placementSelect.options).map((opt) => opt.textContent)).toEqual(['Bottom', 'Top']);
+    expect(Array.from(seasonsSelect.options).map((opt) => opt.textContent)).toEqual(['Northern', 'Southern']);
+
+    for (const select of [themeSelect, placementSelect, weekStartSelect, seasonsSelect]) {
+      expect(select.hasAttribute('aria-describedby')).toBe(false);
+    }
 
     expect(themeSelect.value).toBe('system');
     expect(weekStartSelect.value).toBe('0');

@@ -556,8 +556,8 @@ const THEME_OPTIONS: ReadonlyArray<{ value: ThemePref; label: string }> = [
 ];
 
 const NEW_TASK_POSITION_OPTIONS: ReadonlyArray<{ value: NewTaskPosition; label: string }> = [
-  { value: 'bottom', label: 'Bottom of list' },
-  { value: 'top', label: 'Top of list' },
+  { value: 'bottom', label: 'Bottom' },
+  { value: 'top', label: 'Top' },
 ];
 
 const WEEK_START_OPTIONS: ReadonlyArray<{ value: `${WeekStart}`; label: string }> = [
@@ -567,8 +567,8 @@ const WEEK_START_OPTIONS: ReadonlyArray<{ value: `${WeekStart}`; label: string }
 ];
 
 const HEMISPHERE_OPTIONS: ReadonlyArray<{ value: Hemisphere; label: string }> = [
-  { value: 'north', label: 'Northern hemisphere' },
-  { value: 'south', label: 'Southern hemisphere' },
+  { value: 'north', label: 'Northern' },
+  { value: 'south', label: 'Southern' },
 ];
 
 function PreferencesSections({ showHeading = true }: { showHeading?: boolean } = {}) {
@@ -579,14 +579,12 @@ function PreferencesSections({ showHeading = true }: { showHeading?: boolean } =
       <Card className="divide-y divide-tt-border/50">
         <SelectRow
           label="Theme"
-          sub="Overrides device light / dark mode"
           value={prefs.theme}
           options={THEME_OPTIONS}
           onChange={(theme) => update({ theme })}
         />
         <SelectRow
           label="New task placement"
-          sub="Where newly added tasks appear"
           value={prefs.newTaskPosition}
           options={NEW_TASK_POSITION_OPTIONS}
           onChange={(newTaskPosition) => update({ newTaskPosition })}
@@ -598,8 +596,7 @@ function PreferencesSections({ showHeading = true }: { showHeading?: boolean } =
           onChange={(v) => update({ weekStart: Number(v) as WeekStart })}
         />
         <SelectRow
-          label="Seasons"
-          sub="Used for seasonal repeat presets"
+          label="Hemisphere (for seasons)"
           value={prefs.hemisphere}
           options={HEMISPHERE_OPTIONS}
           onChange={(hemisphere) => update({ hemisphere })}

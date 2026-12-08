@@ -284,7 +284,7 @@ describe('Annual time-of-year UI', () => {
     );
 
     const seasonsLabel = Array.from(settingsView.container.querySelectorAll('label')).find(
-      (l) => l.textContent?.trim() === 'Seasons'
+      (l) => l.textContent?.trim() === 'Hemisphere (for seasons)'
     );
     expect(seasonsLabel).toBeTruthy();
     const seasonsSelect = settingsView.container.querySelector<HTMLSelectElement>(

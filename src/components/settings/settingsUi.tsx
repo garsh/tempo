@@ -134,26 +134,26 @@ export function SelectRow<T extends string>({
   const id = useId();
   const subId = useId();
   return (
-    <div className={`${rowBase} gap-3 py-1.5`}>
+    <div className="w-full min-h-[56px] desktop:min-h-[52px] flex items-center justify-between px-4 py-2.5 gap-3 text-left">
       {icon && <span className="w-5 h-5 shrink-0 flex items-center justify-center">{icon}</span>}
-      <div className="flex-1 min-w-0 py-1">
-        <label htmlFor={id} className="block text-[17px] desktop:text-[15px] text-tt-text cursor-pointer">
+      <div className="flex-1 min-w-0">
+        <label htmlFor={id} className="block text-[18px] desktop:text-[15px] leading-snug text-tt-text cursor-pointer">
           {label}
         </label>
         {sub && (
-          <span id={subId} className="block text-[12px] text-tt-secondary leading-snug mt-0.5">
+          <span id={subId} className="block text-[14px] desktop:text-[13px] text-tt-secondary leading-snug mt-0.5">
             {sub}
           </span>
         )}
       </div>
-      <div className="relative shrink-0 max-w-[58%]">
+      <div className="relative shrink-0 max-w-[68%]">
         <select
           id={id}
           name={id}
           value={value}
           aria-describedby={sub ? subId : undefined}
           onChange={(e) => onChange(e.target.value as T)}
-          className="appearance-none w-full min-h-[44px] pl-3 pr-8 py-2 rounded-xl bg-tt-input dark:bg-tt-menu border border-tt-border text-[16px] desktop:text-[14px] text-tt-text font-medium cursor-pointer hover:bg-tt-hover focus-visible:outline-2 focus-visible:outline-tt-blue focus-visible:outline-offset-2 transition-colors"
+          className="appearance-none w-full min-h-[48px] desktop:min-h-[42px] pl-3.5 pr-9 py-2.5 desktop:py-2 rounded-xl bg-tt-bg hover:bg-tt-hover active:bg-tt-hover dark:bg-white/[0.06] dark:hover:bg-white/[0.1] border border-tt-border text-[17px] desktop:text-[15px] text-tt-text font-medium cursor-pointer focus-visible:outline-2 focus-visible:outline-tt-blue focus-visible:outline-offset-2 transition-colors"
         >
           {options.map((opt) => (
             <option key={opt.value} value={opt.value}>
@@ -162,7 +162,7 @@ export function SelectRow<T extends string>({
           ))}
         </select>
         <ChevronDown
-          className="w-4 h-4 text-tt-secondary pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2"
+          className="w-[18px] h-[18px] desktop:w-4 desktop:h-4 text-tt-secondary pointer-events-none absolute right-3 top-1/2 -translate-y-1/2"
           strokeWidth={2}
           aria-hidden="true"
         />
