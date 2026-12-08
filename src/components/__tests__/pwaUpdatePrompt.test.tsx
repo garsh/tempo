@@ -584,4 +584,43 @@ describe('PwaUpdatePrompt', () => {
     expect(onReload3).not.toHaveBeenCalled();
     view3.unmount();
   });
+
+  it('uses enlarged readable typography on the update prompt and status banner', async () => {
+    const activeSw = new FakeServiceWorker('activated');
+    const waitingSw = new FakeServiceWorker('installed');
+    swContainer.controller = activeSw;
+    reg.active = activeSw;
+    reg.waiting = waitingSw;
+
+    const view = mount(<PwaUpdatePrompt onReload={vi.fn()} isDev={false} />);
+    const promptMessage = Array.from(view.container.querySelectorAll('span')).find(
+      (el) => el.textContent === 'Update available',
+    );
+    expect(promptMessage?.className).toContain('text-[17px]');
+    expect(promptMessage?.className).toContain('desktop:text-[16px]');
+
+    const refreshBtn = findButton(view.container, 'Refresh');
+    expect(refreshBtn?.className).toContain('text-[16px]');
+    expect(refreshBtn?.className).toContain('desktop:text-[15px]');
+    view.unmount();
+
+    reg.waiting = null;
+    reg.installing = null;
+    const statusView = mount(<PwaUpdatePrompt onReload={vi.fn()} isDev={false} />);
+
+    await act(async () => {
+      triggerAppUpdate();
+      await Promise.resolve();
+    });
+    act(() => {
+      vi.advanceTimersByTime(2500);
+    });
+
+    const statusMessage = Array.from(statusView.container.querySelectorAll('span')).find(
+      (el) => el.textContent === 'App is up to date',
+    );
+    expect(statusMessage?.className).toContain('text-[17px]');
+    expect(statusMessage?.className).toContain('desktop:text-[16px]');
+    statusView.unmount();
+  });
 });

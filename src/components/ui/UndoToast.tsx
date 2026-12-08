@@ -42,11 +42,11 @@ export function UndoToast({ toast, onDismiss, onUndo }: UndoToastProps) {
       {...(typeof HTMLElement !== 'undefined' && 'popover' in HTMLElement.prototype
         ? { popover: 'manual' as const }
         : {})}
-      className="fixed top-auto left-4 right-20 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 max-w-[calc(100dvw-2rem)] sm:max-w-[min(420px,calc(100dvw-11rem))] desktop:max-w-[min(480px,calc(100dvw-2rem))] m-0 p-0 border-0 bg-transparent z-50"
+      className="fixed top-auto left-4 right-20 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 max-w-[calc(100dvw-2rem)] sm:max-w-[min(460px,calc(100dvw-11rem))] desktop:max-w-[min(520px,calc(100dvw-2rem))] m-0 p-0 border-0 bg-transparent z-50"
       style={{ bottom: 'calc(20px + env(safe-area-inset-bottom))' }}
     >
-      <div className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-tt-rail text-white shadow-xl border border-white/10">
-        <span className="text-sm font-medium truncate">{toast.message}</span>
+      <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-tt-rail text-white shadow-xl border border-white/10">
+        <span className="text-[17px] desktop:text-[16px] leading-snug font-medium truncate min-w-0">{toast.message}</span>
         <div className="flex items-center gap-1.5 shrink-0">
           {toast.offerUndo && onUndo && (
             <button
@@ -54,7 +54,7 @@ export function UndoToast({ toast, onDismiss, onUndo }: UndoToastProps) {
               onClick={() => {
                 void onUndo();
               }}
-              className="px-2.5 py-1 text-sm font-bold text-blue-300 hover:text-blue-200 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
+              className="px-3 py-1.5 text-[17px] desktop:text-[16px] font-bold text-blue-300 hover:text-blue-200 rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
             >
               Undo
             </button>
@@ -63,9 +63,9 @@ export function UndoToast({ toast, onDismiss, onUndo }: UndoToastProps) {
             type="button"
             onClick={onDismiss}
             aria-label="Dismiss notification"
-            className="p-1 text-white/60 hover:text-white rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
+            className="p-1.5 text-white/70 hover:text-white rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
           >
-            <X className="w-4 h-4" />
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
       </div>

@@ -601,17 +601,17 @@ export function PwaUpdatePrompt({
       <div
         role="status"
         aria-live="polite"
-        className="fixed bottom-20 desktop:bottom-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-2.5 rounded-xl bg-[var(--tt-elevated)] text-[var(--tt-text)] border border-[var(--tt-border)] shadow-[0_8px_24px_var(--tt-shadow)] max-w-[calc(100dvw-2rem)]"
+        className="fixed bottom-20 desktop:bottom-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-3 rounded-xl bg-[var(--tt-elevated)] text-[var(--tt-text)] border border-[var(--tt-border)] shadow-[0_8px_24px_var(--tt-shadow)] w-max max-w-[calc(100dvw-2rem)]"
         style={{ marginBottom: 'env(safe-area-inset-bottom, 0px)' }}
       >
         {status.type === 'checking' || status.type === 'downloading' || status.type === 'applying' ? (
-          <RefreshCw className="w-4 h-4 shrink-0 text-[var(--tt-blue)] animate-spin" aria-hidden="true" />
+          <RefreshCw className="w-5 h-5 shrink-0 text-[var(--tt-blue)] animate-spin" aria-hidden="true" />
         ) : status.type === 'up-to-date' ? (
-          <Check className="w-4 h-4 shrink-0 text-emerald-500" aria-hidden="true" />
+          <Check className="w-5 h-5 shrink-0 text-emerald-500" aria-hidden="true" />
         ) : (
-          <AlertCircle className="w-4 h-4 shrink-0 text-amber-500" aria-hidden="true" />
+          <AlertCircle className="w-5 h-5 shrink-0 text-amber-500" aria-hidden="true" />
         )}
-        <span className="text-sm font-medium whitespace-nowrap">{status.message}</span>
+        <span className="text-[17px] desktop:text-[16px] leading-snug font-medium min-w-0">{status.message}</span>
         {status.type !== 'applying' && (
           <button
             type="button"
@@ -621,9 +621,9 @@ export function PwaUpdatePrompt({
               setStatus(null);
             }}
             aria-label="Dismiss notification"
-            className="p-1 rounded-lg text-[var(--tt-secondary)] hover:bg-[var(--tt-hover)] transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg text-[var(--tt-secondary)] hover:bg-[var(--tt-hover)] transition-colors cursor-pointer shrink-0"
           >
-            <X className="w-4 h-4" aria-hidden="true" />
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
         )}
       </div>
@@ -636,15 +636,15 @@ export function PwaUpdatePrompt({
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-20 desktop:bottom-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-2.5 rounded-xl bg-[var(--tt-elevated)] text-[var(--tt-text)] border border-[var(--tt-border)] shadow-[0_8px_24px_var(--tt-shadow)] max-w-[calc(100dvw-2rem)]"
+      className="fixed bottom-20 desktop:bottom-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2.5 sm:gap-3 px-3.5 sm:px-4 py-3 rounded-xl bg-[var(--tt-elevated)] text-[var(--tt-text)] border border-[var(--tt-border)] shadow-[0_8px_24px_var(--tt-shadow)] w-max max-w-[calc(100dvw-2rem)]"
       style={{ marginBottom: 'env(safe-area-inset-bottom, 0px)' }}
     >
-      <RefreshCw className="w-4 h-4 shrink-0 text-[var(--tt-blue)]" aria-hidden="true" />
-      <span className="text-sm font-medium whitespace-nowrap">Update available</span>
+      <RefreshCw className="w-5 h-5 shrink-0 text-[var(--tt-blue)]" aria-hidden="true" />
+      <span className="text-[17px] desktop:text-[16px] leading-snug font-medium min-w-0">Update available</span>
       <button
         type="button"
         onClick={() => void handleRefresh()}
-        className="px-3 py-1 rounded-lg text-xs font-semibold bg-[var(--tt-blue)] hover:bg-[var(--tt-blue-hover)] text-white transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+        className="px-3.5 py-1.5 rounded-lg text-[16px] desktop:text-[15px] font-semibold bg-[var(--tt-blue)] hover:bg-[var(--tt-blue-hover)] text-white transition-colors cursor-pointer shrink-0 whitespace-nowrap"
       >
         Refresh
       </button>
@@ -652,9 +652,9 @@ export function PwaUpdatePrompt({
         type="button"
         onClick={handleDismissPrompt}
         aria-label="Dismiss update notification"
-        className="p-1 rounded-lg text-[var(--tt-secondary)] hover:bg-[var(--tt-hover)] transition-colors cursor-pointer"
+        className="p-1.5 rounded-lg text-[var(--tt-secondary)] hover:bg-[var(--tt-hover)] transition-colors cursor-pointer shrink-0"
       >
-        <X className="w-4 h-4" aria-hidden="true" />
+        <X className="w-5 h-5" aria-hidden="true" />
       </button>
     </div>
   );
