@@ -473,7 +473,8 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
     });
 
     expect(root?.getAttribute('data-settings-page')).toBe('account');
-    expect(view.container.textContent).toContain('Last synced');
+    expect(view.container.textContent).toContain('Sign in with Google');
+    expect(view.container.textContent).not.toContain('Last synced');
     expect(view.container.textContent).not.toContain('Google Drive sync');
     expect(view.container.textContent).not.toContain('Private Drive AppData folder');
     expect(view.container.textContent).not.toContain('Background sync');
@@ -610,6 +611,22 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
     expect(sidebar.textContent).not.toContain('Calendar');
     expect(sidebar.textContent).toContain('Update App');
 
+    // Signed-out left sidebar includes Sign in above Shortcuts and opens Account settings directly
+    const sidebarButtons = Array.from(sidebar.querySelectorAll<HTMLButtonElement>('button'));
+    const signInBtnIdx = sidebarButtons.findIndex((b) => b.textContent?.trim() === 'Sign in');
+    const shortcutsBtnIdx = sidebarButtons.findIndex((b) => b.textContent?.includes('Shortcuts'));
+    expect(signInBtnIdx).toBeGreaterThan(-1);
+    expect(signInBtnIdx).toBeLessThan(shortcutsBtnIdx);
+    act(() => {
+      sidebarButtons[signInBtnIdx].click();
+    });
+    const accountSettings = wideView.container.querySelector('[data-testid="settings-page"]');
+    expect(accountSettings?.getAttribute('data-settings-page')).toBe('account');
+    act(() => {
+      accountSettings?.querySelector<HTMLButtonElement>('button[aria-label="Close settings"]')?.click();
+    });
+    expect(wideView.container.querySelector('[data-testid="settings-page"]')).toBeNull();
+
     // No redundant Add buttons in 3-pane Tasks headers
     const hasButtonWithText = (root: Element, text: string) =>
       Array.from(root.querySelectorAll('button')).some((b) => b.textContent?.trim() === text);
@@ -686,12 +703,32 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
     });
     const navDrawer = landscapeView.container.querySelector('[data-testid="navigation-drawer"]');
     expect(navDrawer).toBeTruthy();
-    for (const label of ['Tasks', 'Recurring', 'Search', 'Update App', 'Settings']) {
+    for (const label of ['Tasks', 'Recurring', 'Search', 'Sign in', 'Update App', 'Settings']) {
       expect(navDrawer!.textContent).toContain(label);
     }
-    const drawerRecurringBtn = Array.from(navDrawer!.querySelectorAll<HTMLButtonElement>('button')).find(
-      (b) => b.textContent?.includes('Recurring')
+    const drawerSignInBtn = Array.from(navDrawer!.querySelectorAll<HTMLButtonElement>('button')).find(
+      (b) => b.textContent?.trim() === 'Sign in'
     )!;
+    act(() => {
+      drawerSignInBtn.click();
+    });
+    expect(landscapeView.container.querySelector('[data-testid="navigation-drawer"]')).toBeNull();
+    const drawerAccountSettings = landscapeView.container.querySelector('[data-testid="settings-page"]');
+    expect(drawerAccountSettings?.getAttribute('data-settings-page')).toBe('account');
+    act(() => {
+      drawerAccountSettings?.querySelector<HTMLButtonElement>('button[aria-label="Close settings"]')?.click();
+    });
+    expect(landscapeView.container.querySelector('[data-testid="settings-page"]')).toBeNull();
+
+    // Reopen drawer and navigate to Recurring
+    act(() => {
+      landscapeView.container.querySelector<HTMLButtonElement>('button[aria-label="Open menu"]')!.click();
+    });
+    const drawerRecurringBtn = Array.from(
+      landscapeView.container
+        .querySelector('[data-testid="navigation-drawer"]')!
+        .querySelectorAll<HTMLButtonElement>('button')
+    ).find((b) => b.textContent?.includes('Recurring'))!;
     act(() => {
       drawerRecurringBtn.click();
     });

@@ -68,7 +68,6 @@ export function NavRow({
   onClick,
   href,
   chevron = true,
-  danger = false,
 }: {
   icon?: ReactNode;
   label: ReactNode;
@@ -76,12 +75,11 @@ export function NavRow({
   onClick?: () => void;
   href?: string;
   chevron?: boolean;
-  danger?: boolean;
 }) {
   const inner = (
     <>
       {icon && <span className="w-5 h-5 shrink-0 flex items-center justify-center">{icon}</span>}
-      <span className={`flex-1 min-w-0 truncate text-[18px] desktop:text-[15px] ${danger ? 'text-tt-overdue' : 'text-tt-text'}`}>{label}</span>
+      <span className="flex-1 min-w-0 truncate text-[18px] desktop:text-[15px] text-tt-text">{label}</span>
       {value != null && <span className="shrink-0 text-[14px] desktop:text-[13px] text-tt-secondary truncate max-w-[45%]">{value}</span>}
       {chevron && <ChevronRight className="w-4 h-4 shrink-0 text-tt-chevron -mr-[2px]" strokeWidth={2} />}
     </>

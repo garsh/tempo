@@ -2,6 +2,7 @@ import { useRef, type RefObject } from 'react';
 import {
   CalendarCheck,
   Download,
+  LogIn,
   Menu,
   RefreshCw,
   Search,
@@ -76,10 +77,12 @@ interface NavigationDrawerProps {
   activeNav: DesktopNavItem;
   syncPhase: SyncStatusSnapshot['phase'];
   syncNeedsAuth?: boolean;
+  isSignedIn?: boolean;
   onClose: () => void;
   onSelectTasks: () => void;
   onSelectRecurring: () => void;
   onSelectSearch: () => void;
+  onSignIn?: () => void;
   onUpdateApp: () => void;
   onOpenSettings: () => void;
 }
@@ -92,10 +95,12 @@ export function NavigationDrawer({
   activeNav,
   syncPhase,
   syncNeedsAuth = false,
+  isSignedIn = true,
   onClose,
   onSelectTasks,
   onSelectRecurring,
   onSelectSearch,
+  onSignIn,
   onUpdateApp,
   onOpenSettings,
 }: NavigationDrawerProps) {
@@ -188,6 +193,17 @@ export function NavigationDrawer({
           className="mt-auto border-t border-tt-border/60 py-2 px-2.5 space-y-0.5"
           style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}
         >
+          {!isSignedIn && onSignIn && (
+            <button
+              type="button"
+              onClick={handleAction(onSignIn)}
+              className={navBtn(false)}
+            >
+              <LogIn className="w-[18px] h-[18px] shrink-0 text-tt-secondary" strokeWidth={1.9} />
+              <span className="flex-1 text-left truncate text-tt-secondary">Sign in</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={handleAction(onUpdateApp)}

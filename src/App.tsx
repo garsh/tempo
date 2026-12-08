@@ -1380,10 +1380,12 @@ export function App() {
           activeNav={desktopActiveNav}
           syncPhase={syncPhaseForUi}
           syncNeedsAuth={syncNeedsAuth}
+          isSignedIn={Boolean(syncStatus.account)}
           onSelectTasks={selectTasksView}
           onSelectRecurring={selectRecurringView}
           onSelectSearch={openSearch}
           onNewTask={() => openCapture()}
+          onSignIn={() => openSettings('account')}
           onOpenShortcuts={() => setShowShortcutsHelp(true)}
           onUpdateApp={triggerAppUpdate}
           onOpenSettings={() => openSettings('root')}
@@ -1711,10 +1713,12 @@ export function App() {
           activeNav={desktopActiveNav}
           syncPhase={syncPhaseForUi}
           syncNeedsAuth={syncNeedsAuth}
+          isSignedIn={Boolean(syncStatus.account)}
           onClose={() => setIsNavDrawerOpen(false)}
           onSelectTasks={selectTasksView}
           onSelectRecurring={selectRecurringView}
           onSelectSearch={openSearch}
+          onSignIn={() => openSettings('account')}
           onUpdateApp={triggerAppUpdate}
           onOpenSettings={() => openSettings('root')}
         />

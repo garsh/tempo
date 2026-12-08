@@ -6,6 +6,7 @@ import { type Task } from '../../types/task';
 import indexHtml from '../../../index.html?raw';
 import { CalendarMonthView } from '../CalendarMonthView';
 import { DesktopSidebar } from '../shell/DesktopSidebar';
+import { NavigationDrawer } from '../shell/NavigationDrawer';
 import { TaskGroupHeader } from '../shell/TaskGroupHeader';
 import { TaskCard } from '../TaskCard';
 import { SwipeActionButton } from '../SwipeActionButton';
@@ -219,6 +220,60 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
     for (const label of ['New task', 'Tasks', 'Recurring', 'Search', 'Shortcuts', 'Update App', 'Settings']) {
       expect(sidebarView.container.querySelector(`button[aria-label="${label}"]`)).not.toBeNull();
     }
+    expect(sidebarView.container.querySelector('button[aria-label="Sign in"]')).toBeNull();
+
+    const onSignIn = vi.fn();
+    const signedOutRailView = mount(
+      <DesktopSidebar
+        wide={false}
+        activeNav="tasks"
+        syncPhase="idle"
+        isSignedIn={false}
+        onSelectTasks={vi.fn()}
+        onSelectRecurring={vi.fn()}
+        onSelectSearch={vi.fn()}
+        onNewTask={vi.fn()}
+        onSignIn={onSignIn}
+        onOpenShortcuts={vi.fn()}
+        onUpdateApp={vi.fn()}
+        onOpenSettings={vi.fn()}
+      />
+    );
+    mounted.push(signedOutRailView.unmount);
+    const railButtons = Array.from(signedOutRailView.container.querySelectorAll('button')).map((b) =>
+      b.getAttribute('aria-label')
+    );
+    expect(railButtons.indexOf('Sign in')).toBeGreaterThan(-1);
+    expect(railButtons.indexOf('Sign in')).toBeLessThan(railButtons.indexOf('Shortcuts'));
+    act(() => {
+      signedOutRailView.container.querySelector<HTMLButtonElement>('button[aria-label="Sign in"]')?.click();
+    });
+    expect(onSignIn).toHaveBeenCalledTimes(1);
+
+    const signedOutWideView = mount(
+      <DesktopSidebar
+        wide={true}
+        activeNav="tasks"
+        syncPhase="idle"
+        isSignedIn={false}
+        onSelectTasks={vi.fn()}
+        onSelectRecurring={vi.fn()}
+        onSelectSearch={vi.fn()}
+        onNewTask={vi.fn()}
+        onSignIn={onSignIn}
+        onOpenShortcuts={vi.fn()}
+        onUpdateApp={vi.fn()}
+        onOpenSettings={vi.fn()}
+      />
+    );
+    mounted.push(signedOutWideView.unmount);
+    const wideLabels = Array.from(signedOutWideView.container.querySelectorAll('button')).map(
+      (b) => b.textContent?.trim() ?? ''
+    );
+    const signInIdx = wideLabels.findIndex((t) => t === 'Sign in');
+    const shortcutsIdx = wideLabels.findIndex((t) => t.startsWith('Shortcuts'));
+    expect(signInIdx).toBeGreaterThan(-1);
+    expect(signInIdx).toBeLessThan(shortcutsIdx);
 
     const cardView = mount(
       <div>
@@ -267,6 +322,60 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
 
     const dateInput = cardView.container.querySelector<HTMLInputElement>('[data-testid="custom-date-picker"]')!;
     expect(dateInput.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('NavigationDrawer renders Sign in above Update App when signed out and hides it when signed in', () => {
+    const onDrawerClose = vi.fn();
+    const onDrawerSignIn = vi.fn();
+    const signedOutDrawerView = mount(
+      <NavigationDrawer
+        open={true}
+        activeNav="tasks"
+        syncPhase="idle"
+        isSignedIn={false}
+        onClose={onDrawerClose}
+        onSelectTasks={vi.fn()}
+        onSelectRecurring={vi.fn()}
+        onSelectSearch={vi.fn()}
+        onSignIn={onDrawerSignIn}
+        onUpdateApp={vi.fn()}
+        onOpenSettings={vi.fn()}
+      />
+    );
+    mounted.push(signedOutDrawerView.unmount);
+    const drawerLabels = Array.from(signedOutDrawerView.container.querySelectorAll('button')).map(
+      (b) => b.textContent?.trim() ?? ''
+    );
+    const drawerSignInIdx = drawerLabels.indexOf('Sign in');
+    const drawerUpdateIdx = drawerLabels.indexOf('Update App');
+    expect(drawerSignInIdx).toBeGreaterThan(-1);
+    expect(drawerSignInIdx).toBeLessThan(drawerUpdateIdx);
+    act(() => {
+      Array.from(signedOutDrawerView.container.querySelectorAll('button'))[drawerSignInIdx].click();
+    });
+    expect(onDrawerClose).toHaveBeenCalledTimes(1);
+    expect(onDrawerSignIn).toHaveBeenCalledTimes(1);
+
+    const signedInDrawerView = mount(
+      <NavigationDrawer
+        open={true}
+        activeNav="tasks"
+        syncPhase="idle"
+        isSignedIn={true}
+        onClose={vi.fn()}
+        onSelectTasks={vi.fn()}
+        onSelectRecurring={vi.fn()}
+        onSelectSearch={vi.fn()}
+        onSignIn={vi.fn()}
+        onUpdateApp={vi.fn()}
+        onOpenSettings={vi.fn()}
+      />
+    );
+    mounted.push(signedInDrawerView.unmount);
+    const signedInDrawerLabels = Array.from(signedInDrawerView.container.querySelectorAll('button')).map(
+      (b) => b.textContent?.trim() ?? ''
+    );
+    expect(signedInDrawerLabels).not.toContain('Sign in');
   });
 
   it('Item R: ReorderableTaskList updates dragged row DOM transform imperatively without re-rendering siblings and keeps callback identities stable', () => {

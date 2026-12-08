@@ -34,8 +34,6 @@ const SCOPES = 'https://www.googleapis.com/auth/drive.appdata';
 const TOKEN_KEY = 'tempo_google_access_token';
 const EXPIRES_KEY = 'tempo_google_token_expires_at';
 const CLIENT_ID_KEY = 'tempo_google_client_id';
-const CLIENT_ID_RE = /^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/;
-const MAX_CLIENT_ID_LENGTH = 200;
 const SIGNOUT_CHANNEL = 'tempo-auth-signout';
 
 /** Skew so we refresh slightly before real expiry. */
@@ -63,45 +61,17 @@ export function getAuthGeneration(): number {
   return authGeneration;
 }
 
-export function isValidGoogleClientId(clientId: string): boolean {
-  const trimmed = clientId.trim();
-  if (!trimmed || trimmed.length > MAX_CLIENT_ID_LENGTH) return false;
-  return CLIENT_ID_RE.test(trimmed);
-}
-
-export function getDefaultClientId(): string {
+export function getStoredClientId(): string {
   const envId = (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined)?.trim();
   return envId || '';
 }
 
-export function getCustomClientId(): string {
+function forgetLegacyCustomClientId(): void {
   try {
-    const stored = localStorage.getItem(CLIENT_ID_KEY)?.trim() || '';
-    return isValidGoogleClientId(stored) ? stored : '';
+    if (typeof localStorage === 'undefined') return;
+    localStorage.removeItem(CLIENT_ID_KEY);
   } catch {
-    return '';
-  }
-}
-
-export function getStoredClientId(): string {
-  return getCustomClientId() || getDefaultClientId();
-}
-
-/** Empty string clears the override. An invalid id is refused and the previous value stays. */
-export function setStoredClientId(clientId: string): boolean {
-  const trimmed = clientId.trim();
-  try {
-    if (!trimmed) {
-      localStorage.removeItem(CLIENT_ID_KEY);
-      clearStoredToken();
-      return true;
-    }
-    if (!isValidGoogleClientId(trimmed)) return false;
-    localStorage.setItem(CLIENT_ID_KEY, trimmed);
-    clearStoredToken();
-    return true;
-  } catch {
-    return false;
+    /* private mode */
   }
 }
 
@@ -115,7 +85,8 @@ function forgetLegacySessionToken(): void {
   }
 }
 
-// Older builds persisted the Drive token here. Drop it so a script cannot read it.
+// Older builds allowed a custom Client ID override and persisted the Drive token in sessionStorage.
+forgetLegacyCustomClientId();
 forgetLegacySessionToken();
 
 export function clearStoredToken(): void {

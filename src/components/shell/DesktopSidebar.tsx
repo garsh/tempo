@@ -2,6 +2,7 @@ import {
   CalendarCheck,
   Download,
   Keyboard,
+  LogIn,
   Plus,
   RefreshCw,
   Search,
@@ -17,10 +18,12 @@ interface DesktopSidebarProps {
   activeNav: DesktopNavItem;
   syncPhase: SyncStatusSnapshot['phase'];
   syncNeedsAuth?: boolean;
+  isSignedIn?: boolean;
   onSelectTasks: () => void;
   onSelectRecurring: () => void;
   onSelectSearch: () => void;
   onNewTask: () => void;
+  onSignIn?: () => void;
   onOpenShortcuts: () => void;
   onUpdateApp: () => void;
   onOpenSettings: () => void;
@@ -35,10 +38,12 @@ export function DesktopSidebar({
   activeNav,
   syncPhase,
   syncNeedsAuth = false,
+  isSignedIn = true,
   onSelectTasks,
   onSelectRecurring,
   onSelectSearch,
   onNewTask,
+  onSignIn,
   onOpenShortcuts,
   onUpdateApp,
   onOpenSettings,
@@ -156,6 +161,19 @@ export function DesktopSidebar({
 
       {/* Footer Utilities */}
       <div className={`mt-auto border-t border-tt-border/60 py-2 space-y-0.5 ${wide ? 'px-2.5' : 'px-2'}`}>
+        {!isSignedIn && onSignIn && (
+          <button
+            type="button"
+            onClick={onSignIn}
+            aria-label={wide ? undefined : 'Sign in'}
+            title={wide ? undefined : 'Sign in'}
+            className={navBtn(false)}
+          >
+            <LogIn className="w-[18px] h-[18px] shrink-0 text-tt-secondary" strokeWidth={1.9} />
+            {wide && <span className="flex-1 text-left truncate text-tt-secondary">Sign in</span>}
+          </button>
+        )}
+
         <button
           type="button"
           onClick={onOpenShortcuts}

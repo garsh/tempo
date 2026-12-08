@@ -22,13 +22,6 @@ export function AccountIcon() {
     </svg>
   );
 }
-export function DriveIcon() {
-  return (
-    <svg {...box} fill="var(--tt-icon-green)">
-      <path d="M6.6 1.5h6.8l6.1 10.6-3.4 5.9H3.9L.5 12.1Zm1.1 2-4.9 8.6 1.7 2.9 4.9-8.5Zm4.6 0H8.9l4.9 8.5h3.4Zm3.8 10.5H6.4l-1.7 2.9h9.8Z" />
-    </svg>
-  );
-}
 export function ExportIcon() {
   return (
     <svg {...box} fill="none" stroke="var(--tt-icon-green)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

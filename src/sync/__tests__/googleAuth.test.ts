@@ -19,14 +19,11 @@ import {
   clearStoredToken,
   ensureGoogleAccessToken,
   getCachedAccessToken,
-  getCustomClientId,
-  getDefaultClientId,
   getStoredClientId,
   isAuthInteractionError,
   isPopupBlockedError,
   loadGoogleScript,
   requestGoogleAccessToken,
-  setStoredClientId,
   signOutGoogleSession,
   storeAccessToken,
   applyRemoteSignOut,
@@ -39,37 +36,19 @@ describe('googleAuth client id resolution', () => {
     clearStoredToken();
   });
 
-  it('defaults to empty string when neither env nor custom id is set', () => {
-    expect(getCustomClientId()).toBe('');
-    expect(getStoredClientId()).toBe(getDefaultClientId());
+  it('returns the build-time client id and ignores any stored override key', () => {
+    const envClientId = ((import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined)?.trim() || '');
+    expect(getStoredClientId()).toBe(envClientId);
+
+    mockLocalStorage.setItem('tempo_google_client_id', 'custom-client-id.apps.googleusercontent.com');
+    expect(getStoredClientId()).toBe(envClientId);
   });
 
-  it('stores and retrieves custom client id in localStorage', () => {
-    setStoredClientId('custom-client-id.apps.googleusercontent.com');
-    expect(getCustomClientId()).toBe('custom-client-id.apps.googleusercontent.com');
-    expect(getStoredClientId()).toBe('custom-client-id.apps.googleusercontent.com');
-  });
-
-  it('removes custom client id when set to empty string', () => {
-    setStoredClientId('custom-client-id.apps.googleusercontent.com');
-    expect(getCustomClientId()).toBe('custom-client-id.apps.googleusercontent.com');
-
-    setStoredClientId('   ');
-    expect(getCustomClientId()).toBe('');
-    expect(getStoredClientId()).toBe(getDefaultClientId());
-  });
-
-  it('refuses a client id that is not a Google web client id', () => {
-    setStoredClientId('custom-client-id.apps.googleusercontent.com');
-    expect(setStoredClientId('not-a-client')).toBe(false);
-    expect(setStoredClientId('https://evil.example/stolen.apps.googleusercontent.com')).toBe(false);
-    expect(getCustomClientId()).toBe('custom-client-id.apps.googleusercontent.com');
-  });
-
-  it('ignores a previously stored client id that does not match the suffix', () => {
-    mockLocalStorage.setItem('tempo_google_client_id', 'not-a-client');
-    expect(getCustomClientId()).toBe('');
-    expect(getStoredClientId()).toBe(getDefaultClientId());
+  it('clears any legacy tempo_google_client_id entry from localStorage on module load', async () => {
+    mockLocalStorage.setItem('tempo_google_client_id', 'legacy-client-id.apps.googleusercontent.com');
+    vi.resetModules();
+    await import('../googleAuth');
+    expect(mockLocalStorage.getItem('tempo_google_client_id')).toBeNull();
   });
 
   it('caches the access token in memory and does not write sessionStorage', () => {
@@ -219,18 +198,6 @@ describe('googleAuth client id resolution', () => {
     }
   });
 
-  it('clears cached token when changing or clearing custom client id', () => {
-    storeAccessToken('old-client-token', 3600);
-    expect(getCachedAccessToken()).toBe('old-client-token');
-
-    expect(setStoredClientId('new-client.apps.googleusercontent.com')).toBe(true);
-    expect(getCachedAccessToken()).toBeNull();
-
-    storeAccessToken('new-client-token', 3600);
-    expect(setStoredClientId('')).toBe(true);
-    expect(getCachedAccessToken()).toBeNull();
-  });
-
   it('loadGoogleScript removes failed script tags and recovers on subsequent retry', async () => {
     const previousWindow = (globalThis as { window?: unknown }).window;
     const previousDocument = (globalThis as { document?: unknown }).document;
@@ -330,16 +297,6 @@ describe('googleAuth client id resolution', () => {
         vi.stubGlobal('window', previousWindow);
       }
     }
-  });
-
-  it('isValidGoogleClientId rejects query, fragment, dot, and special characters before .apps.googleusercontent.com', () => {
-    expect(setStoredClientId('foo?x=1.apps.googleusercontent.com')).toBe(false);
-    expect(setStoredClientId('foo#bar.apps.googleusercontent.com')).toBe(false);
-    expect(setStoredClientId('a.b.apps.googleusercontent.com')).toBe(false);
-    expect(setStoredClientId('valid-client-id.apps.googleusercontent.com')).toBe(true);
-    expect(setStoredClientId('valid_client-id.apps.googleusercontent.com')).toBe(true);
-    expect(setStoredClientId('valid-client_id.apps.googleusercontent.com')).toBe(true);
-    expect(setStoredClientId('valid-client-id_with-hyphen.apps.googleusercontent.com')).toBe(true);
   });
 
   it('applyRemoteSignOut revokes an active in-memory token held by the tab', async () => {

@@ -4,9 +4,9 @@ import { useLayoutMode } from '../../hooks/useLayoutMode';
 import {
   AlertCircle,
   CheckCircle2,
+  Clock,
   Copy,
   Activity,
-  ExternalLink,
   Key,
   Keyboard,
   LogOut,
@@ -32,14 +32,10 @@ import {
 } from '../../db/db';
 import {
   clearStoredToken,
-  getDefaultClientId,
-  getCustomClientId,
   getStoredClientId,
   isGoogleScriptLoaded,
   isPopupBlockedError,
-  isValidGoogleClientId,
   loadGoogleScript,
-  setStoredClientId,
   signOutGoogleSession,
 } from '../../sync/googleAuth';
 import {
@@ -63,7 +59,6 @@ import {
   type WeekStart,
 } from '../../prefs/prefs';
 import { ConfirmDialog, Switch } from '../ui/Sheet';
-import { summarizeAccount } from '../../sync/accountSummary';
 import { formatByteSize, MAX_SYNC_BYTES } from '../../domain/syncPayload';
 import {
   exportJsonBackup,
@@ -76,7 +71,6 @@ import { KEYBOARD_SHORTCUTS } from '../dialogs/ShortcutsHelpDialog';
 import { Avatar, Card, ControlRow, NavRow, Note, SectionLabel, SelectRow, SettingsHeader } from './settingsUi';
 import {
   AccountIcon,
-  DriveIcon,
   ExportIcon,
   GeneralIcon,
   GoogleGIcon,
@@ -314,6 +308,12 @@ function RootPage({ go }: SettingsPageProps & { go: (p: SettingsPageId) => void 
 
 /* ───────────────────────────── Account ───────────────────────────── */
 
+const ACCOUNT_ACTION_BTN =
+  'w-full h-12 desktop:h-11 rounded-xl text-[17px] desktop:text-[15px] flex items-center justify-center transition-colors cursor-pointer';
+const ACCOUNT_PRIMARY_BTN = `${ACCOUNT_ACTION_BTN} bg-tt-blue hover:bg-tt-blue-hover disabled:opacity-60 text-white font-semibold`;
+const ACCOUNT_SECONDARY_BTN = `${ACCOUNT_ACTION_BTN} bg-tt-elevated hover:bg-tt-hover text-tt-text border border-tt-border font-medium`;
+const ACCOUNT_ACTION_ICON = 'w-5 h-5 desktop:w-4 desktop:h-4';
+
 function AccountPage({
   syncStatus,
   onSyncStatusChange,
@@ -325,7 +325,6 @@ function AccountPage({
   onChildDialogChange?: (open: boolean) => void;
   suppressLastErrorBanner?: boolean;
 }) {
-  const [customClientId, setCustomClientId] = useState(() => getCustomClientId());
   const [isSyncing, setIsSyncing] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
 
@@ -334,8 +333,6 @@ function AccountPage({
     return () => onChildDialogChange?.(false);
   }, [confirmSignOut, onChildDialogChange]);
   const activeClientId = getStoredClientId();
-  const defaultClientId = getDefaultClientId();
-  const hasCustomClientId = Boolean(getCustomClientId());
   const hasActiveClientId = Boolean(activeClientId);
   const isSignedIn = Boolean(syncStatus.account);
 
@@ -349,74 +346,14 @@ function AccountPage({
     }
   }, [hasActiveClientId]);
 
-  const activeSyncStatus: SyncStatusSnapshot = {
-    ...syncStatus,
-    phase: isSyncing ? 'syncing' : syncStatus.phase,
-  };
-  const summary = summarizeAccount(syncStatus.account, activeSyncStatus, hasActiveClientId);
   const lastSynced = syncStatus.lastSyncedAt ? new Date(syncStatus.lastSyncedAt).toLocaleString() : 'Never';
-
-  const resetSessionOnClientSwitch = () => {
-    if (!syncStatus.account && !syncStatus.lastSyncedAt) return;
-    void signOutGoogleSession();
-    cancelPendingAutoSync();
-    setGoogleAccount(null);
-    clearSyncWatermarkState();
-    clearSyncAuthPrompt();
-    clearSyncError();
-  };
-
-  const handleSaveCustomClientId = () => {
-    const trimmed = customClientId.trim();
-    if (trimmed && !isValidGoogleClientId(trimmed)) {
-      setStatus({
-        type: 'error',
-        message:
-          'Enter a Google Web client ID ending in .apps.googleusercontent.com. The previous ID was kept.',
-      });
-      return;
-    }
-    const previousClientId = getStoredClientId();
-    if (!setStoredClientId(trimmed)) {
-      setStatus({ type: 'error', message: 'Could not save that Client ID. The previous ID was kept.' });
-      return;
-    }
-    if (getStoredClientId() !== previousClientId) {
-      resetSessionOnClientSwitch();
-    }
-    setStatus({
-      type: 'success',
-      message: trimmed
-        ? 'Custom Client ID saved locally.'
-        : defaultClientId
-        ? 'Custom Client ID cleared. Restored application default Client ID.'
-        : 'Custom Client ID removed.',
-    });
-    onSyncStatusChange();
-  };
-
-  const handleClearCustomClientId = () => {
-    const previousClientId = getStoredClientId();
-    setStoredClientId('');
-    setCustomClientId('');
-    if (getStoredClientId() !== previousClientId) {
-      resetSessionOnClientSwitch();
-    }
-    setStatus({
-      type: 'success',
-      message: defaultClientId
-        ? 'Cleared custom Client ID. Using application default Client ID.'
-        : 'Custom Client ID cleared.',
-    });
-    onSyncStatusChange();
-  };
 
   const handleGoogleSync = async () => {
     const targetClientId = getStoredClientId();
     if (!targetClientId) {
       setStatus({
         type: 'error',
-        message: 'Google Sign-In is not configured yet. Configure VITE_GOOGLE_CLIENT_ID or provide a custom Client ID in Advanced Settings below.',
+        message: 'Google Sign-In is not configured for this build (VITE_GOOGLE_CLIENT_ID is missing).',
       });
       return;
     }
@@ -457,29 +394,71 @@ function AccountPage({
     onSyncStatusChange();
   };
 
+  const setupRequiredCard = !hasActiveClientId && (
+    <Card className="p-4 space-y-2 border border-amber-500/30 bg-amber-500/5 mb-3">
+      <div className="flex items-start gap-2.5">
+        <Key className="w-4 h-4 text-tt-warning-text shrink-0 mt-0.5" />
+        <div className="text-[13px] text-tt-text font-medium">Google Sign-In Setup Required</div>
+      </div>
+      <p className="text-[12px] text-tt-secondary leading-relaxed">
+        To let users sign in with their Gmail accounts, Tempo needs an OAuth Client ID configured for this app.
+        Set <code className="text-tt-text px-1 py-0.5 bg-tt-input rounded">VITE_GOOGLE_CLIENT_ID</code> in the build environment.
+      </p>
+    </Card>
+  );
+
+  if (!isSignedIn) {
+    return (
+      <>
+        {setupRequiredCard}
+
+        <div className="mx-4 mt-2 mb-5">
+          <button
+            type="button"
+            disabled={isSyncing}
+            onClick={() => void handleGoogleSync()}
+            className={`${ACCOUNT_PRIMARY_BTN} gap-2.5`}
+          >
+            {isSyncing ? (
+              <>
+                <RefreshCw className={`${ACCOUNT_ACTION_ICON} animate-spin`} />
+                <span>Connecting to Google…</span>
+              </>
+            ) : (
+              <>
+                <div className="w-5 h-5 bg-white rounded-full flex items-center justify-center shadow-xs">
+                  <GoogleGIcon className="w-3.5 h-3.5" />
+                </div>
+                <span>Sign in with Google</span>
+              </>
+            )}
+          </button>
+        </div>
+
+        <div className="px-5 space-y-3 text-[16px] desktop:text-[15px] leading-relaxed text-tt-text">
+          <p>
+            Signing in with Google backs up your tasks to a private file in your Google Drive, keeping them accessible and in sync across your devices. Only you have access to this file, and Tempo cannot see any of your other Google Drive files.
+          </p>
+          <p>
+            Signing in is optional — without it, Tempo still works normally and keeps your tasks on this device.
+          </p>
+        </div>
+      </>
+    );
+  }
+
   return (
     <>
-      <div className="flex flex-col items-center pt-2 pb-5">
+      <div className="flex flex-col items-center text-center pt-2 pb-6 px-4">
         <Avatar account={syncStatus.account} size={74} />
-        <div className="mt-3 text-[19px] font-bold text-tt-text">{summary.title}</div>
-        <div className={`text-[13px] ${summary.warn ? 'text-tt-warning-text' : 'text-tt-secondary'}`}>{summary.subtitle}</div>
-        {hasCustomClientId && (
-          <div className="mt-1 text-[12px] text-tt-warning-text">Using a custom OAuth client on this device.</div>
-        )}
+        <div className="mt-3 text-[19px] font-bold text-tt-text">{syncStatus.account?.email}</div>
+        <div className="mt-1.5 inline-flex flex-wrap items-center justify-center gap-1.5 text-[15px] desktop:text-[14px] text-tt-secondary">
+          <Clock className="w-[18px] h-[18px] desktop:w-4 desktop:h-4 shrink-0" />
+          <span>Last synced: {lastSynced}</span>
+        </div>
       </div>
 
-      {!hasActiveClientId && (
-        <Card className="p-4 space-y-2 border border-amber-500/30 bg-amber-500/5 mb-3">
-          <div className="flex items-start gap-2.5">
-            <Key className="w-4 h-4 text-tt-warning-text shrink-0 mt-0.5" />
-            <div className="text-[13px] text-tt-text font-medium">Google Sign-In Setup Required</div>
-          </div>
-          <p className="text-[12px] text-tt-secondary leading-relaxed">
-            To let users sign in with their Gmail accounts, Tempo needs an OAuth Client ID configured for this app.
-            Set <code className="text-tt-text px-1 py-0.5 bg-tt-input rounded">VITE_GOOGLE_CLIENT_ID</code> in your environment, or expand <em>Advanced Settings</em> below to enter a Client ID.
-          </p>
-        </Card>
-      )}
+      {setupRequiredCard}
 
       {syncStatus.lastError && !isSyncing && !suppressLastErrorBanner && (
         <div
@@ -507,53 +486,41 @@ function AccountPage({
         </div>
       )}
 
-      <Card>
-        <ControlRow icon={<DriveIcon />} label="Last synced">
-          <span className="text-[14px] text-tt-secondary">{lastSynced}</span>
-        </ControlRow>
-        <div className="px-4 pb-4 pt-1">
-          <button
-            type="button"
-            disabled={isSyncing}
-            onClick={() => void handleGoogleSync()}
-            className="w-full h-11 rounded-xl bg-tt-blue hover:bg-tt-blue-hover disabled:opacity-60 text-white font-semibold text-[15px] flex items-center justify-center gap-2.5 transition-colors"
-          >
-            {isSyncing ? (
-              <>
-                <RefreshCw className="w-4 h-4 animate-spin" />
-                <span>{isSignedIn ? 'Syncing…' : 'Connecting to Google…'}</span>
-              </>
-            ) : isSignedIn ? (
-              <>
-                <RefreshCw className="w-4 h-4" />
-                <span>Sync Now</span>
-              </>
-            ) : (
-              <>
-                <div className="w-5 h-5 bg-white rounded-full flex items-center justify-center shadow-xs">
-                  <GoogleGIcon className="w-3.5 h-3.5" />
-                </div>
-                <span>Sign in with Google</span>
-              </>
-            )}
-          </button>
-        </div>
-      </Card>
-      <Note>
-        Your tasks and routines sync privately with your personal Google account.
-      </Note>
+      <div className="mx-4 mb-4 space-y-2.5">
+        <button
+          type="button"
+          disabled={isSyncing}
+          onClick={() => void handleGoogleSync()}
+          className={`${ACCOUNT_PRIMARY_BTN} gap-2`}
+        >
+          {isSyncing ? (
+            <>
+              <RefreshCw className={`${ACCOUNT_ACTION_ICON} animate-spin`} />
+              <span>Syncing…</span>
+            </>
+          ) : (
+            <>
+              <RefreshCw className={ACCOUNT_ACTION_ICON} />
+              <span>Sync Now</span>
+            </>
+          )}
+        </button>
 
-      {(syncStatus.account || syncStatus.lastSyncedAt) && (
-        <Card>
-          <NavRow icon={<LogOut className="w-5 h-5 text-tt-overdue" />} label="Sign out on this device" onClick={() => setConfirmSignOut(true)} chevron={false} danger />
-        </Card>
-      )}
+        <button
+          type="button"
+          onClick={() => setConfirmSignOut(true)}
+          className={`${ACCOUNT_SECONDARY_BTN} gap-2`}
+        >
+          <LogOut className={`${ACCOUNT_ACTION_ICON} text-tt-secondary`} />
+          <span>Sign out on this device</span>
+        </button>
+      </div>
 
       <ConfirmDialog
         open={confirmSignOut}
         title="Sign out on this device?"
         confirmLabel="Sign out"
-        tone="danger"
+        tone="primary"
         onCancel={() => setConfirmSignOut(false)}
         onConfirm={() => {
           setConfirmSignOut(false);
@@ -577,84 +544,6 @@ function AccountPage({
           </>
         }
       />
-
-      <details className="mt-4 text-[13px] text-tt-secondary group">
-        <summary className="cursor-pointer font-medium flex items-center justify-between p-2 rounded-lg hover:bg-tt-hover text-tt-secondary hover:text-tt-text transition-colors">
-          <span className="flex items-center gap-1.5">
-            <Key className="w-3.5 h-3.5" />
-            Advanced: OAuth Client ID
-          </span>
-          <span className="text-[11px] font-normal uppercase tracking-wider text-tt-muted">
-            {hasCustomClientId ? 'Custom' : defaultClientId ? 'App Default' : 'None'}
-          </span>
-        </summary>
-        <Card className="mt-2 p-4 space-y-3">
-          <p className="text-[12px] text-tt-secondary leading-relaxed">
-            {defaultClientId
-              ? 'This deployment has a built-in Google Client ID. You can optionally override it with your own Google Cloud Web Client ID.'
-              : 'Enter a Google Cloud OAuth Client ID (Web Application) to connect Google Drive on this device.'}
-          </p>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              value={customClientId}
-              onChange={(e) => setCustomClientId(e.target.value)}
-              placeholder={defaultClientId ? `App default (${defaultClientId.slice(0, 12)}…)` : 'xxxxxxxxxxxx-xxxx.apps.googleusercontent.com'}
-              aria-label="Google OAuth Client ID"
-              className="flex-1 min-w-0 px-3 py-2.5 bg-tt-input rounded-xl text-[13px] text-tt-text placeholder:text-tt-muted outline-none focus:ring-1 focus:ring-tt-blue"
-            />
-            <button
-              type="button"
-              onClick={handleSaveCustomClientId}
-              className="px-4 rounded-xl bg-tt-input text-[14px] font-medium text-tt-text hover:bg-tt-hover shrink-0"
-            >
-              Save
-            </button>
-            {hasCustomClientId && (
-              <button
-                type="button"
-                onClick={handleClearCustomClientId}
-                className="px-3 rounded-xl bg-tt-input text-[13px] font-medium text-tt-overdue hover:bg-tt-hover shrink-0"
-                title="Reset to application default"
-              >
-                Clear
-              </button>
-            )}
-          </div>
-          <div className="text-[12px] text-tt-muted">
-            Active ID:{' '}
-            <code className="text-tt-secondary font-mono select-all">
-              {activeClientId ? `${activeClientId.slice(0, 14)}…${activeClientId.slice(-20)}` : 'None'}
-            </code>
-            {hasCustomClientId && <span className="ml-2 text-tt-warning-text">(custom override)</span>}
-          </div>
-          <details className="text-[12px] text-tt-secondary">
-            <summary className="cursor-pointer font-medium flex items-center gap-1 hover:text-tt-text">
-              How do I get a Google Client ID? (Google Cloud setup)
-            </summary>
-            <div className="mt-2 space-y-1.5 pl-3 border-l border-tt-border">
-              <p>
-                1. Go to{' '}
-                <a href="https://console.cloud.google.com" target="_blank" rel="noreferrer" className="text-tt-blue underline inline-flex items-center gap-0.5">
-                  Google Cloud Console <ExternalLink className="w-3 h-3" />
-                </a>{' '}
-                and create a project.
-              </p>
-              <p>
-                2. Enable the <strong>Google Drive API</strong>.
-              </p>
-              <p>
-                3. Under <strong>Credentials</strong>, create an <strong>OAuth Client ID</strong> for a <em>Web Application</em>.
-              </p>
-              <p>
-                4. Add your app&apos;s origin URL (e.g. <code className="text-tt-text">https://tempo.bot.nu</code> or <code className="text-tt-text">http://localhost:5180</code>) to{' '}
-                <strong>Authorized JavaScript Origins</strong> (Google requires a public TLD or <code className="text-tt-text">localhost</code>; private domains like <code className="text-tt-text">.lan</code> are not allowed).
-              </p>
-              <p>5. Set it in <code className="text-tt-text">.env</code> as <code className="text-tt-text">VITE_GOOGLE_CLIENT_ID</code> or paste it above.</p>
-            </div>
-          </details>
-        </Card>
-      </details>
     </>
   );
 }

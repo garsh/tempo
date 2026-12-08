@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SettingsPage } from '../settings/SettingsPage';
 import { getPrefs, PREFS_STORAGE_KEY, resetPrefsCache } from '../../prefs/prefs';
 import { getGoogleAccount, setGoogleAccount } from '../../sync/googleAccount';
+import * as googleAuth from '../../sync/googleAuth';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -207,10 +208,14 @@ describe('SettingsPage consolidated preferences', () => {
       />
     );
 
+    expect(view.container.textContent).not.toContain('Advanced: OAuth Client ID');
+    expect(view.container.querySelector('input[aria-label="Google OAuth Client ID"]')).toBeNull();
+
     const signOutRow = Array.from(view.container.querySelectorAll('button')).find((b) =>
       b.textContent?.includes('Sign out on this device')
     )!;
     expect(signOutRow).toBeTruthy();
+    expect(signOutRow.innerHTML).not.toContain('text-tt-overdue');
 
     act(() => {
       signOutRow.click();
@@ -270,8 +275,115 @@ describe('SettingsPage consolidated preferences', () => {
     const alert = view.container.querySelector('[role="alert"]');
     expect(alert).toBeTruthy();
     expect(alert!.textContent).toContain('Last sync failed: Backup is too large.');
-    expect(view.container.textContent).toContain('Sync failed — tap to fix');
+    expect(view.container.textContent).not.toContain('Sync failed — tap to fix');
+    expect(view.container.textContent).not.toContain('Your tasks and routines sync privately');
+    expect(view.container.textContent).not.toContain('Synced ');
+
+    const syncNowBtn = Array.from(view.container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Sync Now')
+    )!;
+    expect(syncNowBtn).toBeTruthy();
+    expect(syncNowBtn.className).toContain('justify-center');
+    expect(syncNowBtn.className).toContain('text-[17px] desktop:text-[15px]');
+    expect(syncNowBtn.className).toContain('h-12 desktop:h-11');
+    expect(syncNowBtn.parentElement?.textContent).not.toContain('Last synced');
+
+    const signOutBtn = Array.from(view.container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Sign out on this device')
+    )!;
+    expect(signOutBtn).toBeTruthy();
+    expect(signOutBtn.className).toContain('justify-center');
+    expect(signOutBtn.className).toContain('text-[17px] desktop:text-[15px]');
+    expect(signOutBtn.className).toContain('h-12 desktop:h-11');
+    expect(signOutBtn.innerHTML).not.toContain('text-tt-overdue');
+
+    const lastSyncedEl = Array.from(view.container.querySelectorAll('span')).find((s) =>
+      s.textContent?.startsWith('Last synced: ')
+    );
+    expect(lastSyncedEl).toBeTruthy();
+    expect(lastSyncedEl?.closest('button')).toBeNull();
 
     view.unmount();
+  });
+
+  it('shows only Sign in with Google and plain-language explanation on Account screen when signed out', () => {
+    const view = mount(
+      <SettingsPage
+        isOpen={true}
+        initialPage="account"
+        onClose={vi.fn()}
+        tasks={[]}
+        syncStatus={{
+          phase: 'idle',
+          lastSyncedAt: null,
+          lastError: null,
+          autoSyncEnabled: true,
+          account: null,
+        }}
+        onSyncStatusChange={vi.fn()}
+      />
+    );
+
+    const signInBtn = Array.from(view.container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Sign in with Google')
+    )!;
+    expect(signInBtn).toBeTruthy();
+    expect(signInBtn.className).toContain('justify-center');
+    expect(signInBtn.className).toContain('text-[17px] desktop:text-[15px]');
+    expect(signInBtn.className).toContain('h-12 desktop:h-11');
+
+    const explanationPara = Array.from(view.container.querySelectorAll('p')).find((p) =>
+      p.textContent?.includes('backs up your tasks to a private file in your Google Drive')
+    );
+    expect(explanationPara).toBeTruthy();
+    expect(explanationPara!.parentElement?.className).toContain('text-tt-text');
+
+    expect(view.container.textContent).toContain('Only you have access to this file');
+    expect(view.container.textContent).toContain('Signing in is optional');
+    expect(view.container.textContent).not.toContain('Last synced');
+    expect(view.container.textContent).not.toContain('Sign out on this device');
+    expect(view.container.textContent).not.toContain('Back up & sync');
+
+    view.unmount();
+  });
+
+  it('shows build-config notice and error banner when VITE_GOOGLE_CLIENT_ID is missing', () => {
+    const clientSpy = vi.spyOn(googleAuth, 'getStoredClientId').mockReturnValue('');
+    try {
+      const view = mount(
+        <SettingsPage
+          isOpen={true}
+          initialPage="account"
+          onClose={vi.fn()}
+          tasks={[]}
+          syncStatus={{
+            phase: 'idle',
+            lastSyncedAt: null,
+            lastError: null,
+            autoSyncEnabled: true,
+            account: null,
+          }}
+          onSyncStatusChange={vi.fn()}
+        />
+      );
+
+      expect(view.container.textContent).toContain('Google Sign-In Setup Required');
+      expect(view.container.textContent).not.toContain('Advanced Settings');
+
+      const signInBtn = Array.from(view.container.querySelectorAll('button')).find((b) =>
+        b.textContent?.includes('Sign in with Google')
+      )!;
+      act(() => {
+        signInBtn.click();
+      });
+
+      expect(view.container.querySelector('[role="status"]')?.textContent).toContain(
+        'Google Sign-In is not configured for this build (VITE_GOOGLE_CLIENT_ID is missing).'
+      );
+
+      view.unmount();
+    } finally {
+      clientSpy.mockRestore();
+    }
   });
 });
