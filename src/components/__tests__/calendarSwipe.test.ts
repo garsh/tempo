@@ -2,8 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { shiftMonthView, shiftWeek } from '../../domain/calendarUi';
 
 describe('Calendar Swipe Gestures (Month & Week Navigation)', () => {
+  const mockToday = new Date(2026, 10, 16); // November 16, 2026
+
   describe('Month Swiping (when full month is visible)', () => {
-    const mockToday = new Date(2026, 10, 16); // November 16, 2026
 
     it('swiping left moves to the next month defaulting to the 1st', () => {
       // Viewing November 2026 (current month) -> December 2026 (1st)
@@ -118,8 +119,8 @@ describe('Calendar Swipe Gestures (Month & Week Navigation)', () => {
 
       const delta = dx < 0 ? 1 : -1;
       return expanded
-        ? shiftMonthView(currentYear, currentMonth, currentSelectedDate, delta)
-        : shiftWeek(currentSelectedDate, delta);
+        ? shiftMonthView(currentYear, currentMonth, currentSelectedDate, delta, mockToday)
+        : shiftWeek(currentSelectedDate, delta, mockToday);
     };
 
     it('triggers next month (1st of month) when expanded and swiped left past threshold', () => {

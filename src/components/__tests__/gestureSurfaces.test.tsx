@@ -861,6 +861,7 @@ describe('CalendarMonthView', () => {
 
   it('selects the next month after a left swipe and ignores a vertical drag', () => {
     vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 10, 16, 12, 0));
     const onSelectDate = vi.fn();
     const onMonthChange = vi.fn();
     const view = renderMonth({ expanded: true, onSelectDate, onMonthChange });
