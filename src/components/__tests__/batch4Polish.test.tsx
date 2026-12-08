@@ -396,6 +396,8 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
     );
     mounted.push(sidebarView.unmount);
 
+    const sidebar = sidebarView.container.querySelector<HTMLElement>('[data-testid="desktop-sidebar"]');
+    expect(sidebar?.className).toContain('w-[192px] 2xl:w-[200px]');
     const sidebarIcon = sidebarView.container.querySelector<HTMLImageElement>('img[src="/tempo-icon.svg"]');
     expect(sidebarIcon).toBeTruthy();
     expect(sidebarIcon!.getAttribute('aria-hidden')).toBe('true');
@@ -433,6 +435,8 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
     );
     mounted.push(drawerView.unmount);
 
+    const drawer = drawerView.container.querySelector<HTMLElement>('[data-testid="navigation-drawer"]');
+    expect(drawer?.className).toContain('w-[min(228px,72vw)]');
     const drawerIcon = drawerView.container.querySelector<HTMLImageElement>('img[src="/tempo-icon.svg"]');
     expect(drawerIcon).toBeTruthy();
     expect(drawerIcon!.getAttribute('aria-hidden')).toBe('true');

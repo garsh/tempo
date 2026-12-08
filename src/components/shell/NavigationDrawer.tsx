@@ -131,7 +131,7 @@ export function NavigationDrawer({
   const syncAttention = getSyncAttention(syncPhase, syncNeedsAuth);
 
   const navBtn = (active: boolean) =>
-    `w-full flex items-center px-3.5 gap-3 h-12 rounded-xl text-[18px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tt-blue cursor-pointer ${
+    `w-full flex items-center px-3 gap-2.5 h-12 rounded-xl text-[18px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tt-blue cursor-pointer ${
       active
         ? 'bg-tt-blue-soft text-tt-blue dark:text-blue-300 font-semibold'
         : 'text-tt-text hover:bg-tt-hover font-medium'
@@ -159,10 +159,10 @@ export function NavigationDrawer({
       ariaLabel="Navigation menu"
       testId="navigation-drawer"
       initialFocusRef={closeBtnRef}
-      className="tt-nav-drawer m-0 mr-auto h-dvh max-h-none w-[min(296px,84vw)] p-0 bg-tt-sidebar text-tt-text border-r border-tt-border shadow-2xl overflow-hidden"
+      className="tt-nav-drawer m-0 mr-auto h-dvh max-h-none w-[min(228px,72vw)] p-0 bg-tt-sidebar text-tt-text border-r border-tt-border shadow-2xl overflow-hidden"
     >
       <div className="h-full flex flex-col select-none">
-        <div className="h-14 shrink-0 px-4 flex items-center justify-between gap-2 border-b border-tt-border/60">
+        <div className="h-14 shrink-0 px-3.5 flex items-center justify-between gap-2 border-b border-tt-border/60">
           <div className="flex items-center gap-2.5 min-w-0">
             <TempoBrandIcon size={36} className="w-9 h-9 rounded-lg" />
             <span className="text-[22px] font-bold tracking-tight text-tt-text truncate">
@@ -180,7 +180,7 @@ export function NavigationDrawer({
           </button>
         </div>
 
-        <nav aria-label="Main navigation" className="flex-1 overflow-y-auto py-2 px-2.5 space-y-0.5">
+        <nav aria-label="Main navigation" className="flex-1 overflow-y-auto py-2 px-2 space-y-0.5">
           {destinations.map(({ id, label, Icon, onSelect }) => (
             <button
               key={id}
@@ -208,7 +208,7 @@ export function NavigationDrawer({
         </nav>
 
         <div
-          className="mt-auto border-t border-tt-border/60 py-2 px-2.5 space-y-0.5"
+          className="mt-auto border-t border-tt-border/60 py-2 px-2 space-y-0.5"
           style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}
         >
           {!isSignedIn && onSignIn && (
