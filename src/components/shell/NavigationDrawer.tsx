@@ -31,6 +31,29 @@ export function syncAttentionDotClass(attention: Exclude<NavSyncAttention, null>
   return 'bg-tt-icon-amber';
 }
 
+/**
+ * Shared Tempo app icon badge matching the PWA/favicon artwork.
+ */
+export function TempoBrandIcon({
+  size = 32,
+  className = 'w-8 h-8 rounded-[7px]',
+}: {
+  size?: number;
+  className?: string;
+}) {
+  return (
+    <img
+      src="/tempo-icon.svg"
+      alt=""
+      aria-hidden="true"
+      width={size}
+      height={size}
+      draggable={false}
+      className={`shadow-xs ring-1 ring-black/5 dark:ring-white/15 shrink-0 ${className}`}
+    />
+  );
+}
+
 interface NavMenuButtonProps {
   buttonRef?: RefObject<HTMLButtonElement | null>;
   onClick: () => void;
@@ -108,7 +131,7 @@ export function NavigationDrawer({
   const syncAttention = getSyncAttention(syncPhase, syncNeedsAuth);
 
   const navBtn = (active: boolean) =>
-    `w-full flex items-center px-3 gap-2.5 h-10 rounded-xl text-[15px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tt-blue cursor-pointer ${
+    `w-full flex items-center px-3.5 gap-3 h-12 rounded-xl text-[18px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tt-blue cursor-pointer ${
       active
         ? 'bg-tt-blue-soft text-tt-blue dark:text-blue-300 font-semibold'
         : 'text-tt-text hover:bg-tt-hover font-medium'
@@ -136,18 +159,13 @@ export function NavigationDrawer({
       ariaLabel="Navigation menu"
       testId="navigation-drawer"
       initialFocusRef={closeBtnRef}
-      className="tt-nav-drawer m-0 mr-auto h-dvh max-h-none w-[min(280px,82vw)] p-0 bg-tt-sidebar text-tt-text border-r border-tt-border shadow-2xl overflow-hidden"
+      className="tt-nav-drawer m-0 mr-auto h-dvh max-h-none w-[min(296px,84vw)] p-0 bg-tt-sidebar text-tt-text border-r border-tt-border shadow-2xl overflow-hidden"
     >
       <div className="h-full flex flex-col select-none">
         <div className="h-14 shrink-0 px-4 flex items-center justify-between gap-2 border-b border-tt-border/60">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span
-              aria-hidden="true"
-              className="w-7 h-7 rounded-lg bg-tt-blue text-white flex items-center justify-center font-bold text-sm shadow-xs shrink-0"
-            >
-              T
-            </span>
-            <span className="text-[16px] font-bold tracking-tight text-tt-text truncate">
+            <TempoBrandIcon size={36} className="w-9 h-9 rounded-lg" />
+            <span className="text-[22px] font-bold tracking-tight text-tt-text truncate">
               Tempo
             </span>
           </div>
@@ -156,9 +174,9 @@ export function NavigationDrawer({
             type="button"
             onClick={onClose}
             aria-label="Close menu"
-            className="w-8 h-8 flex items-center justify-center rounded-lg text-tt-secondary hover:text-tt-text hover:bg-tt-hover transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tt-blue cursor-pointer"
+            className="w-9 h-9 flex items-center justify-center rounded-lg text-tt-secondary hover:text-tt-text hover:bg-tt-hover transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tt-blue cursor-pointer"
           >
-            <X className="w-4 h-4" strokeWidth={2} />
+            <X className="w-5 h-5" strokeWidth={2} />
           </button>
         </div>
 
@@ -171,7 +189,7 @@ export function NavigationDrawer({
               aria-current={activeNav === id ? 'page' : undefined}
               className={navBtn(activeNav === id)}
             >
-              <Icon className="w-[18px] h-[18px] shrink-0" strokeWidth={2} />
+              <Icon className="w-[22px] h-[22px] shrink-0" strokeWidth={2} />
               <span className="flex-1 text-left truncate">{label}</span>
             </button>
           ))}
@@ -184,7 +202,7 @@ export function NavigationDrawer({
             aria-current={activeNav === 'search' ? 'page' : undefined}
             className={navBtn(activeNav === 'search')}
           >
-            <Search className="w-[18px] h-[18px] shrink-0" strokeWidth={2} />
+            <Search className="w-[22px] h-[22px] shrink-0" strokeWidth={2} />
             <span className="flex-1 text-left truncate">Search</span>
           </button>
         </nav>
@@ -199,7 +217,7 @@ export function NavigationDrawer({
               onClick={handleAction(onSignIn)}
               className={navBtn(false)}
             >
-              <LogIn className="w-[18px] h-[18px] shrink-0 text-tt-secondary" strokeWidth={1.9} />
+              <LogIn className="w-[22px] h-[22px] shrink-0 text-tt-secondary" strokeWidth={1.9} />
               <span className="flex-1 text-left truncate text-tt-secondary">Sign in</span>
             </button>
           )}
@@ -209,7 +227,7 @@ export function NavigationDrawer({
             onClick={handleAction(onUpdateApp)}
             className={navBtn(false)}
           >
-            <Download className="w-[18px] h-[18px] shrink-0 text-tt-secondary" strokeWidth={1.9} />
+            <Download className="w-[22px] h-[22px] shrink-0 text-tt-secondary" strokeWidth={1.9} />
             <span className="flex-1 text-left truncate text-tt-secondary">Update App</span>
           </button>
 
@@ -219,7 +237,7 @@ export function NavigationDrawer({
             className={navBtn(false)}
           >
             <span className="relative shrink-0">
-              <Settings className="w-[18px] h-[18px] text-tt-secondary" strokeWidth={1.9} />
+              <Settings className="w-[22px] h-[22px] text-tt-secondary" strokeWidth={1.9} />
               {syncAttention && (
                 <span
                   aria-hidden="true"

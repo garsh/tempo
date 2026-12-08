@@ -9,7 +9,7 @@ import {
   Settings,
 } from 'lucide-react';
 import type { SyncStatusSnapshot } from '../../sync/autoSync';
-import { getSyncAttention, syncAttentionDotClass } from './NavigationDrawer';
+import { getSyncAttention, syncAttentionDotClass, TempoBrandIcon } from './NavigationDrawer';
 
 export type DesktopNavItem = 'tasks' | 'recurring' | 'search';
 
@@ -51,8 +51,8 @@ export function DesktopSidebar({
   const syncAttention = getSyncAttention(syncPhase, syncNeedsAuth);
   const navBtn = (active: boolean) =>
     `relative w-full flex items-center ${
-      wide ? 'justify-start px-3 gap-2.5 h-9' : 'justify-center px-0 h-10'
-    } rounded-xl text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tt-blue cursor-pointer ${
+      wide ? 'justify-start px-3 gap-3 h-11' : 'justify-center px-0 h-11'
+    } rounded-xl text-[16px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tt-blue cursor-pointer ${
       active
         ? 'bg-tt-blue-soft text-tt-blue dark:text-blue-300 font-semibold'
         : 'text-tt-text hover:bg-tt-hover font-medium'
@@ -63,7 +63,7 @@ export function DesktopSidebar({
       data-testid="desktop-sidebar"
       aria-label="Sidebar"
       className={`shrink-0 h-full bg-tt-sidebar border-r border-tt-border flex flex-col select-none ${
-        wide ? 'w-[208px] 2xl:w-[224px]' : 'w-16'
+        wide ? 'w-[224px] 2xl:w-[240px]' : 'w-16'
       }`}
     >
       {/* Brand header */}
@@ -72,14 +72,9 @@ export function DesktopSidebar({
           wide ? 'px-4 gap-2.5' : 'justify-center'
         }`}
       >
-        <span
-          aria-hidden="true"
-          className="w-7 h-7 rounded-lg bg-tt-blue text-white flex items-center justify-center font-bold text-sm shadow-xs shrink-0"
-        >
-          T
-        </span>
+        <TempoBrandIcon size={32} className="w-8 h-8 rounded-[7px]" />
         {wide && (
-          <span className="text-[16px] font-bold tracking-tight text-tt-text truncate">
+          <span className="text-[20px] font-bold tracking-tight text-tt-text truncate">
             Tempo
           </span>
         )}
@@ -93,14 +88,14 @@ export function DesktopSidebar({
           aria-label="New task"
           title="New task (N)"
           className={`flex items-center justify-center rounded-xl bg-tt-blue hover:bg-tt-blue-hover active:scale-[0.98] text-white font-semibold shadow-sm shadow-tt-blue/25 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tt-blue focus-visible:ring-offset-2 focus-visible:ring-offset-tt-sidebar cursor-pointer ${
-            wide ? 'w-full h-9 px-3 gap-2 text-[14px]' : 'w-10 h-10'
+            wide ? 'w-full h-11 px-3.5 gap-2.5 text-[16px]' : 'w-10 h-10'
           }`}
         >
-          <Plus className="w-4 h-4 shrink-0" strokeWidth={2.4} />
+          <Plus className="w-[18px] h-[18px] shrink-0" strokeWidth={2.4} />
           {wide && (
             <>
               <span className="flex-1 text-left">New Task</span>
-              <kbd className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-white/15 text-white/90">
+              <kbd className="text-[13px] font-mono px-1.5 py-0.5 rounded bg-white/15 text-white/90">
                 N
               </kbd>
             </>
@@ -121,7 +116,7 @@ export function DesktopSidebar({
           title={wide ? undefined : 'Tasks (1)'}
           className={navBtn(activeNav === 'tasks')}
         >
-          <CalendarCheck className="w-[18px] h-[18px] shrink-0" strokeWidth={2} />
+          <CalendarCheck className="w-5 h-5 shrink-0" strokeWidth={2} />
           {wide && <span className="flex-1 text-left truncate">Tasks</span>}
         </button>
 
@@ -133,7 +128,7 @@ export function DesktopSidebar({
           title={wide ? undefined : 'Recurring (2)'}
           className={navBtn(activeNav === 'recurring')}
         >
-          <RefreshCw className="w-[18px] h-[18px] shrink-0" strokeWidth={2} />
+          <RefreshCw className="w-5 h-5 shrink-0" strokeWidth={2} />
           {wide && <span className="flex-1 text-left truncate">Recurring</span>}
         </button>
 
@@ -147,11 +142,11 @@ export function DesktopSidebar({
           title={wide ? undefined : 'Search (/)'}
           className={navBtn(activeNav === 'search')}
         >
-          <Search className="w-[18px] h-[18px] shrink-0" strokeWidth={2} />
+          <Search className="w-5 h-5 shrink-0" strokeWidth={2} />
           {wide && (
             <>
               <span className="flex-1 text-left truncate">Search</span>
-              <kbd className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-tt-hover text-tt-secondary">
+              <kbd className="text-[13px] font-mono px-1.5 py-0.5 rounded bg-tt-hover text-tt-secondary">
                 /
               </kbd>
             </>
@@ -169,7 +164,7 @@ export function DesktopSidebar({
             title={wide ? undefined : 'Sign in'}
             className={navBtn(false)}
           >
-            <LogIn className="w-[18px] h-[18px] shrink-0 text-tt-secondary" strokeWidth={1.9} />
+            <LogIn className="w-5 h-5 shrink-0 text-tt-secondary" strokeWidth={1.9} />
             {wide && <span className="flex-1 text-left truncate text-tt-secondary">Sign in</span>}
           </button>
         )}
@@ -181,11 +176,11 @@ export function DesktopSidebar({
           title={wide ? undefined : 'Keyboard shortcuts (?)'}
           className={navBtn(false)}
         >
-          <Keyboard className="w-[18px] h-[18px] shrink-0 text-tt-secondary" strokeWidth={1.9} />
+          <Keyboard className="w-5 h-5 shrink-0 text-tt-secondary" strokeWidth={1.9} />
           {wide && (
             <>
               <span className="flex-1 text-left truncate text-tt-secondary">Shortcuts</span>
-              <kbd className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-tt-hover text-tt-secondary">
+              <kbd className="text-[13px] font-mono px-1.5 py-0.5 rounded bg-tt-hover text-tt-secondary">
                 ?
               </kbd>
             </>
@@ -199,7 +194,7 @@ export function DesktopSidebar({
           title={wide ? undefined : 'Update App'}
           className={navBtn(false)}
         >
-          <Download className="w-[18px] h-[18px] shrink-0 text-tt-secondary" strokeWidth={1.9} />
+          <Download className="w-5 h-5 shrink-0 text-tt-secondary" strokeWidth={1.9} />
           {wide && <span className="flex-1 text-left truncate text-tt-secondary">Update App</span>}
         </button>
 
@@ -211,7 +206,7 @@ export function DesktopSidebar({
           className={navBtn(false)}
         >
           <span className="relative shrink-0">
-            <Settings className="w-[18px] h-[18px] text-tt-secondary" strokeWidth={1.9} />
+            <Settings className="w-5 h-5 text-tt-secondary" strokeWidth={1.9} />
             {syncAttention && (
               <span
                 aria-hidden="true"

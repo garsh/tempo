@@ -378,6 +378,78 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
     expect(signedInDrawerLabels).not.toContain('Sign in');
   });
 
+  it('DesktopSidebar and NavigationDrawer render the Tempo app icon and enlarged typography', () => {
+    const sidebarView = mount(
+      <DesktopSidebar
+        wide={true}
+        activeNav="tasks"
+        syncPhase="idle"
+        isSignedIn={true}
+        onSelectTasks={vi.fn()}
+        onSelectRecurring={vi.fn()}
+        onSelectSearch={vi.fn()}
+        onNewTask={vi.fn()}
+        onOpenShortcuts={vi.fn()}
+        onUpdateApp={vi.fn()}
+        onOpenSettings={vi.fn()}
+      />
+    );
+    mounted.push(sidebarView.unmount);
+
+    const sidebarIcon = sidebarView.container.querySelector<HTMLImageElement>('img[src="/tempo-icon.svg"]');
+    expect(sidebarIcon).toBeTruthy();
+    expect(sidebarIcon!.getAttribute('aria-hidden')).toBe('true');
+    const sidebarBrand = Array.from(sidebarView.container.querySelectorAll('span')).find(
+      (s) => s.textContent === 'Tempo'
+    );
+    expect(sidebarBrand?.className).toContain('text-[20px]');
+    expect(sidebarView.container.textContent).not.toMatch(/^TTempo/);
+
+    const newTaskBtn = sidebarView.container.querySelector<HTMLButtonElement>('button[aria-label="New task"]');
+    expect(newTaskBtn?.className).toContain('text-[16px]');
+    const sidebarTasksBtn = Array.from(sidebarView.container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Tasks')
+    );
+    expect(sidebarTasksBtn?.className).toContain('text-[16px]');
+    const sidebarKbds = Array.from(sidebarView.container.querySelectorAll('kbd'));
+    expect(sidebarKbds.length).toBe(3);
+    for (const kbd of sidebarKbds) {
+      expect(kbd.className).toContain('text-[13px]');
+    }
+
+    const drawerView = mount(
+      <NavigationDrawer
+        open={true}
+        activeNav="tasks"
+        syncPhase="idle"
+        isSignedIn={true}
+        onClose={vi.fn()}
+        onSelectTasks={vi.fn()}
+        onSelectRecurring={vi.fn()}
+        onSelectSearch={vi.fn()}
+        onUpdateApp={vi.fn()}
+        onOpenSettings={vi.fn()}
+      />
+    );
+    mounted.push(drawerView.unmount);
+
+    const drawerIcon = drawerView.container.querySelector<HTMLImageElement>('img[src="/tempo-icon.svg"]');
+    expect(drawerIcon).toBeTruthy();
+    expect(drawerIcon!.getAttribute('aria-hidden')).toBe('true');
+    const drawerBrand = Array.from(drawerView.container.querySelectorAll('span')).find(
+      (s) => s.textContent === 'Tempo'
+    );
+    expect(drawerBrand?.className).toContain('text-[22px]');
+    const drawerTasksBtn = Array.from(drawerView.container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Tasks')
+    );
+    expect(drawerTasksBtn?.className).toContain('text-[18px]');
+    const drawerSettingsBtn = Array.from(drawerView.container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Settings')
+    );
+    expect(drawerSettingsBtn?.className).toContain('text-[18px]');
+  });
+
   it('Item R: ReorderableTaskList updates dragged row DOM transform imperatively without re-rendering siblings and keeps callback identities stable', () => {
     vi.useFakeTimers();
     const renderCounts: Record<string, number> = { a: 0, b: 0, c: 0 };
