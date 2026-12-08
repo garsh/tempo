@@ -277,7 +277,6 @@ describe('Annual time-of-year UI', () => {
           phase: 'idle',
           lastSyncedAt: null,
           lastError: null,
-          autoSyncEnabled: false,
           account: null,
         }}
         onSyncStatusChange={vi.fn()}

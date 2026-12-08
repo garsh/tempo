@@ -47,7 +47,11 @@ export function SettingsHeader({ title, onBack, backLabel = 'Back' }: { title: s
 }
 
 export function SectionLabel({ children }: { children: ReactNode }) {
-  return <div className="px-8 pt-1 pb-2 text-[13px] font-medium text-tt-secondary">{children}</div>;
+  return (
+    <div className="px-4 pt-1 pb-2 text-[17px] desktop:text-[15px] font-semibold text-tt-text">
+      {children}
+    </div>
+  );
 }
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {

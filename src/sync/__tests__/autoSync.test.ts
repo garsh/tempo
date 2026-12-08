@@ -33,15 +33,6 @@ describe('autoSync', () => {
     vi.unstubAllGlobals();
   });
 
-  it('toggles autoSyncEnabled in localStorage', () => {
-    vi.spyOn(googleAuth, 'getStoredClientId').mockReturnValue('');
-    expect(autoSync.isAutoSyncEnabled()).toBe(false);
-    autoSync.setAutoSyncEnabled(true);
-    expect(autoSync.isAutoSyncEnabled()).toBe(true);
-    autoSync.setAutoSyncEnabled(false);
-    expect(autoSync.isAutoSyncEnabled()).toBe(false);
-  });
-
   it('records sync success and errors', () => {
     expect(autoSync.getLastSyncedAt()).toBeNull();
     expect(autoSync.getLastSyncError()).toBeNull();
@@ -79,7 +70,6 @@ describe('autoSync', () => {
     vi.spyOn(googleAccount, 'getGoogleAccount').mockReturnValue({ email: 'test@example.com' });
     vi.spyOn(googleAuth, 'ensureGoogleAccessToken').mockRejectedValue(new googleAuth.AuthOfflineError());
     const setAccount = vi.spyOn(googleAccount, 'setGoogleAccount');
-    autoSync.setAutoSyncEnabled(true);
 
     const result = await autoSync.runDriveSync();
 
@@ -99,7 +89,6 @@ describe('autoSync', () => {
       tasksCount: 0,
       syncedAt: Date.now(),
     });
-    autoSync.setAutoSyncEnabled(true);
 
     autoSync.triggerDebouncedSync(500);
     autoSync.triggerDebouncedSync(500);
@@ -130,7 +119,6 @@ describe('autoSync', () => {
       .mockRejectedValue(
         new googleAuth.GoogleAuthError('Failed to open popup window', 'popup_failed_to_open')
       );
-    autoSync.setAutoSyncEnabled(true);
     autoSync.recordSyncError('Failed to open popup window');
 
     const listener = vi.fn();
@@ -225,7 +213,6 @@ describe('autoSync', () => {
   it('cancelPendingAutoSync cancels pending debounced sync and clearSyncWatermarkState clears lastSyncedAt', () => {
     vi.spyOn(googleAuth, 'getStoredClientId').mockReturnValue('client-123');
     vi.spyOn(googleAccount, 'getGoogleAccount').mockReturnValue({ email: 'test@example.com' });
-    autoSync.setAutoSyncEnabled(true);
     autoSync.recordSyncSuccess(123_456);
     expect(autoSync.getLastSyncedAt()).toBe(123_456);
 
@@ -242,7 +229,6 @@ describe('autoSync', () => {
     vi.spyOn(googleAuth, 'getStoredClientId').mockReturnValue('client-123');
     vi.spyOn(googleAccount, 'getGoogleAccount').mockReturnValue({ email: 'test@example.com' });
     vi.spyOn(googleAccount, 'fetchDriveAccount').mockResolvedValue(null);
-    autoSync.setAutoSyncEnabled(true);
 
     let rejectSilent!: (err: unknown) => void;
     const silentPromise = new Promise<string>((_res, rej) => {
@@ -265,5 +251,61 @@ describe('autoSync', () => {
     await expect(silentRun).resolves.toBeNull();
     const interactiveResult = await interactiveRun;
     expect(interactiveResult?.success).toBe(true);
+  });
+
+  it('deleteDriveBackupAndSignOut deletes Drive backup, signs out, and clears watermarks', async () => {
+    vi.spyOn(googleAuth, 'getStoredClientId').mockReturnValue('client-123');
+    vi.spyOn(googleAccount, 'getGoogleAccount').mockReturnValue({ email: 'test@example.com' });
+    const setAccountSpy = vi.spyOn(googleAccount, 'setGoogleAccount');
+    const signOutSpy = vi.spyOn(googleAuth, 'signOutGoogleSession').mockResolvedValue();
+    const clearWatermarkSpy = vi.spyOn(syncWatermark, 'clearSyncWatermarkState');
+    vi.spyOn(googleAuth, 'ensureGoogleAccessToken').mockResolvedValue('interactive-token');
+    const delSpy = vi
+      .spyOn(googleDrive, 'deleteGoogleDriveBackup')
+      .mockResolvedValue({ deletedFiles: 1 });
+
+    const res = await autoSync.deleteDriveBackupAndSignOut();
+
+    expect(res).toEqual({ deletedFiles: 1 });
+    expect(delSpy).toHaveBeenCalledWith('interactive-token');
+    expect(signOutSpy).toHaveBeenCalledTimes(1);
+    expect(setAccountSpy).toHaveBeenCalledWith(null);
+    expect(clearWatermarkSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('deleteDriveBackupAndSignOut retries once on DriveAuthError after clearing token', async () => {
+    vi.spyOn(googleAuth, 'getStoredClientId').mockReturnValue('client-123');
+    vi.spyOn(googleAccount, 'getGoogleAccount').mockReturnValue({ email: 'test@example.com' });
+    vi.spyOn(googleAuth, 'signOutGoogleSession').mockResolvedValue();
+    const clearTokenSpy = vi.spyOn(googleAuth, 'clearStoredToken');
+    const tokenSpy = vi
+      .spyOn(googleAuth, 'ensureGoogleAccessToken')
+      .mockResolvedValueOnce('stale-token')
+      .mockResolvedValueOnce('fresh-token');
+    const delSpy = vi
+      .spyOn(googleDrive, 'deleteGoogleDriveBackup')
+      .mockRejectedValueOnce(new googleDrive.DriveAuthError())
+      .mockResolvedValueOnce({ deletedFiles: 1 });
+
+    const res = await autoSync.deleteDriveBackupAndSignOut();
+
+    expect(res).toEqual({ deletedFiles: 1 });
+    expect(clearTokenSpy).toHaveBeenCalledTimes(1);
+    expect(tokenSpy).toHaveBeenCalledTimes(2);
+    expect(delSpy).toHaveBeenNthCalledWith(1, 'stale-token');
+    expect(delSpy).toHaveBeenNthCalledWith(2, 'fresh-token');
+  });
+
+  it('deleteDriveBackupAndSignOut does not sign out when Drive deletion fails', async () => {
+    vi.spyOn(googleAuth, 'getStoredClientId').mockReturnValue('client-123');
+    vi.spyOn(googleAccount, 'getGoogleAccount').mockReturnValue({ email: 'test@example.com' });
+    const setAccountSpy = vi.spyOn(googleAccount, 'setGoogleAccount');
+    const signOutSpy = vi.spyOn(googleAuth, 'signOutGoogleSession').mockResolvedValue();
+    vi.spyOn(googleAuth, 'ensureGoogleAccessToken').mockResolvedValue('interactive-token');
+    vi.spyOn(googleDrive, 'deleteGoogleDriveBackup').mockRejectedValue(new Error('Network down'));
+
+    await expect(autoSync.deleteDriveBackupAndSignOut()).rejects.toThrow('Network down');
+    expect(signOutSpy).not.toHaveBeenCalled();
+    expect(setAccountSpy).not.toHaveBeenCalled();
   });
 });

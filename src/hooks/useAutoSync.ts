@@ -8,7 +8,6 @@ import {
   dismissSyncAuthPrompt,
   formatSyncErrorMessage,
   getLastSyncError,
-  isAutoSyncEnabled,
   isDriveSyncInflight,
   isQuietSyncError,
   readSyncStatusSnapshot,
@@ -68,7 +67,7 @@ export function useAutoSync(): {
       try {
         const result = await runDriveSync({
           allowInteractive: interactive,
-          force: interactive || isAutoSyncEnabled(),
+          force: true,
         });
         if (result?.success) {
           setStatus(readSyncStatusSnapshot('ok'));

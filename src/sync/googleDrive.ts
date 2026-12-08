@@ -611,3 +611,69 @@ export async function syncWithGoogleDrive(
     throw err;
   }
 }
+
+/**
+ * Permanently delete all Tempo backup files (`tempo_backup.json`) from Google Drive's
+ * hidden `appDataFolder`.
+ */
+export async function deleteGoogleDriveBackup(
+  accessToken: string
+): Promise<{ deletedFiles: number }> {
+  const query = encodeURIComponent(`name='${BACKUP_FILENAME}' and trashed=false`);
+  const fileIds: string[] = [];
+  let pageToken: string | undefined;
+
+  do {
+    const pageParam = pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : '';
+    const searchUrl =
+      `${DRIVE_API_URL}/files?spaces=appDataFolder&q=${query}&pageSize=100&fields=nextPageToken,files(id)${pageParam}`;
+    const searchRes = await fetchWithTimeout(
+      searchUrl,
+      { headers: { Authorization: `Bearer ${accessToken}` } },
+      DRIVE_META_TIMEOUT_MS
+    );
+
+    if (searchRes.status === 401) {
+      throw new DriveAuthError();
+    }
+    if (!searchRes.ok) {
+      throw new Error(formatHttpFailure('Drive search failed', searchRes));
+    }
+
+    const searchData = (await searchRes.json()) as {
+      nextPageToken?: string;
+      files?: { id?: string }[];
+    };
+    for (const file of searchData.files ?? []) {
+      if (file.id && isSafeDriveFileId(file.id)) {
+        fileIds.push(file.id);
+      }
+    }
+    pageToken = searchData.nextPageToken;
+  } while (pageToken);
+
+  let deletedFiles = 0;
+  for (const fileId of fileIds) {
+    const delRes = await fetchWithTimeout(
+      `${DRIVE_API_URL}${driveFileResourcePath(fileId)}`,
+      {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${accessToken}` },
+      },
+      DRIVE_META_TIMEOUT_MS
+    );
+    if (delRes.status === 401) {
+      throw new DriveAuthError();
+    }
+    if (delRes.status === 404) {
+      continue;
+    }
+    if (!delRes.ok) {
+      throw new Error(formatHttpFailure('Failed to delete backup from Drive', delRes));
+    }
+    deletedFiles += 1;
+  }
+
+  recordDiagEvent('drive_delete_backup', `deletedFiles=${deletedFiles}`);
+  return { deletedFiles };
+}

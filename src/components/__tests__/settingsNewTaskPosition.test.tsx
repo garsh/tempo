@@ -66,7 +66,6 @@ describe('SettingsPage consolidated preferences', () => {
           phase: 'idle',
           lastSyncedAt: null,
           lastError: null,
-          autoSyncEnabled: false,
           account: null,
         }}
         onSyncStatusChange={vi.fn()}
@@ -99,7 +98,6 @@ describe('SettingsPage consolidated preferences', () => {
           phase: 'idle',
           lastSyncedAt: null,
           lastError: null,
-          autoSyncEnabled: false,
           account: null,
         }}
         onSyncStatusChange={vi.fn()}
@@ -154,7 +152,6 @@ describe('SettingsPage consolidated preferences', () => {
           phase: 'idle',
           lastSyncedAt: null,
           lastError: null,
-          autoSyncEnabled: false,
           account: null,
         }}
         onSyncStatusChange={vi.fn()}
@@ -167,15 +164,15 @@ describe('SettingsPage consolidated preferences', () => {
     expect(view.container.querySelectorAll('select')).toHaveLength(4);
     expect(view.container.textContent).toContain('Account');
     expect(view.container.textContent).toContain('Backup');
-    expect(view.container.textContent).toContain('Diagnostics');
+    expect(view.container.textContent).toContain('Advanced');
     expect(view.container.textContent).not.toContain('Backup & Diagnostics');
     expect(view.container.textContent).toContain('Keyboard shortcuts');
     const rowParent = (label: string) =>
       Array.from(view.container.querySelectorAll('button')).find((b) => b.textContent?.trim() === label)?.parentElement;
     expect(rowParent('Account')).toBeTruthy();
     expect(rowParent('Backup')).not.toBe(rowParent('Account'));
-    expect(rowParent('Diagnostics')).not.toBe(rowParent('Backup'));
-    expect(rowParent('Keyboard shortcuts')).not.toBe(rowParent('Diagnostics'));
+    expect(rowParent('Advanced')).not.toBe(rowParent('Backup'));
+    expect(rowParent('Keyboard shortcuts')).not.toBe(rowParent('Advanced'));
     act(() => {
       rowParent('Keyboard shortcuts')?.querySelector('button')?.click();
     });
@@ -201,7 +198,6 @@ describe('SettingsPage consolidated preferences', () => {
           phase: 'idle',
           lastSyncedAt: 1_700_000_000_000,
           lastError: null,
-          autoSyncEnabled: true,
           account: { email: 'user@example.com' },
         }}
         onSyncStatusChange={onSyncStatusChange}
@@ -265,7 +261,6 @@ describe('SettingsPage consolidated preferences', () => {
           phase: 'idle',
           lastSyncedAt: 1_700_000_000_000,
           lastError: 'Backup is too large.',
-          autoSyncEnabled: true,
           account: { email: 'user@example.com' },
         }}
         onSyncStatusChange={vi.fn()}
@@ -317,7 +312,6 @@ describe('SettingsPage consolidated preferences', () => {
           phase: 'idle',
           lastSyncedAt: null,
           lastError: null,
-          autoSyncEnabled: true,
           account: null,
         }}
         onSyncStatusChange={vi.fn()}
@@ -360,7 +354,6 @@ describe('SettingsPage consolidated preferences', () => {
             phase: 'idle',
             lastSyncedAt: null,
             lastError: null,
-            autoSyncEnabled: true,
             account: null,
           }}
           onSyncStatusChange={vi.fn()}

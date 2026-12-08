@@ -34,7 +34,7 @@ export function ShortcutsHelpDialog({ open, onClose }: ShortcutsHelpDialogProps)
     >
       <div className="p-6 compact-landscape:p-4">
         <div className="flex items-center justify-between mb-4">
-          <h3 id={headingId} className="text-lg font-bold text-tt-text inline-flex items-center gap-2">
+          <h3 id={headingId} className="text-xl desktop:text-lg font-bold text-tt-text inline-flex items-center gap-2">
             <Keyboard className="w-5 h-5 text-tt-blue" />
             Shortcuts
           </h3>
@@ -45,14 +45,14 @@ export function ShortcutsHelpDialog({ open, onClose }: ShortcutsHelpDialogProps)
             aria-label="Close shortcuts"
             className="p-1.5 rounded-lg text-tt-secondary hover:text-tt-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tt-blue cursor-pointer"
           >
-            <X className="w-4 h-4" />
+            <X className="w-5 h-5" />
           </button>
         </div>
-        <ul className="space-y-2 text-xs text-tt-text">
+        <ul className="divide-y divide-tt-border/50 text-[17px] desktop:text-[15px] text-tt-text">
           {KEYBOARD_SHORTCUTS.map(([key, desc]) => (
-            <li key={key} className="flex items-center justify-between gap-3">
-              <span className="text-tt-secondary">{desc}</span>
-              <kbd className="px-2 py-1 rounded-lg bg-tt-sidebar text-tt-text font-mono text-[11px]">
+            <li key={key} className="py-2.5 flex items-center justify-between gap-4">
+              <span className="text-tt-text">{desc}</span>
+              <kbd className="shrink-0 px-2.5 py-1 rounded-lg bg-tt-sidebar text-tt-text font-mono text-[14px] desktop:text-[13px]">
                 {key}
               </kbd>
             </li>

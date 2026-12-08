@@ -145,6 +145,109 @@ describe('Diagnostics Logging & Event Buffering Architecture', () => {
       expect(summary.counts.completedTasks).toBe(1);
       expect(summary.recentEvents.some((e) => e.detail === 'event in summary')).toBe(true);
     });
+
+    it('buildDiagnosticsSummary separates one-time, recurring subtypes, completed, and tombstoned tasks', () => {
+      const tasks: Task[] = [
+        {
+          id: 'dated-1',
+          title: 'Dated one-time',
+          createdAt: 1000,
+          updatedAt: 1000,
+          dueAt: '2026-12-09',
+          completionHistory: [],
+          recurrence: null,
+        },
+        {
+          id: 'undated-1',
+          title: 'Undated one-time',
+          createdAt: 1000,
+          updatedAt: 1000,
+          dueAt: null,
+          completionHistory: [],
+          recurrence: null,
+        },
+        {
+          id: 'fixed-1',
+          title: 'Fixed recurring',
+          createdAt: 1000,
+          updatedAt: 1000,
+          dueAt: '2026-12-09',
+          completionHistory: [],
+          recurrence: { type: 'fixed_interval', intervalValue: 1, intervalUnit: 'weeks' },
+        },
+        {
+          id: 'approx-1',
+          title: 'Approximate recurring',
+          createdAt: 1000,
+          updatedAt: 1000,
+          dueAt: null,
+          completionHistory: [],
+          recurrence: {
+            type: 'after_completion',
+            intervalValue: 2,
+            maxIntervalValue: 4,
+            intervalUnit: 'weeks',
+          },
+        },
+        {
+          id: 'annual-1',
+          title: 'Time of year recurring',
+          createdAt: 1000,
+          updatedAt: 1000,
+          dueAt: null,
+          completionHistory: [],
+          recurrence: {
+            type: 'annual_window',
+            intervalValue: 1,
+            intervalUnit: 'years',
+            annualWindows: [{ startMonth: 4, startDay: 1, endMonth: 4, endDay: 30 }],
+          },
+        },
+        {
+          id: 'comp-1',
+          title: 'Completed one-time',
+          createdAt: 1000,
+          updatedAt: 1000,
+          dueAt: '2026-12-01',
+          completedAt: 2000,
+          completionHistory: [2000],
+          recurrence: null,
+        },
+        {
+          id: 'comp-rec-1',
+          title: 'Completed recurring',
+          createdAt: 1000,
+          updatedAt: 1000,
+          dueAt: '2026-12-01',
+          completedAt: 2000,
+          completionHistory: [2000],
+          recurrence: { type: 'fixed_interval', intervalValue: 1, intervalUnit: 'days' },
+        },
+        {
+          id: 'del-1',
+          title: '',
+          createdAt: 1000,
+          updatedAt: 3000,
+          deletedAt: 3000,
+          completionHistory: [],
+        },
+      ];
+
+      const { counts } = buildDiagnosticsSummary(tasks);
+      expect(counts).toEqual({
+        totalDbTasks: 8,
+        activeTasks: 7,
+        openTasks: 5,
+        datedOneTimeTasks: 1,
+        undatedOneTimeTasks: 1,
+        recurringTasks: 3,
+        fixedRecurringTasks: 1,
+        approximateTasks: 1,
+        annualWindowTasks: 1,
+        completedTasks: 2,
+        tombstonedTasks: 1,
+      });
+    });
   });
 
   describe('Asynchronous Diagnostics Buffer Manager (Phase 3 Specification)', () => {

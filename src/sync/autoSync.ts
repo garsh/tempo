@@ -7,17 +7,19 @@ import {
   getStoredClientId,
   isAuthInteractionError,
   isPopupBlockedError,
+  signOutGoogleSession,
 } from './googleAuth';
 import {
+  deleteGoogleDriveBackup,
   DriveAuthError,
   SyncCancelledError,
   syncWithGoogleDrive,
   type DriveSyncResult,
 } from './googleDrive';
 import { fetchDriveAccount, getGoogleAccount, setGoogleAccount, type GoogleAccount } from './googleAccount';
+import { clearSyncWatermarkState } from './syncWatermark';
 
 const LAST_SYNC_KEY = 'tempo_last_synced_at';
-const AUTO_SYNC_KEY = 'tempo_auto_sync_enabled';
 const LAST_ERROR_KEY = 'tempo_last_sync_error';
 
 function readStorage(key: string): string | null {
@@ -66,7 +68,6 @@ export interface SyncStatusSnapshot {
   phase: SyncPhase;
   lastSyncedAt: number | null;
   lastError: string | null;
-  autoSyncEnabled: boolean;
   account: GoogleAccount | null;
   authPrompt?: SyncAuthPromptState | null;
 }
@@ -121,18 +122,6 @@ export function formatSyncErrorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-export function isAutoSyncEnabled(): boolean {
-  const v = readStorage(AUTO_SYNC_KEY);
-  // Default on when client id exists; explicit '0' disables
-  if (v === '0') return false;
-  if (v === '1') return true;
-  return Boolean(getStoredClientId());
-}
-
-export function setAutoSyncEnabled(enabled: boolean): void {
-  writeStorage(AUTO_SYNC_KEY, enabled ? '1' : '0');
-}
-
 export function getLastSyncedAt(): number | null {
   const raw = readStorage(LAST_SYNC_KEY);
   if (!raw) return null;
@@ -165,7 +154,6 @@ export function readSyncStatusSnapshot(phase: SyncPhase = 'idle'): SyncStatusSna
     phase,
     lastSyncedAt: getLastSyncedAt(),
     lastError: getLastSyncError(),
-    autoSyncEnabled: isAutoSyncEnabled(),
     account: getGoogleAccount(),
     authPrompt: syncAuthPrompt,
   };
@@ -218,7 +206,7 @@ function clearStalePopupError(): void {
 }
 
 export function canAutoSync(): boolean {
-  return Boolean(getStoredClientId() && isAutoSyncEnabled() && getGoogleAccount());
+  return Boolean(getStoredClientId() && getGoogleAccount());
 }
 
 /**
@@ -246,7 +234,6 @@ export async function runDriveSync(opts: {
   const clientId = getStoredClientId();
   if (!clientId) return null;
   if (!opts.allowInteractive && !getGoogleAccount()) return null;
-  if (!opts.force && !isAutoSyncEnabled() && !opts.allowInteractive) return null;
   if (!opts.allowInteractive && !getCachedAccessToken() && syncAuthPrompt) return null;
 
   const startGen = getAuthGeneration();
@@ -370,4 +357,61 @@ export async function runDriveSync(opts: {
 
   notifySyncListeners();
   return inflight;
+}
+
+/**
+ * Permanently delete Tempo's backup file(s) from Google Drive and sign out on this device,
+ * keeping local tasks intact.
+ */
+export async function deleteDriveBackupAndSignOut(): Promise<{ deletedFiles: number }> {
+  const clientId = getStoredClientId();
+  if (!clientId) {
+    throw new Error('Google Drive sign-in is not configured.');
+  }
+  if (!getGoogleAccount()) {
+    throw new Error('Not signed in to Google Drive.');
+  }
+
+  cancelPendingAutoSync();
+  queuedOpts = null;
+  if (inflight) {
+    await inflight.catch(() => null);
+    cancelPendingAutoSync();
+  }
+
+  const account = getGoogleAccount();
+  if (!account) {
+    throw new Error('Not signed in to Google Drive.');
+  }
+
+  let token = await ensureGoogleAccessToken(clientId, {
+    allowInteractive: true,
+    hint: account.email,
+  });
+
+  let result: { deletedFiles: number };
+  try {
+    result = await deleteGoogleDriveBackup(token);
+  } catch (err) {
+    if (err instanceof DriveAuthError) {
+      clearStoredToken();
+      token = await ensureGoogleAccessToken(clientId, {
+        allowInteractive: true,
+        hint: account.email,
+      });
+      result = await deleteGoogleDriveBackup(token);
+    } else {
+      throw err;
+    }
+  }
+
+  void signOutGoogleSession();
+  cancelPendingAutoSync();
+  setGoogleAccount(null);
+  clearSyncWatermarkState();
+  clearSyncAuthPrompt();
+  clearSyncError();
+  notifySyncListeners();
+
+  return result;
 }

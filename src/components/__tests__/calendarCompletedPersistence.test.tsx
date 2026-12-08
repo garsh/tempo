@@ -55,21 +55,6 @@ vi.mock('../../db/db', () => ({
   clearSampleTasks: vi.fn(async () => 0),
   isSampleId: vi.fn(() => false),
   loadSampleTasks: vi.fn(async () => 0),
-  repairAndDeduplicateDatabase: vi.fn(async () => ({
-    deduplicatedTasks: 0,
-    purgedTombstones: 0,
-  })),
-  findImportedCompletedTaskIds: vi.fn(() => []),
-  getStorageCleanupPreview: vi.fn(async () => ({
-    importedCompletedTasks: 0,
-    tombstonedTasks: 0,
-    activeRemainingTasks: 0,
-  })),
-  cleanupImportedAndTombstones: vi.fn(async () => ({
-    removedImportedCompleted: 0,
-    purgedTasks: 0,
-    needsSync: false,
-  })),
 }));
 
 vi.mock('dexie-react-hooks', async () => {
@@ -92,7 +77,7 @@ vi.mock('dexie-react-hooks', async () => {
 
 vi.mock('../../hooks/useAutoSync', () => ({
   useAutoSync: () => ({
-    status: { phase: 'idle', lastSyncedAt: null, lastError: null, autoSyncEnabled: false, account: null },
+    status: { phase: 'idle', lastSyncedAt: null, lastError: null, account: null },
     syncNow: vi.fn(),
     scheduleSync: vi.fn(),
     refreshStatus: vi.fn(),

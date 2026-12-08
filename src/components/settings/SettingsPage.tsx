@@ -6,29 +6,24 @@ import {
   CheckCircle2,
   Clock,
   Copy,
-  Activity,
   Key,
   Keyboard,
   LogOut,
   RefreshCw,
   Sparkles,
   Trash2,
+  Wrench,
   X,
 } from 'lucide-react';
 import type { Task } from '../../types/task';
 import {
   clearAllData,
   clearSampleTasks,
-  cleanupImportedAndTombstones,
   db,
-  findImportedCompletedTaskIds,
   getClearAllDataPreview,
-  getStorageCleanupPreview,
   isSampleId,
   loadSampleTasks,
-  repairAndDeduplicateDatabase,
   type ClearAllDataPreview,
-  type StorageCleanupPreview,
 } from '../../db/db';
 import {
   clearStoredToken,
@@ -42,10 +37,9 @@ import {
   cancelPendingAutoSync,
   clearSyncAuthPrompt,
   clearSyncError,
+  deleteDriveBackupAndSignOut,
   formatSyncErrorMessage,
-  isAutoSyncEnabled,
   runDriveSync,
-  setAutoSyncEnabled,
   type SyncStatusSnapshot,
 } from '../../sync/autoSync';
 import { setGoogleAccount } from '../../sync/googleAccount';
@@ -58,7 +52,7 @@ import {
   type ThemePref,
   type WeekStart,
 } from '../../prefs/prefs';
-import { ConfirmDialog, Switch } from '../ui/Sheet';
+import { ConfirmDialog } from '../ui/Sheet';
 import { formatByteSize, MAX_SYNC_BYTES } from '../../domain/syncPayload';
 import {
   exportJsonBackup,
@@ -68,7 +62,7 @@ import {
   type JsonImportPreview,
 } from './dataTransfer';
 import { KEYBOARD_SHORTCUTS } from '../dialogs/ShortcutsHelpDialog';
-import { Avatar, Card, ControlRow, NavRow, Note, SectionLabel, SelectRow, SettingsHeader } from './settingsUi';
+import { Avatar, Card, NavRow, SectionLabel, SelectRow, SettingsHeader } from './settingsUi';
 import {
   AccountIcon,
   ExportIcon,
@@ -77,14 +71,14 @@ import {
   ImportIcon,
 } from './settingsIcons';
 
-export type SettingsPageId = 'root' | 'account' | 'general' | 'backup' | 'diagnostics' | 'shortcuts';
+export type SettingsPageId = 'root' | 'account' | 'general' | 'backup' | 'advanced' | 'shortcuts';
 
 const TITLES: Record<SettingsPageId, string> = {
   root: 'Settings',
   account: 'Account',
-  general: 'General',
+  general: 'Preferences',
   backup: 'Backup',
-  diagnostics: 'Diagnostics',
+  advanced: 'Advanced',
   shortcuts: 'Keyboard shortcuts',
 };
 
@@ -155,13 +149,13 @@ export function SettingsPage(props: SettingsPageProps) {
       );
       break;
     case 'general':
-      body = <PreferencesSections />;
+      body = <PreferencesSections showHeading={!isTwoPane} />;
       break;
     case 'backup':
       body = <BackupPage {...props} setStatus={setStatus} onChildDialogChange={setHasChildDialog} />;
       break;
-    case 'diagnostics':
-      body = <DiagnosticsPage {...props} setStatus={setStatus} onChildDialogChange={setHasChildDialog} />;
+    case 'advanced':
+      body = <AdvancedPage {...props} setStatus={setStatus} onChildDialogChange={setHasChildDialog} />;
       break;
     case 'shortcuts':
       body = <ShortcutsPage />;
@@ -186,10 +180,10 @@ export function SettingsPage(props: SettingsPageProps) {
 
   if (isTwoPane) {
     const navItems: ReadonlyArray<{ id: Exclude<SettingsPageId, 'root'>; icon: ReactNode; label: string }> = [
-      { id: 'general', icon: <GeneralIcon />, label: 'General' },
+      { id: 'general', icon: <GeneralIcon />, label: 'Preferences' },
       { id: 'account', icon: <AccountIcon />, label: 'Account' },
       { id: 'backup', icon: <ExportIcon />, label: 'Backup' },
-      { id: 'diagnostics', icon: <Activity className="w-5 h-5 text-tt-icon-amber" />, label: 'Diagnostics' },
+      { id: 'advanced', icon: <Wrench className="w-5 h-5 text-tt-icon-amber" />, label: 'Advanced' },
       { id: 'shortcuts', icon: <Keyboard className="w-5 h-5 text-tt-blue" />, label: 'Keyboard shortcuts' },
     ];
 
@@ -249,7 +243,6 @@ export function SettingsPage(props: SettingsPageProps) {
               className="flex-1 min-w-0 overflow-y-auto tt-scroll-stable py-4 compact-landscape:py-2.5"
               style={{ paddingBottom: 'max(24px, env(safe-area-inset-bottom))' }}
             >
-              <h2 className="px-4 pb-3 text-[18px] font-bold text-tt-text">{TITLES[activePage]}</h2>
               {statusBanner}
               {body}
             </div>
@@ -297,7 +290,7 @@ function RootPage({ go }: SettingsPageProps & { go: (p: SettingsPageId) => void 
         <NavRow icon={<ExportIcon />} label="Backup" onClick={() => go('backup')} />
       </Card>
       <Card>
-        <NavRow icon={<Activity className="w-5 h-5 text-tt-icon-amber" />} label="Diagnostics" onClick={() => go('diagnostics')} />
+        <NavRow icon={<Wrench className="w-5 h-5 text-tt-icon-amber" />} label="Advanced" onClick={() => go('advanced')} />
       </Card>
       <Card>
         <NavRow icon={<Keyboard className="w-5 h-5 text-tt-blue" />} label="Keyboard shortcuts" onClick={() => go('shortcuts')} />
@@ -313,6 +306,12 @@ const ACCOUNT_ACTION_BTN =
 const ACCOUNT_PRIMARY_BTN = `${ACCOUNT_ACTION_BTN} bg-tt-blue hover:bg-tt-blue-hover disabled:opacity-60 text-white font-semibold`;
 const ACCOUNT_SECONDARY_BTN = `${ACCOUNT_ACTION_BTN} bg-tt-elevated hover:bg-tt-hover text-tt-text border border-tt-border font-medium`;
 const ACCOUNT_ACTION_ICON = 'w-5 h-5 desktop:w-4 desktop:h-4';
+
+const ADVANCED_ACTION_BTN =
+  'w-full min-h-[48px] desktop:min-h-[42px] px-4 py-2.5 rounded-xl text-[17px] desktop:text-[15px] font-medium flex items-center justify-center gap-2 border transition-colors cursor-pointer';
+const ADVANCED_NEUTRAL_BTN = `${ADVANCED_ACTION_BTN} bg-tt-bg hover:bg-tt-hover active:bg-tt-hover dark:bg-white/[0.06] dark:hover:bg-white/[0.1] border-tt-border text-tt-text`;
+const ADVANCED_DANGER_BTN = `${ADVANCED_ACTION_BTN} bg-tt-overdue/10 hover:bg-tt-overdue/15 active:bg-tt-overdue/20 border-tt-overdue/30 text-tt-overdue`;
+const ADVANCED_MUTED_BTN = `${ADVANCED_ACTION_BTN} bg-tt-bg/60 dark:bg-white/[0.03] border-tt-border/80 text-tt-muted`;
 
 function AccountPage({
   syncStatus,
@@ -572,11 +571,11 @@ const HEMISPHERE_OPTIONS: ReadonlyArray<{ value: Hemisphere; label: string }> = 
   { value: 'south', label: 'Southern hemisphere' },
 ];
 
-function PreferencesSections() {
+function PreferencesSections({ showHeading = true }: { showHeading?: boolean } = {}) {
   const [prefs, update] = usePrefs();
   return (
     <>
-      <SectionLabel>Preferences</SectionLabel>
+      {showHeading && <SectionLabel>Preferences</SectionLabel>}
       <Card className="divide-y divide-tt-border/50">
         <SelectRow
           label="Theme"
@@ -612,20 +611,26 @@ function PreferencesSections() {
 
 function ShortcutsPage() {
   return (
-    <>
-      <SectionLabel>Keyboard shortcuts</SectionLabel>
-      <Card className="divide-y divide-tt-border/50">
-        <ul>
-          {KEYBOARD_SHORTCUTS.map(([keys, description]) => (
-            <li key={keys} className="min-h-[50px] flex items-center justify-between gap-3 pl-4 pr-[18px]">
-              <span className="text-[17px] desktop:text-[15px] text-tt-text">{description}</span>
-              <kbd className="shrink-0 px-2 py-1 rounded-lg bg-tt-sidebar text-tt-text font-mono text-[12px]">{keys}</kbd>
-            </li>
-          ))}
-        </ul>
-      </Card>
-      <Note>These work from the main screen. Press ? to open this list in a dialog.</Note>
-    </>
+    <Card className="divide-y divide-tt-border/50">
+      <p className="px-4 py-3.5 text-[18px] desktop:text-[15px] leading-relaxed text-tt-secondary">
+        Shortcuts work while viewing your tasks (when no dialog or Settings is open and you aren&apos;t typing in a
+        field). Press{' '}
+        <kbd className="px-1.5 py-0.5 rounded bg-tt-sidebar text-tt-text font-mono text-[14px] desktop:text-[12px]">
+          ?
+        </kbd>{' '}
+        to open this list anytime.
+      </p>
+      <ul className="divide-y divide-tt-border/50">
+        {KEYBOARD_SHORTCUTS.map(([keys, description]) => (
+          <li key={keys} className="min-h-[50px] flex items-center justify-between gap-3 pl-4 pr-[18px]">
+            <span className="text-[17px] desktop:text-[15px] text-tt-text">{description}</span>
+            <kbd className="shrink-0 px-2 py-1 rounded-lg bg-tt-sidebar text-tt-text font-mono text-[12px]">
+              {keys}
+            </kbd>
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }
 
@@ -646,12 +651,12 @@ function FileRow({
 }) {
   return (
     <label
-      className={`w-full min-h-[50px] flex items-center pl-4 pr-[18px] gap-3 focus-within:ring-2 focus-within:ring-inset focus-within:ring-tt-blue focus-within:bg-tt-hover ${
-        disabled ? 'opacity-50 pointer-events-none' : 'cursor-pointer hover:bg-tt-hover'
+      className={`${ADVANCED_NEUTRAL_BTN} focus-within:ring-2 focus-within:ring-tt-blue ${
+        disabled ? 'opacity-50 pointer-events-none' : ''
       }`}
     >
       <span className="w-5 h-5 shrink-0 flex items-center justify-center">{icon}</span>
-      <span className="flex-1 text-[17px] text-tt-text">{label}</span>
+      <span>{label}</span>
       <input
         type="file"
         accept={accept}
@@ -677,13 +682,13 @@ function BackupPage(
   return <DataDiagnosticsPage {...props} section="backup" />;
 }
 
-function DiagnosticsPage(
+function AdvancedPage(
   props: SettingsPageProps & {
     setStatus: (s: Status) => void;
     onChildDialogChange?: (open: boolean) => void;
   },
 ) {
-  return <DataDiagnosticsPage {...props} section="diagnostics" />;
+  return <DataDiagnosticsPage {...props} section="advanced" />;
 }
 
 function DataDiagnosticsPage({
@@ -697,11 +702,10 @@ function DataDiagnosticsPage({
 }: SettingsPageProps & {
   setStatus: (s: Status) => void;
   onChildDialogChange?: (open: boolean) => void;
-  section: 'backup' | 'diagnostics';
+  section: 'backup' | 'advanced';
 }) {
   const [clearPreview, setClearPreview] = useState<ClearAllDataPreview | null>(null);
-  const [cleanupPreview, setCleanupPreview] = useState<StorageCleanupPreview | null>(null);
-  const [autoSync, setAutoSync] = useState(() => isAutoSyncEnabled());
+  const [confirmDeleteDrive, setConfirmDeleteDrive] = useState(false);
   const [pendingImport, setPendingImport] = useState<{
     fileName: string;
     fileSize: number;
@@ -709,28 +713,14 @@ function DataDiagnosticsPage({
     preview: JsonImportPreview;
   } | null>(null);
   const [busyLabel, setBusyLabel] = useState<string | null>(null);
-  const anyDialogOpen =
-    pendingImport !== null || clearPreview !== null || cleanupPreview !== null;
+  const anyDialogOpen = pendingImport !== null || clearPreview !== null || confirmDeleteDrive;
 
   useEffect(() => {
     onChildDialogChange?.(anyDialogOpen);
     return () => onChildDialogChange?.(false);
   }, [anyDialogOpen, onChildDialogChange]);
   const diag = buildDiagnosticsSummary(tasks, diagnosticsContext);
-  const importedCompletedCount = useMemo(() => findImportedCompletedTaskIds(tasks).length, [tasks]);
   const hasSampleTasks = useMemo(() => tasks.some((t) => isSampleId(t.id) && !t.deletedAt), [tasks]);
-
-  const handleToggleAutoSync = (next: boolean) => {
-    setAutoSyncEnabled(next);
-    setAutoSync(next);
-    setStatus({
-      type: 'success',
-      message: next
-        ? 'Background sync on — Tempo will sync on startup and every ~10 minutes while open.'
-        : 'Background sync off. Manual sync still available.',
-    });
-    onSyncStatusChange();
-  };
 
   const run = async (label: string, fn: () => Promise<string>, failPrefix: string) => {
     if (busyLabel) return;
@@ -760,7 +750,6 @@ function DataDiagnosticsPage({
       idbTaskCount: idbTasks.length,
       sync: {
         hasClientId: Boolean(getStoredClientId()),
-        autoSyncEnabled: syncStatus.autoSyncEnabled,
         lastSyncedAt: syncStatus.lastSyncedAt,
         lastError: syncStatus.lastError,
       },
@@ -777,7 +766,7 @@ function DataDiagnosticsPage({
     }
     setStatus({
       type: 'error',
-      message: `Clipboard unavailable. Build ${report.buildId}: ${report.counts.openTasks} open, ${report.counts.recurringTasks} recurring, ${report.counts.completedTasks} completed, ${report.counts.tombstonedTasks} tombstones, ${report.counts.duplicateOpenExtraCount} duplicate open.`,
+      message: `Clipboard unavailable. Build ${report.buildId}: ${report.counts.datedOneTimeTasks} dated, ${report.counts.undatedOneTimeTasks} undated, ${report.counts.fixedRecurringTasks} fixed, ${report.counts.approximateTasks} approximate, ${report.counts.annualWindowTasks} time-of-year, ${report.counts.completedTasks} completed, ${report.counts.tombstonedTasks} tombstones.`,
     });
   };
 
@@ -835,70 +824,40 @@ function DataDiagnosticsPage({
     setClearPreview(null);
     void run(
       'Clearing current data…',
-      () =>
-        clearAllData().then((n) =>
-          n > 0 ? `Cleared ${n} task${n === 1 ? '' : 's'}.` : 'Cleared all current data.'
-        ),
+      async () => {
+        const n = await clearAllData();
+        onSyncStatusChange();
+        return n > 0 ? `Cleared ${n} task${n === 1 ? '' : 's'}.` : 'Cleared all current data.';
+      },
       'Clear failed',
     );
   };
 
-  const handleOpenCleanup = async () => {
+  const handleOpenDeleteDrive = () => {
     if (busyLabel) return;
-    setStatus(null);
-    setBusyLabel('Scanning storage…');
-    try {
-      const preview = await getStorageCleanupPreview();
-      const totalToClean = preview.importedCompletedTasks + preview.tombstonedTasks;
-      if (totalToClean === 0) {
-        setStatus({
-          type: 'success',
-          message: 'Storage is already clean — no deleted tombstones or imported completed tasks found.',
-        });
-        return;
-      }
-      setCleanupPreview(preview);
-    } catch (err: unknown) {
+    if (!syncStatus.account) {
       setStatus({
         type: 'error',
-        message: `Storage scan failed: ${err instanceof Error ? err.message : String(err)}`,
+        message: 'Sign in to Google Drive on the Account screen first to delete your Drive backup.',
       });
-    } finally {
-      setBusyLabel(null);
+      return;
     }
+    setStatus(null);
+    setConfirmDeleteDrive(true);
   };
 
-  const handleConfirmCleanup = () => {
-    setCleanupPreview(null);
+  const handleConfirmDeleteDrive = () => {
+    setConfirmDeleteDrive(false);
     void run(
-      'Cleaning up storage…',
+      'Deleting Google Drive backup…',
       async () => {
-        const r = await cleanupImportedAndTombstones();
-        const parts: string[] = [];
-        if (r.removedImportedCompleted > 0) {
-          parts.push(`${r.removedImportedCompleted.toLocaleString()} imported completed task(s)`);
-        }
-        if (r.purgedTasks > 0) parts.push(`${r.purgedTasks.toLocaleString()} deleted task(s)`);
-        const summary = parts.length > 0 ? parts.join(', ') : 'no stale records';
-
-        if (!r.needsSync) {
-          return `Cleaned up ${summary}.`;
-        }
-
-        try {
-          const syncRes = await runDriveSync({ allowInteractive: true, force: true });
-          onSyncStatusChange();
-          if (syncRes?.success) {
-            return `Cleaned up ${summary} and synced (${syncRes.tasksCount.toLocaleString()} task(s) remaining).`;
-          }
-          return `Staged cleanup of ${summary}. It will finish purging on your next Google Drive sync.`;
-        } catch (syncErr: unknown) {
-          onSyncStatusChange();
-          const reason = formatSyncErrorMessage(syncErr);
-          return `Staged cleanup of ${summary}; Drive sync failed (${reason}). Tombstones will finish purging on your next successful Drive sync.`;
-        }
+        const r = await deleteDriveBackupAndSignOut();
+        onSyncStatusChange();
+        return r.deletedFiles > 0
+          ? 'Deleted Google Drive backup and signed out on this device. Local tasks were kept.'
+          : 'No Google Drive backup file was found. Signed out on this device; local tasks were kept.';
       },
-      'Cleanup failed',
+      'Delete Drive backup failed',
     );
   };
 
@@ -953,7 +912,7 @@ function DataDiagnosticsPage({
     if (!clearPreview) return null;
     return (
       <>
-        <p>This will clear the following active tasks from Tempo:</p>
+        <p>This will permanently remove the following active tasks from this device:</p>
         <ul className="list-disc pl-4 space-y-1">
           <li>
             <strong>{clearPreview.activeTasks.toLocaleString()}</strong> active task(s) (
@@ -961,50 +920,39 @@ function DataDiagnosticsPage({
           </li>
         </ul>
         <p>
-          <strong>What happens locally:</strong> Every item is marked as deleted (soft-deleted tombstones) so it
-          disappears from Tempo immediately. Export a JSON backup first if you might need this data back.
+          <strong>What happens locally:</strong> All tasks and hidden deletion records are permanently removed from
+          this device without creating deletion markers. Export a JSON backup first if you are not backed up to
+          Google Drive and might need this data back.
         </p>
         <p>
           <strong>Google Drive sync:</strong>{' '}
           {syncStatus.account
-            ? `You are signed in as ${syncStatus.account.email}. This does not upload immediately, but on your next automatic or manual sync those deletions will sync to Google Drive and clear data on your other synced devices. Deleted markers stay stored for 30 days or until you run Clean Up Storage.`
-            : 'Google Drive sync is currently signed out, so this only clears data on this device. (If you sign back into a previously synced Google account later without clearing browser storage, these deletions could still apply to older matching items in Drive.)'}
+            ? `You are signed in as ${syncStatus.account.email}. Your Google Drive backup and other signed-in devices will not be changed, and your backed-up tasks will be downloaded back onto this device on the next automatic or manual sync. Sign out first if you want this device to stay empty.`
+            : 'Google Drive sync is currently signed out, so this permanently clears all tasks on this device only. If you sign in to Google Drive later, your backed-up tasks will download without being deleted.'}
         </p>
       </>
     );
   }, [clearPreview, syncStatus.account]);
 
-  const cleanupDialogMessage = useMemo(() => {
-    if (!cleanupPreview) return null;
-
+  const deleteDriveDialogMessage = useMemo(() => {
+    if (!confirmDeleteDrive || !syncStatus.account) return null;
     return (
       <>
-        <p>This will permanently reclaim storage by removing:</p>
-        <ul className="list-disc pl-4 space-y-1">
-          {cleanupPreview.importedCompletedTasks > 0 && (
-            <li>
-              <strong>{cleanupPreview.importedCompletedTasks.toLocaleString()}</strong> bulk-imported historical
-              completed task(s) (tasks created or completed directly in Tempo are kept)
-            </li>
-          )}
-          {cleanupPreview.tombstonedTasks > 0 && (
-            <li>
-              <strong>{cleanupPreview.tombstonedTasks.toLocaleString()}</strong> deleted tombstone record(s) — hidden
-              deletion markers left behind after deleting or clearing items
-            </li>
-          )}
-          <li>
-            <strong>Kept:</strong> {cleanupPreview.activeRemainingTasks.toLocaleString()} active task(s)
-          </li>
-        </ul>
         <p>
-          {syncStatus.account
-            ? `Because Google Drive sync is connected (${syncStatus.account.email}), Tempo will stage these removals, immediately sync to purge them from Google Drive, and then permanently delete them from this device. Make sure Tempo is updated on your other synced devices before they sync next.`
-            : 'These records will be permanently deleted from this device immediately and cannot be undone.'}
+          This will permanently delete Tempo&apos;s backup file from Google Drive (
+          <strong className="text-tt-text">{syncStatus.account.email}</strong>) and sign out on this device.
+        </p>
+        <p>
+          <strong>This device:</strong> Your local tasks will stay on this device, and syncing will stop here. (You
+          can also run <strong>Clear all current data</strong> afterwards if you want to erase this device too.)
+        </p>
+        <p>
+          <strong>Other signed-in devices:</strong> Sign out on all other devices first. Any device that stays
+          signed in will recreate the backup and re-upload its tasks to Google Drive the next time it syncs.
         </p>
       </>
     );
-  }, [cleanupPreview, syncStatus.account]);
+  }, [confirmDeleteDrive, syncStatus.account]);
 
   return (
     <>
@@ -1019,25 +967,30 @@ function DataDiagnosticsPage({
       )}
       {section === 'backup' && (
         <>
-          <SectionLabel>JSON Backup</SectionLabel>
-          <Card>
-            <NavRow
-              icon={<ExportIcon />}
-              label="Export JSON backup"
-              chevron={false}
-              onClick={() => void run('Exporting JSON backup…', exportJsonBackup, 'Export failed')}
-            />
-            <FileRow
-              icon={<ImportIcon />}
-              label="Restore JSON backup"
-              accept=".json,application/json"
-              disabled={!!busyLabel}
-              onFile={(f) => void handleSelectBackupFile(f)}
-            />
+          <Card className="p-4 space-y-3">
+            <p className="text-[18px] desktop:text-[15px] leading-relaxed text-tt-secondary">
+              Exports your active tasks. Restoring a JSON backup merges with your current tasks after confirmation.
+            </p>
+            <div className="space-y-2.5">
+              <button
+                type="button"
+                onClick={() => void run('Exporting JSON backup…', exportJsonBackup, 'Export failed')}
+                className={ADVANCED_NEUTRAL_BTN}
+              >
+                <span className="w-5 h-5 shrink-0 flex items-center justify-center">
+                  <ExportIcon />
+                </span>
+                <span>Export JSON backup</span>
+              </button>
+              <FileRow
+                icon={<ImportIcon />}
+                label="Restore JSON backup"
+                accept=".json,application/json"
+                disabled={!!busyLabel}
+                onFile={(f) => void handleSelectBackupFile(f)}
+              />
+            </div>
           </Card>
-          <Note>
-            Exports your active tasks. Restoring a JSON backup merges with your current tasks after confirmation.
-          </Note>
           <ConfirmDialog
             open={pendingImport !== null}
             title="Restore JSON backup?"
@@ -1049,90 +1002,136 @@ function DataDiagnosticsPage({
           />
         </>
       )}
-      {section === 'diagnostics' && (
+      {section === 'advanced' && (
         <>
-          <SectionLabel>Diagnostics &amp; Repair</SectionLabel>
+          <SectionLabel>Software Version</SectionLabel>
           <Card>
-            <div className="px-4 py-3 text-[13px] text-tt-secondary space-y-1">
-              <div className="font-medium text-tt-text">Build {BUILD_ID}</div>
-              <div>
-                {diag.counts.openTasks} open ({diag.counts.recurringTasks} recurring) · {diag.counts.completedTasks}{' '}
-                completed · {diag.counts.tombstonedTasks} tombstones · {diag.counts.duplicateOpenExtraCount} duplicate open
-                {importedCompletedCount > 0 ? ` · ${importedCompletedCount.toLocaleString()} imported completed` : ''}
+            <div className="px-4 py-3 text-[18px] desktop:text-[15px] font-mono text-tt-text">Build {BUILD_ID}</div>
+          </Card>
+          <SectionLabel>Task Counts</SectionLabel>
+          <Card>
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 px-4 py-3 text-[18px] desktop:text-[15px]">
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-tt-secondary">Dated</dt>
+                <dd className="font-medium text-tt-text tabular-nums">{diag.counts.datedOneTimeTasks}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-tt-secondary">Fixed interval</dt>
+                <dd className="font-medium text-tt-text tabular-nums">{diag.counts.fixedRecurringTasks}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-tt-secondary">Undated</dt>
+                <dd className="font-medium text-tt-text tabular-nums">{diag.counts.undatedOneTimeTasks}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-tt-secondary">Approximate</dt>
+                <dd className="font-medium text-tt-text tabular-nums">{diag.counts.approximateTasks}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-tt-secondary">Completed</dt>
+                <dd className="font-medium text-tt-text tabular-nums">{diag.counts.completedTasks}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-tt-secondary">Time of year</dt>
+                <dd className="font-medium text-tt-text tabular-nums">{diag.counts.annualWindowTasks}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-tt-secondary">Tombstones</dt>
+                <dd className="font-medium text-tt-text tabular-nums">{diag.counts.tombstonedTasks}</dd>
+              </div>
+            </dl>
+          </Card>
+          <SectionLabel>Diagnostic Report</SectionLabel>
+          <Card className="p-4 space-y-3">
+            <p className="text-[18px] desktop:text-[15px] leading-relaxed text-tt-secondary">
+              Copies a JSON troubleshooting summary to your clipboard with the app version, task counts, sync status,
+              and recent app events. Recent events may include short task title snippets, but no OAuth tokens or Google
+              account email.
+            </p>
+            <button
+              type="button"
+              onClick={() => !busyLabel && void handleCopyDiagnostics()}
+              className={ADVANCED_NEUTRAL_BTN}
+            >
+              <Copy className="w-[18px] h-[18px] text-tt-secondary shrink-0" strokeWidth={1.8} />
+              <span>Copy Diagnostics Report</span>
+            </button>
+          </Card>
+          <SectionLabel>Data</SectionLabel>
+          <Card className="divide-y divide-tt-border">
+            <div className="p-4 space-y-3">
+              <p className="text-[18px] desktop:text-[15px] leading-relaxed text-tt-secondary">
+                <strong className="font-medium text-tt-text">Clear all current data</strong> permanently removes all
+                tasks and deleted-task records from this device without creating deletion markers. It does not change
+                your Google Drive backup or other signed-in devices. If you are signed in to Google Drive, your
+                backed-up tasks will be downloaded back onto this device on the next sync. Sign out first if you want
+                this device to stay empty.
+              </p>
+              <button
+                type="button"
+                onClick={() => void handleOpenClear()}
+                className={ADVANCED_DANGER_BTN}
+              >
+                <Trash2 className="w-[18px] h-[18px] shrink-0" strokeWidth={1.8} />
+                <span>Clear all current data</span>
+              </button>
+            </div>
+            <div className="p-4 space-y-3">
+              <p className="text-[18px] desktop:text-[15px] leading-relaxed text-tt-secondary">
+                <strong className="font-medium text-tt-text">Delete Google Drive backup</strong> permanently deletes
+                Tempo&apos;s backup file from your Google Drive and signs you out on this device, while keeping your
+                local tasks here. Sign out on all other signed-in devices first; otherwise, another signed-in device
+                will re-upload its tasks to Google Drive the next time it syncs.
+              </p>
+              <button
+                type="button"
+                onClick={() => handleOpenDeleteDrive()}
+                className={syncStatus.account ? ADVANCED_DANGER_BTN : ADVANCED_MUTED_BTN}
+              >
+                <Trash2 className="w-[18px] h-[18px] shrink-0" strokeWidth={1.8} />
+                <span>Delete Google Drive backup</span>
+              </button>
+            </div>
+          </Card>
+          <SectionLabel>Sample Tasks</SectionLabel>
+          <Card>
+            <div data-tempo-sample-tasks="1" className="p-4 space-y-3">
+              <p className="text-[18px] desktop:text-[15px] leading-relaxed text-tt-secondary">
+                Sample tasks help you explore the app. Clearing sample tasks removes only the sample tasks, even if they were edited. Any tasks you added will remain.
+              </p>
+              <div className="space-y-2.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    !busyLabel &&
+                    void run('Loading sample tasks…', () => loadSampleTasks().then((n) => `Loaded ${n} sample tasks.`), 'Load failed')
+                  }
+                  className={ADVANCED_NEUTRAL_BTN}
+                >
+                  <Sparkles className="w-5 h-5 text-tt-blue shrink-0" />
+                  <span>Load sample tasks</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    !busyLabel &&
+                    void run(
+                      'Clearing sample tasks…',
+                      () =>
+                        clearSampleTasks().then((n) =>
+                          n ? `Removed ${n} sample tasks.` : 'No sample tasks to remove.'
+                        ),
+                      'Clear failed',
+                    )
+                  }
+                  className={hasSampleTasks ? ADVANCED_DANGER_BTN : ADVANCED_MUTED_BTN}
+                >
+                  <Trash2 className="w-5 h-5 shrink-0" />
+                  <span>Clear sample tasks</span>
+                </button>
               </div>
             </div>
-            <ControlRow label="Background sync" sub="Startup, every ~10 min and on return">
-              <Switch checked={autoSync} onChange={handleToggleAutoSync} label="Background sync" />
-            </ControlRow>
-            <NavRow
-              icon={
-                <RefreshCw
-                  className={`w-[18px] h-[18px] text-tt-blue ${
-                    busyLabel === 'Repairing & deduplicating tasks…' ? 'animate-spin' : ''
-                  }`}
-                  strokeWidth={1.8}
-                />
-              }
-              label="Repair & Deduplicate Tasks"
-              chevron={false}
-              onClick={() =>
-                void run(
-                  'Repairing & deduplicating tasks…',
-                  async () => {
-                    const r = await repairAndDeduplicateDatabase();
-                    return `Repaired database: deduplicated ${r.deduplicatedTasks} task(s), purged ${r.purgedTombstones} tombstone(s).`;
-                  },
-                  'Repair failed',
-                )
-              }
-            />
-            <NavRow
-              icon={<Trash2 className="w-[18px] h-[18px] text-tt-overdue" strokeWidth={1.8} />}
-              label={<span className="text-tt-overdue">Clean Up Storage</span>}
-              chevron={false}
-              onClick={() => void handleOpenCleanup()}
-            />
-            <div data-tempo-sample-tasks="1">
-              <NavRow
-                icon={<Sparkles className="w-5 h-5 text-tt-blue" />}
-                label="Load sample tasks"
-                chevron={false}
-                onClick={() =>
-                  !busyLabel &&
-                  void run('Loading sample tasks…', () => loadSampleTasks().then((n) => `Loaded ${n} sample tasks.`), 'Load failed')
-                }
-              />
-              <NavRow
-                icon={<Trash2 className={`w-5 h-5 ${hasSampleTasks ? 'text-tt-overdue' : 'text-tt-muted'}`} />}
-                label={<span className={hasSampleTasks ? '' : 'text-tt-muted'}>Clear sample tasks</span>}
-                chevron={false}
-                onClick={() =>
-                  !busyLabel &&
-                  void run(
-                    'Clearing sample tasks…',
-                    () =>
-                      clearSampleTasks().then((n) =>
-                        n ? `Removed ${n} sample tasks.` : 'No sample tasks to remove.'
-                      ),
-                    'Clear failed',
-                  )
-                }
-              />
-            </div>
-            <NavRow
-              icon={<Trash2 className="w-[18px] h-[18px] text-tt-overdue" strokeWidth={1.8} />}
-              label={<span className="text-tt-overdue">Clear all current data</span>}
-              chevron={false}
-              onClick={() => void handleOpenClear()}
-            />
-            <NavRow
-              icon={<Copy className="w-[18px] h-[18px] text-tt-secondary" strokeWidth={1.8} />}
-              label="Copy Diagnostics Report"
-              chevron={false}
-              onClick={() => !busyLabel && void handleCopyDiagnostics()}
-            />
           </Card>
-          <Note>Sample tasks help you explore; clearing sample tasks removes only demo items.</Note>
           <ConfirmDialog
             open={clearPreview !== null}
             title="Clear all current data?"
@@ -1143,13 +1142,13 @@ function DataDiagnosticsPage({
             onConfirm={handleConfirmClear}
           />
           <ConfirmDialog
-            open={cleanupPreview !== null}
-            title="Clean up storage?"
-            message={cleanupDialogMessage}
-            confirmLabel="Clean Up Storage"
+            open={confirmDeleteDrive}
+            title="Delete Google Drive backup?"
+            message={deleteDriveDialogMessage}
+            confirmLabel="Delete Drive backup"
             tone="danger"
-            onCancel={() => setCleanupPreview(null)}
-            onConfirm={handleConfirmCleanup}
+            onCancel={() => setConfirmDeleteDrive(false)}
+            onConfirm={handleConfirmDeleteDrive}
           />
         </>
       )}

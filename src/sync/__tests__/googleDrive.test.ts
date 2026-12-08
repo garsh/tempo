@@ -22,6 +22,8 @@ import {
   getOrCreateAppDataFile,
   downloadDriveBackup,
   uploadDriveBackup,
+  deleteGoogleDriveBackup,
+  DriveAuthError,
   DriveConflictError,
   SIMPLE_UPLOAD_MAX_BYTES,
   SYNC_VERSION,
@@ -1215,6 +1217,64 @@ describe('googleDrive', () => {
       expect(result.success).toBe(true);
       expect(sawTombstoneOnRetry).toBe(true);
       expect(stores.tasks.has('expired-tombstone')).toBe(false);
+    });
+  });
+
+  describe('deleteGoogleDriveBackup', () => {
+    it('deletes all matching tempo_backup.json files in appDataFolder and ignores 404', async () => {
+      const mockFetch = vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            files: [{ id: 'file-1' }, { id: 'file-2' }],
+          }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 204,
+          headers: new Headers(),
+        })
+        .mockResolvedValueOnce({
+          ok: false,
+          status: 404,
+          statusText: 'Not Found',
+          headers: new Headers(),
+        });
+      vi.stubGlobal('fetch', mockFetch);
+
+      const res = await deleteGoogleDriveBackup('token-abc');
+
+      expect(res).toEqual({ deletedFiles: 1 });
+      expect(mockFetch).toHaveBeenCalledTimes(3);
+      expect(mockFetch.mock.calls[0]?.[0]).toContain('spaces=appDataFolder');
+      expect(mockFetch.mock.calls[1]).toEqual([
+        'https://www.googleapis.com/drive/v3/files/file-1',
+        expect.objectContaining({
+          method: 'DELETE',
+          headers: { Authorization: 'Bearer token-abc' },
+        }),
+      ]);
+      expect(mockFetch.mock.calls[2]).toEqual([
+        'https://www.googleapis.com/drive/v3/files/file-2',
+        expect.objectContaining({
+          method: 'DELETE',
+          headers: { Authorization: 'Bearer token-abc' },
+        }),
+      ]);
+    });
+
+    it('throws DriveAuthError when Drive returns 401', async () => {
+      const mockFetch = vi.fn().mockResolvedValueOnce({
+        ok: false,
+        status: 401,
+        statusText: 'Unauthorized',
+        headers: new Headers(),
+      });
+      vi.stubGlobal('fetch', mockFetch);
+
+      await expect(deleteGoogleDriveBackup('expired-token')).rejects.toBeInstanceOf(DriveAuthError);
     });
   });
 });

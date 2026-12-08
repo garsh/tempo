@@ -62,21 +62,6 @@ vi.mock('../../db/db', () => ({
   clearSampleTasks: vi.fn(async () => 0),
   isSampleId: vi.fn(() => false),
   loadSampleTasks: vi.fn(async () => 0),
-  repairAndDeduplicateDatabase: vi.fn(async () => ({
-    deduplicatedTasks: 0,
-    purgedTombstones: 0,
-  })),
-  findImportedCompletedTaskIds: vi.fn(() => []),
-  getStorageCleanupPreview: vi.fn(async () => ({
-    importedCompletedTasks: 0,
-    tombstonedTasks: 0,
-    activeRemainingTasks: 0,
-  })),
-  cleanupImportedAndTombstones: vi.fn(async () => ({
-    removedImportedCompleted: 0,
-    purgedTasks: 0,
-    needsSync: false,
-  })),
 }));
 
 vi.mock('dexie-react-hooks', async () => {
@@ -99,7 +84,7 @@ vi.mock('dexie-react-hooks', async () => {
 
 vi.mock('../../hooks/useAutoSync', () => ({
   useAutoSync: () => ({
-    status: { phase: 'idle', lastSyncedAt: null, lastError: null, autoSyncEnabled: false, account: null },
+    status: { phase: 'idle', lastSyncedAt: null, lastError: null, account: null },
     syncNow: vi.fn(),
     scheduleSync: vi.fn(),
     refreshStatus: vi.fn(),
@@ -440,7 +425,6 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
           phase: 'idle',
           lastSyncedAt: null,
           lastError: null,
-          autoSyncEnabled: false,
           account: null,
         }}
         onSyncStatusChange={vi.fn()}
@@ -462,8 +446,9 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
     const navButtons = Array.from(nav.querySelectorAll<HTMLButtonElement>('button')).map((b) =>
       b.textContent?.trim()
     );
-    expect(navButtons).toEqual(['General', 'Account', 'Backup', 'Diagnostics', 'Keyboard shortcuts']);
+    expect(navButtons).toEqual(['Preferences', 'Account', 'Backup', 'Advanced', 'Keyboard shortcuts']);
     expect(nav.textContent).not.toContain('Help & Feedback');
+    expect(nav.nextElementSibling?.textContent).not.toContain('Preferences');
 
     const accountBtn = Array.from(nav.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
       b.textContent?.trim() === 'Account'
@@ -490,18 +475,24 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
 
     clickNav('Backup');
     expect(root?.getAttribute('data-settings-page')).toBe('backup');
+    expect(nav.nextElementSibling?.textContent).not.toContain('JSON Backup');
     expect(view.container.textContent).toContain('Export JSON backup');
     expect(view.container.textContent).not.toContain('Clear all current data');
     expect(view.container.textContent).not.toContain('Copy Diagnostics Report');
 
-    clickNav('Diagnostics');
-    expect(root?.getAttribute('data-settings-page')).toBe('diagnostics');
-    expect(view.container.textContent).toContain('Diagnostics & Repair');
+    clickNav('Advanced');
+    expect(root?.getAttribute('data-settings-page')).toBe('advanced');
+    expect(view.container.querySelector('h2')).toBeNull();
+    expect(view.container.textContent).not.toContain('Background sync');
+    expect(view.container.textContent).not.toContain('Clean Up Storage');
+    expect(view.container.textContent).toContain('Clear all current data');
     expect(view.container.textContent).toContain('Copy Diagnostics Report');
+    expect(view.container.textContent).not.toContain('Repair & Deduplicate Tasks');
     expect(view.container.textContent).not.toContain('Export JSON backup');
 
     clickNav('Keyboard shortcuts');
     expect(root?.getAttribute('data-settings-page')).toBe('shortcuts');
+    expect(nav.nextElementSibling?.textContent).not.toContain('Keyboard shortcuts');
     expect(view.container.textContent).toContain('New task (capture)');
     expect(view.container.textContent).toContain('n / c');
     expect(view.container.querySelector('[aria-label="Close shortcuts"]')).toBeNull();

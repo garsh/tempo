@@ -36,11 +36,9 @@ import {
 import { newId } from '../domain/id';
 import { computeTopSortOrder } from '../domain/sorting';
 import { recordDiagEvent } from '../domain/diagnostics';
-import { TOMBSTONE_TTL_MS } from '../domain/merge';
 import { MAX_HISTORY } from '../domain/syncPayload';
 import type { NewTaskPosition } from '../prefs/prefs';
-import { getGoogleAccount } from '../sync/googleAccount';
-import { setTombstonesPrunedBefore } from '../sync/syncWatermark';
+import { clearSyncWatermarkState } from '../sync/syncWatermark';
 import { SHARE_CACHE } from '../pwa/shareText';
 import { buildSampleData, isSampleId } from './sampleData';
 
@@ -185,20 +183,19 @@ export async function getClearAllDataPreview(): Promise<ClearAllDataPreview> {
 }
 
 /**
- * Settings › Integrations & Import › Diagnostics & Repair → "Clear all current data":
- * soft-delete (tombstone) all tasks so the removal also propagates through Drive sync.
+ * Settings › Advanced → "Clear all current data":
+ * permanently delete all tasks and tombstones from local IndexedDB (without creating new
+ * tombstones), clear sync watermarks, and remove the share cache. Does not modify Google
+ * Drive; if signed in, the next sync will restore backed-up tasks onto this device.
  */
 export async function clearAllData(): Promise<number> {
-  const now = Date.now();
-
   let removedTasks = 0;
   await db.transaction('rw', db.tasks, async () => {
-    const tasks = (await db.tasks.toArray())
-      .filter((x) => !x.deletedAt)
-      .map((x) => toTombstone(x, now));
-    removedTasks = tasks.length;
-    if (tasks.length) await db.tasks.bulkPut(tasks);
+    const allTasks = await db.tasks.toArray();
+    removedTasks = allTasks.filter((x) => !x.deletedAt).length;
+    await db.tasks.clear();
   });
+  clearSyncWatermarkState();
   if (typeof caches !== 'undefined') {
     await caches.delete(SHARE_CACHE).catch(() => undefined);
   }
@@ -1598,289 +1595,4 @@ export async function softDeleteTask(id: string): Promise<Task | null> {
     recordDiagEvent('delete_task', `id=${id} title=${titleSnippet}`);
     return updated;
   });
-}
-
-function isGoogleSyncActive(): boolean {
-  return Boolean(getGoogleAccount());
-}
-
-/**
- * Identify historical completed tasks created by bulk TickTick CSV imports (which share an
- * identical import `updatedAt` across multiple non-recurring completed rows whose `completedAt`
- * predates the import timestamp by > 1s).
- */
-export function findImportedCompletedTaskIds(tasks: ReadonlyArray<Task>): string[] {
-  const byUpdatedAt = new Map<number, Task[]>();
-  for (const t of tasks) {
-    if (
-      t.deletedAt ||
-      t.recurrence ||
-      typeof t.completedAt !== 'number' ||
-      t.sortOrder !== undefined ||
-      isSampleId(t.id)
-    ) {
-      continue;
-    }
-    const bucket = byUpdatedAt.get(t.updatedAt);
-    if (bucket) bucket.push(t);
-    else byUpdatedAt.set(t.updatedAt, [t]);
-  }
-
-  const ids: string[] = [];
-  for (const [updatedAt, bucket] of byUpdatedAt) {
-    if (bucket.length < 2) continue;
-    let olderCount = 0;
-    for (const t of bucket) {
-      if (t.completedAt! < updatedAt - 1000) {
-        olderCount++;
-        if (olderCount >= 2) break;
-      }
-    }
-    if (olderCount < 2) continue;
-    for (const t of bucket) {
-      if (t.completedAt! <= updatedAt) {
-        ids.push(t.id);
-      }
-    }
-  }
-  return ids;
-}
-
-function hasActiveRecurrence(task: Task): boolean {
-  return Boolean(task.recurrence);
-}
-
-function comparePrimaryTask(a: Task, b: Task): number {
-  const rank = (t: Task): number => {
-    const open = !isCompleted(t);
-    const rec = hasActiveRecurrence(t);
-    if (open && rec) return 5;
-    if (open) return 4;
-    if (rec) return 3;
-    if (t.dueAt) return 2;
-    return 1;
-  };
-  const rDiff = rank(b) - rank(a);
-  if (rDiff !== 0) return rDiff;
-  const hDiff = (b.completionHistory?.length ?? 0) - (a.completionHistory?.length ?? 0);
-  if (hDiff !== 0) return hDiff;
-  return b.updatedAt - a.updatedAt;
-}
-
-function mergeTaskGroup(group: Task[], now: number): { keeper: Task; dropped: Task[] } {
-  const sorted = [...group].sort(comparePrimaryTask);
-  const [primary, ...rest] = sorted;
-  const historySet = new Set<number>(primary.completionHistory ?? []);
-  if (typeof primary.completedAt === 'number') historySet.add(primary.completedAt);
-
-  for (const dup of rest) {
-    if (typeof dup.completedAt === 'number') historySet.add(dup.completedAt);
-    for (const ts of dup.completionHistory ?? []) historySet.add(ts);
-  }
-
-  const mergedHistory = Array.from(historySet)
-    .sort((a, b) => a - b)
-    .slice(-MAX_HISTORY);
-  const keeper: Task = {
-    ...primary,
-    completionHistory: mergedHistory,
-    updatedAt: now,
-  };
-  return { keeper, dropped: rest };
-}
-
-/**
- * Merges duplicate tasks left behind by earlier imports and purges
- * soft-delete tombstones (all when signed out, or expired >30d tombstones when Drive sync is active).
- */
-export async function repairAndDeduplicateDatabase(): Promise<{
-  deduplicatedTasks: number;
-  purgedTombstones: number;
-}> {
-  const syncActive = isGoogleSyncActive();
-  const now = Date.now();
-  const expiredCutoff = now - TOMBSTONE_TTL_MS;
-
-  const result = await db.transaction('rw', db.tasks, async () => {
-    const allTasks = await db.tasks.toArray();
-    const taskMap = new Map(allTasks.map((t) => [t.id, { ...t }]));
-    const dirtyTaskIds = new Set<string>();
-
-    // Deduplicate active tasks sharing (titleLower, createdAt).
-    const byExactKey = new Map<string, Task[]>();
-    for (const task of taskMap.values()) {
-      if (task.deletedAt) continue;
-      const key = `${task.title.trim().toLowerCase()}\0${task.createdAt}`;
-      const bucket = byExactKey.get(key) ?? [];
-      bucket.push(task);
-      byExactKey.set(key, bucket);
-    }
-
-    let deduplicatedTasks = 0;
-    const collapseBucket = (bucket: Task[]) => {
-      const { keeper, dropped } = mergeTaskGroup(bucket, now);
-      taskMap.set(keeper.id, keeper);
-      dirtyTaskIds.add(keeper.id);
-      for (const dup of dropped) {
-        taskMap.set(dup.id, { ...dup, deletedAt: now, updatedAt: now });
-        dirtyTaskIds.add(dup.id);
-        deduplicatedTasks++;
-      }
-    };
-
-    for (const bucket of byExactKey.values()) {
-      if (bucket.length <= 1) continue;
-      collapseBucket(bucket);
-    }
-
-    // Collapse duplicate open tasks sharing a title when any is recurring.
-    const openByTitleKey = new Map<string, Task[]>();
-    for (const task of taskMap.values()) {
-      if (task.deletedAt || isCompleted(task)) continue;
-      const key = task.title.trim().toLowerCase();
-      const bucket = openByTitleKey.get(key) ?? [];
-      bucket.push(task);
-      openByTitleKey.set(key, bucket);
-    }
-
-    for (const bucket of openByTitleKey.values()) {
-      if (bucket.length <= 1 || !bucket.some(hasActiveRecurrence)) continue;
-      collapseBucket(bucket);
-    }
-
-    let purgedTombstones = 0;
-    const hasAnyActiveTask = Array.from(taskMap.values()).some((t) => !t.deletedAt);
-    if (hasAnyActiveTask) {
-      if (syncActive) {
-        const isExpired = (item: { deletedAt?: number | null }) =>
-          Boolean(item.deletedAt) && item.deletedAt! <= expiredCutoff;
-        purgedTombstones = Array.from(taskMap.values()).filter(isExpired).length;
-
-        const tasksToPut = Array.from(dirtyTaskIds)
-          .map((id) => taskMap.get(id)!)
-          .filter(Boolean);
-        if (tasksToPut.length) await db.tasks.bulkPut(tasksToPut);
-      } else {
-        const shouldPurgeTombstone = (item: { deletedAt?: number | null }) => Boolean(item.deletedAt);
-
-        const deletedTaskIds = Array.from(taskMap.values())
-          .filter(shouldPurgeTombstone)
-          .map((t) => t.id);
-        const deletedTaskIdSet = new Set(deletedTaskIds);
-        const tasksToPut = Array.from(dirtyTaskIds)
-          .filter((id) => !deletedTaskIdSet.has(id))
-          .map((id) => taskMap.get(id)!)
-          .filter(Boolean);
-
-        if (tasksToPut.length) await db.tasks.bulkPut(tasksToPut);
-        if (deletedTaskIds.length) await db.tasks.bulkDelete(deletedTaskIds);
-        purgedTombstones = deletedTaskIds.length;
-      }
-    } else {
-      const tasksToPut = Array.from(dirtyTaskIds)
-        .map((id) => taskMap.get(id)!)
-        .filter(Boolean);
-      if (tasksToPut.length) await db.tasks.bulkPut(tasksToPut);
-    }
-
-    return { deduplicatedTasks, purgedTombstones };
-  });
-
-  if (syncActive && result.purgedTombstones > 0) {
-    setTombstonesPrunedBefore(expiredCutoff);
-  }
-
-  recordDiagEvent(
-    'db_repair',
-    `deduplicatedTasks=${result.deduplicatedTasks} purgedTombstones=${result.purgedTombstones} sync=${syncActive}`,
-  );
-  return result;
-}
-
-export interface StorageCleanupPreview {
-  importedCompletedTasks: number;
-  tombstonedTasks: number;
-  activeRemainingTasks: number;
-}
-
-export interface StorageCleanupResult {
-  removedImportedCompleted: number;
-  purgedTasks: number;
-  needsSync: boolean;
-}
-
-export async function getStorageCleanupPreview(): Promise<StorageCleanupPreview> {
-  const allTasks = await db.tasks.toArray();
-  const importedIds = findImportedCompletedTaskIds(allTasks);
-  let activeTasks = 0;
-  let tombstonedTasks = 0;
-  for (const t of allTasks) {
-    if (t.deletedAt) tombstonedTasks++;
-    else activeTasks++;
-  }
-  return {
-    importedCompletedTasks: importedIds.length,
-    tombstonedTasks,
-    activeRemainingTasks: Math.max(0, activeTasks - importedIds.length),
-  };
-}
-
-/**
- * Remove TickTick-imported completed tasks and deleted task tombstones.
- * When signed in to Google Drive, stages tombstones and advances the prune watermark so the next
- * Drive sync deletes them remotely before removing them locally.
- */
-export async function cleanupImportedAndTombstones(): Promise<StorageCleanupResult> {
-  const syncActive = isGoogleSyncActive();
-  const now = Date.now();
-
-  const result = await db.transaction('rw', db.tasks, async () => {
-    const allTasks = await db.tasks.toArray();
-
-    const importedIdList = findImportedCompletedTaskIds(allTasks);
-    const importedIdSet = new Set(importedIdList);
-    const tombstonedTaskIds = allTasks.filter((t) => Boolean(t.deletedAt)).map((t) => t.id);
-
-    const total = importedIdList.length + tombstonedTaskIds.length;
-    if (total === 0) {
-      return {
-        removedImportedCompleted: 0,
-        purgedTasks: 0,
-        needsSync: false,
-      };
-    }
-
-    if (!syncActive) {
-      const taskIdsToDelete = [...importedIdList, ...tombstonedTaskIds];
-      if (taskIdsToDelete.length) await db.tasks.bulkDelete(taskIdsToDelete);
-      return {
-        removedImportedCompleted: importedIdList.length,
-        purgedTasks: tombstonedTaskIds.length,
-        needsSync: false,
-      };
-    }
-
-    const softDeletedImported = allTasks
-      .filter((t) => importedIdSet.has(t.id))
-      .map((t) => ({ ...t, deletedAt: now, updatedAt: now }));
-    if (softDeletedImported.length > 0) {
-      await db.tasks.bulkPut(softDeletedImported);
-    }
-
-    return {
-      removedImportedCompleted: softDeletedImported.length,
-      purgedTasks: tombstonedTaskIds.length,
-      needsSync: true,
-    };
-  });
-
-  if (result.removedImportedCompleted > 0 || result.purgedTasks > 0) {
-    setTombstonesPrunedBefore(now);
-  }
-
-  recordDiagEvent(
-    'storage_cleanup',
-    `imported=${result.removedImportedCompleted} tasks=${result.purgedTasks} needsSync=${result.needsSync}`,
-  );
-  return result;
 }

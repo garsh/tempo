@@ -9,28 +9,13 @@ import type { Task } from '../../types/task';
 const dbMocks = vi.hoisted(() => ({
   clearAllData: vi.fn(async () => 4),
   clearSampleTasks: vi.fn(async () => 0),
-  cleanupImportedAndTombstones: vi.fn(async () => ({
-    removedImportedCompleted: 12,
-    purgedTasks: 8,
-    needsSync: false,
-  })),
-  findImportedCompletedTaskIds: vi.fn(() => []),
   getClearAllDataPreview: vi.fn(async () => ({
     openTasks: 3,
     completedTasks: 5,
     activeTasks: 8,
   })),
-  getStorageCleanupPreview: vi.fn(async () => ({
-    importedCompletedTasks: 12,
-    tombstonedTasks: 8,
-    activeRemainingTasks: 10,
-  })),
   isSampleId: vi.fn(() => false),
   loadSampleTasks: vi.fn(async () => 0),
-  repairAndDeduplicateDatabase: vi.fn(async () => ({
-    deduplicatedTasks: 0,
-    purgedTombstones: 0,
-  })),
   db: {
     tasks: { toArray: vi.fn(async () => []) },
   },
@@ -58,6 +43,18 @@ const dataTransferMocks = vi.hoisted(() => ({
 
 vi.mock('../settings/dataTransfer', () => dataTransferMocks);
 
+const autoSyncMocks = vi.hoisted(() => ({
+  deleteDriveBackupAndSignOut: vi.fn(async () => ({ deletedFiles: 1 })),
+}));
+
+vi.mock('../../sync/autoSync', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../sync/autoSync')>();
+  return {
+    ...actual,
+    deleteDriveBackupAndSignOut: autoSyncMocks.deleteDriveBackupAndSignOut,
+  };
+});
+
 import { SettingsPage } from '../settings/SettingsPage';
 
 function mount(ui: ReactElement) {
@@ -82,7 +79,7 @@ async function flushUi() {
   });
 }
 
-function renderDataPage(accountEmail?: string, initialPage: 'backup' | 'diagnostics' = 'backup') {
+function renderDataPage(accountEmail?: string, initialPage: 'backup' | 'advanced' = 'backup') {
   return mount(
     <SettingsPage
       isOpen={true}
@@ -93,7 +90,6 @@ function renderDataPage(accountEmail?: string, initialPage: 'backup' | 'diagnost
         phase: 'idle',
         lastSyncedAt: accountEmail ? 1_700_000_000_000 : null,
         lastError: null,
-        autoSyncEnabled: Boolean(accountEmail),
         account: accountEmail ? { email: accountEmail } : null,
       }}
       onSyncStatusChange={vi.fn()}
@@ -118,61 +114,121 @@ describe('SettingsPage Backup & Diagnostics', () => {
 
     expect(backupText).not.toMatch(/TickTick/i);
     expect(backupText).not.toMatch(/\bCSV\b/);
-    expect(backupText).not.toContain('Diagnostics & Repair');
+    expect(backupText).not.toContain('Copy Diagnostics Report');
     expect(backupText).not.toContain('Clear all current data');
     expect(backupText).not.toContain('Load sample tasks');
 
-    const jsonBackupHeading = Array.from(backupView.container.querySelectorAll('div')).find(
-      (el) => el.textContent?.trim() === 'JSON Backup'
-    );
-    expect(jsonBackupHeading).toBeTruthy();
+    expect(backupText).not.toContain('JSON Backup');
 
-    const jsonCard = jsonBackupHeading!.nextElementSibling!;
+    const exportBtn = Array.from(backupView.container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Export JSON backup')
+    )!;
+    const jsonCard = exportBtn.parentElement!.parentElement!;
 
+    expect(jsonCard.firstElementChild?.tagName).toBe('P');
+    const jsonNoteText =
+      'Exports your active tasks. Restoring a JSON backup merges with your current tasks after confirmation.';
+    expect(jsonCard.firstElementChild?.textContent).toContain(jsonNoteText);
+    expect(jsonCard.firstElementChild?.textContent).not.toMatch(/lists|folders|tombstone/i);
+    const jsonCardText = jsonCard.textContent ?? '';
+    expect(jsonCardText.indexOf(jsonNoteText)).toBeLessThan(jsonCardText.indexOf('Export JSON backup'));
     expect(jsonCard.textContent).toContain('Export JSON backup');
     expect(jsonCard.textContent).toContain('Restore JSON backup');
     expect(jsonCard.textContent).not.toContain('Clear all current data');
     expect(jsonCard.textContent).not.toContain('Load sample tasks');
-
-    const jsonNote = jsonCard.nextElementSibling!;
-    expect(jsonNote.textContent).toContain(
-      'Exports your active tasks. Restoring a JSON backup merges with your current tasks after confirmation.'
-    );
-    expect(jsonNote.textContent).not.toMatch(/lists|folders|tombstone/i);
+    expect(jsonCard.nextElementSibling).toBeNull();
     backupView.unmount();
 
-    const view = renderDataPage(undefined, 'diagnostics');
-    const diagHeading = Array.from(view.container.querySelectorAll('div')).find(
-      (el) => el.textContent?.trim() === 'Diagnostics & Repair'
+    const view = renderDataPage(undefined, 'advanced');
+    const diagText = view.container.textContent ?? '';
+    expect(diagText).not.toContain('Export JSON backup');
+    expect(diagText).not.toContain('Restore JSON backup');
+    expect(diagText).not.toContain('Background sync');
+    expect(diagText).not.toContain('Clean Up Storage');
+    expect(diagText).not.toContain('Repair & Deduplicate Tasks');
+    expect(diagText).not.toContain('duplicate open');
+
+    const versionHeading = Array.from(view.container.querySelectorAll('div')).find(
+      (el) => el.textContent?.trim() === 'Software Version'
     );
-    expect(diagHeading).toBeTruthy();
-    expect(view.container.textContent).not.toContain('Export JSON backup');
-    expect(view.container.textContent).not.toContain('Restore JSON backup');
-    const diagCard = diagHeading!.nextElementSibling!;
+    expect(versionHeading).toBeTruthy();
+    expect(versionHeading!.className).toContain('px-4');
+    expect(versionHeading!.className).toContain('text-[17px] desktop:text-[15px]');
+    expect(versionHeading!.className).not.toContain('px-8');
+    const versionCard = versionHeading!.nextElementSibling!;
+    expect(versionCard.textContent).toContain('Build ');
+    expect(versionCard.textContent).not.toContain('open');
 
-    expect(diagCard.textContent).toContain('Background sync');
-    expect(diagCard.textContent).toContain('Repair & Deduplicate Tasks');
-    expect(diagCard.textContent).toContain('Clean Up Storage');
-    expect(diagCard.textContent).toContain('Load sample tasks');
-    expect(diagCard.textContent).toContain('Clear sample tasks');
-    expect(diagCard.textContent).toContain('Clear all current data');
-    expect(diagCard.textContent).toContain('Copy Diagnostics Report');
+    const countsHeading = versionCard.nextElementSibling!;
+    expect(countsHeading.textContent?.trim()).toBe('Task Counts');
+    const countsCard = countsHeading.nextElementSibling!;
+    expect(countsCard.textContent).toContain('Dated');
+    expect(countsCard.textContent).toContain('Undated');
+    expect(countsCard.textContent).toContain('Completed');
+    expect(countsCard.textContent).toContain('Tombstones');
+    expect(countsCard.textContent).toContain('Fixed interval');
+    expect(countsCard.textContent).toContain('Approximate');
+    expect(countsCard.textContent).toContain('Time of year');
+    expect(countsCard.textContent).not.toContain('One-time & other');
+    expect(countsCard.textContent).not.toContain('Recurring');
+    expect(countsCard.textContent).not.toContain('Build ');
+    expect(countsCard.textContent).not.toContain('duplicate open');
+    expect(countsCard.querySelector('dl')?.className).toContain('text-[18px] desktop:text-[15px]');
 
-    const bgSwitch = diagCard.querySelector<HTMLButtonElement>('button[role="switch"][aria-label="Background sync"]')!;
-    expect(bgSwitch).toBeTruthy();
-    expect(bgSwitch.getAttribute('aria-checked')).toBe('true');
+    const reportHeading = countsCard.nextElementSibling!;
+    expect(reportHeading.textContent?.trim()).toBe('Diagnostic Report');
+    const reportCard = reportHeading.nextElementSibling!;
+    expect(reportCard.firstElementChild?.tagName).toBe('P');
+    expect(reportCard.firstElementChild?.className).toContain('text-[18px] desktop:text-[15px]');
+    expect(reportCard.firstElementChild?.textContent).toContain('JSON troubleshooting summary');
+    expect(reportCard.lastElementChild?.tagName).toBe('BUTTON');
+    expect(reportCard.lastElementChild?.textContent).toContain('Copy Diagnostics Report');
+
+    const dataHeading = reportCard.nextElementSibling!;
+    expect(dataHeading.textContent?.trim()).toBe('Data');
+    const dataCard = dataHeading.nextElementSibling!;
+    expect(dataCard.textContent).not.toContain('Clean Up Storage');
+    const dataGroups = Array.from(dataCard.children);
+    expect(dataGroups).toHaveLength(2);
+
+    const [clearGroup, driveGroup] = dataGroups;
+    expect(clearGroup.firstElementChild?.tagName).toBe('P');
+    expect(clearGroup.lastElementChild?.tagName).toBe('BUTTON');
+    expect(clearGroup.firstElementChild?.textContent).toContain('Clear all current data');
+    expect(clearGroup.firstElementChild?.textContent).toContain('downloaded back onto this device on the next sync');
+    expect(clearGroup.lastElementChild?.textContent).toContain('Clear all current data');
+
+    expect(driveGroup.firstElementChild?.tagName).toBe('P');
+    expect(driveGroup.lastElementChild?.tagName).toBe('BUTTON');
+    expect(driveGroup.firstElementChild?.textContent).toContain('Delete Google Drive backup');
+    expect(driveGroup.firstElementChild?.textContent).toContain('Sign out on all other signed-in devices first');
+    expect(driveGroup.lastElementChild?.textContent).toContain('Delete Google Drive backup');
+
+    const deleteDriveBtnSignedOut = Array.from(dataCard.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Delete Google Drive backup')
+    )!;
     await act(async () => {
-      bgSwitch.click();
+      deleteDriveBtnSignedOut.click();
     });
-    expect(bgSwitch.getAttribute('aria-checked')).toBe('false');
-    expect(localStorage.getItem('tempo_auto_sync_enabled')).toBe('0');
-    await act(async () => {
-      bgSwitch.click();
-    });
-    expect(bgSwitch.getAttribute('aria-checked')).toBe('true');
-    expect(localStorage.getItem('tempo_auto_sync_enabled')).toBe('1');
+    expect(view.container.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(view.container.querySelector('[role="status"]')?.textContent).toContain(
+      'Sign in to Google Drive on the Account screen first'
+    );
 
-    const loadSampleBtn = Array.from(diagCard.querySelectorAll('button')).find((b) =>
+    const sampleHeading = dataCard.nextElementSibling!;
+    expect(sampleHeading.textContent?.trim()).toBe('Sample Tasks');
+    const sampleCard = sampleHeading.nextElementSibling!;
+    expect(sampleCard.textContent).toContain('Load sample tasks');
+    expect(sampleCard.textContent).toContain('Clear sample tasks');
+    const sampleNoteText =
+      'Sample tasks help you explore the app. Clearing sample tasks removes only the sample tasks, even if they were edited. Any tasks you added will remain.';
+    expect(sampleCard.querySelector('p')?.textContent).toContain(sampleNoteText);
+    const sampleCardText = sampleCard.textContent ?? '';
+    expect(sampleCardText.indexOf(sampleNoteText)).toBeGreaterThanOrEqual(0);
+    expect(sampleCardText.indexOf(sampleNoteText)).toBeLessThan(sampleCardText.indexOf('Load sample tasks'));
+    expect(sampleCard.nextElementSibling).toBeNull();
+
+    const loadSampleBtn = Array.from(sampleCard.querySelectorAll('button')).find((b) =>
       b.textContent?.includes('Load sample tasks')
     )!;
     await act(async () => {
@@ -181,7 +237,7 @@ describe('SettingsPage Backup & Diagnostics', () => {
     await flushUi();
     expect(dbMocks.loadSampleTasks).toHaveBeenCalledTimes(1);
 
-    const clearSampleBtn = Array.from(diagCard.querySelectorAll('button')).find((b) =>
+    const clearSampleBtn = Array.from(sampleCard.querySelectorAll('button')).find((b) =>
       b.textContent?.includes('Clear sample tasks')
     )!;
     await act(async () => {
@@ -245,8 +301,8 @@ describe('SettingsPage Backup & Diagnostics', () => {
     view.unmount();
   });
 
-  it('shows detailed confirmation popups for Clear all current data and Clean Up Storage', async () => {
-    const view = renderDataPage('donna@example.com', 'diagnostics');
+  it('shows a detailed confirmation popup for Clear all current data', async () => {
+    const view = renderDataPage('donna@example.com', 'advanced');
 
     // Clear all current data popup
     const clearBtn = Array.from(view.container.querySelectorAll('button')).find((b) =>
@@ -264,7 +320,9 @@ describe('SettingsPage Backup & Diagnostics', () => {
     expect(clearDialog?.textContent).not.toContain('folder(s)');
     expect(clearDialog?.textContent).not.toContain('Inbox');
     expect(clearDialog?.textContent).toContain('donna@example.com');
-    expect(clearDialog?.textContent).toContain('soft-deleted tombstones');
+    expect(clearDialog?.textContent).toContain('without creating deletion markers');
+    expect(clearDialog?.textContent).toContain('will not be changed');
+    expect(clearDialog?.textContent).toContain('downloaded back onto this device on the next automatic or manual sync');
     expect(dbMocks.clearAllData).not.toHaveBeenCalled();
 
     const confirmClearBtn = Array.from(clearDialog!.querySelectorAll('button')).find(
@@ -276,33 +334,33 @@ describe('SettingsPage Backup & Diagnostics', () => {
     await flushUi();
     expect(dbMocks.clearAllData).toHaveBeenCalledTimes(1);
 
-    // Clean Up Storage popup
-    const cleanupBtn = Array.from(view.container.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('Clean Up Storage')
+    // Delete Google Drive backup popup when signed in
+    const deleteDriveBtn = Array.from(view.container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Delete Google Drive backup')
     )!;
     await act(async () => {
-      cleanupBtn.click();
+      deleteDriveBtn.click();
     });
     await flushUi();
 
-    const cleanupDialog = view.container.querySelector('[role="alertdialog"]');
-    expect(cleanupDialog?.getAttribute('aria-label')).toBe('Clean up storage?');
-    expect(cleanupDialog?.textContent).toContain('12 bulk-imported historical completed task(s)');
-    expect(cleanupDialog?.textContent).toContain('8 deleted tombstone record(s)');
-    expect(cleanupDialog?.textContent).not.toContain('list(s)');
-    expect(cleanupDialog?.textContent).not.toContain('folder(s)');
-    expect(cleanupDialog?.textContent).toContain('10 active task(s)');
-    expect(cleanupDialog?.textContent).toContain('donna@example.com');
-    expect(dbMocks.cleanupImportedAndTombstones).not.toHaveBeenCalled();
+    const deleteDriveDialog = view.container.querySelector('[role="alertdialog"]');
+    expect(deleteDriveDialog?.getAttribute('aria-label')).toBe('Delete Google Drive backup?');
+    expect(deleteDriveDialog?.textContent).toContain('donna@example.com');
+    expect(deleteDriveDialog?.textContent).toContain('local tasks will stay on this device');
+    expect(deleteDriveDialog?.textContent).toContain('Sign out on all other devices first');
+    expect(autoSyncMocks.deleteDriveBackupAndSignOut).not.toHaveBeenCalled();
 
-    const confirmCleanupBtn = Array.from(cleanupDialog!.querySelectorAll('button')).find(
-      (b) => b.textContent === 'Clean Up Storage'
+    const confirmDeleteDriveBtn = Array.from(deleteDriveDialog!.querySelectorAll('button')).find(
+      (b) => b.textContent === 'Delete Drive backup'
     )!;
     await act(async () => {
-      confirmCleanupBtn.click();
+      confirmDeleteDriveBtn.click();
     });
     await flushUi();
-    expect(dbMocks.cleanupImportedAndTombstones).toHaveBeenCalledTimes(1);
+    expect(autoSyncMocks.deleteDriveBackupAndSignOut).toHaveBeenCalledTimes(1);
+    expect(view.container.querySelector('[role="status"]')?.textContent).toContain(
+      'Deleted Google Drive backup and signed out on this device. Local tasks were kept.'
+    );
 
     view.unmount();
   });
@@ -312,14 +370,13 @@ describe('SettingsPage Backup & Diagnostics', () => {
     const view = mount(
       <SettingsPage
         isOpen={true}
-        initialPage="diagnostics"
+        initialPage="advanced"
         onClose={onClose}
         tasks={[]}
         syncStatus={{
           phase: 'idle',
           lastSyncedAt: null,
           lastError: null,
-          autoSyncEnabled: false,
           account: null,
         }}
         onSyncStatusChange={vi.fn()}

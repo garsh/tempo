@@ -1,5 +1,5 @@
 import type { Task } from '../types/task';
-import { isCompleted, isRecurring, isUndatedOneTime, isWindowPeriodic } from './recurrence';
+import { isAnnualWindow, isCompleted, isRecurring, isUndatedOneTime, isWindowPeriodic } from './recurrence';
 
 export const BUILD_ID = typeof __APP_BUILD_ID__ === 'string' ? __APP_BUILD_ID__ : 'dev';
 const DIAG_STORAGE_KEY = 'tempo_diag_log_v1';
@@ -18,13 +18,14 @@ export interface DiagnosticsSummary {
     totalDbTasks: number;
     activeTasks: number;
     openTasks: number;
-    recurringTasks: number;
-    approximateTasks: number;
+    datedOneTimeTasks: number;
     undatedOneTimeTasks: number;
+    recurringTasks: number;
+    fixedRecurringTasks: number;
+    approximateTasks: number;
+    annualWindowTasks: number;
     completedTasks: number;
     tombstonedTasks: number;
-    duplicateOpenGroups: number;
-    duplicateOpenExtraCount: number;
   };
   extra?: Record<string, unknown>;
   recentEvents: DiagEvent[];
@@ -176,36 +177,18 @@ export function initDiagnostics(): void {
   }
 }
 
-export function countDuplicateOpenTasks(tasks: Task[]): {
-  groups: number;
-  extraCount: number;
-} {
-  const counts = new Map<string, number>();
-  for (const t of tasks) {
-    if (t.deletedAt || isCompleted(t)) continue;
-    const key = t.title.trim().toLowerCase();
-    counts.set(key, (counts.get(key) ?? 0) + 1);
-  }
-  let groups = 0;
-  let extraCount = 0;
-  for (const count of counts.values()) {
-    if (count > 1) {
-      groups += 1;
-      extraCount += count - 1;
-    }
-  }
-  return { groups, extraCount };
-}
-
 export function buildDiagnosticsSummary(
   tasks: Task[],
   extra?: Record<string, unknown>
 ): DiagnosticsSummary {
   let activeTasks = 0;
   let openTasksCount = 0;
-  let recurringTasks = 0;
-  let approximateTasks = 0;
+  let datedOneTimeTasks = 0;
   let undatedOneTimeTasks = 0;
+  let recurringTasks = 0;
+  let fixedRecurringTasks = 0;
+  let approximateTasks = 0;
+  let annualWindowTasks = 0;
   let completedTasks = 0;
   let tombstonedTasks = 0;
 
@@ -215,14 +198,26 @@ export function buildDiagnosticsSummary(
       continue;
     }
     activeTasks += 1;
-    if (isRecurring(t)) recurringTasks += 1;
-    if (isWindowPeriodic(t)) approximateTasks += 1;
-    if (isUndatedOneTime(t) && !isCompleted(t)) undatedOneTimeTasks += 1;
-    if (isCompleted(t)) completedTasks += 1;
-    else openTasksCount += 1;
+    if (isCompleted(t)) {
+      completedTasks += 1;
+      continue;
+    }
+    openTasksCount += 1;
+    if (isRecurring(t)) {
+      recurringTasks += 1;
+      if (isAnnualWindow(t) || t.recurrence?.type === 'annual_window') {
+        annualWindowTasks += 1;
+      } else if (isWindowPeriodic(t)) {
+        approximateTasks += 1;
+      } else {
+        fixedRecurringTasks += 1;
+      }
+    } else if (isUndatedOneTime(t)) {
+      undatedOneTimeTasks += 1;
+    } else {
+      datedOneTimeTasks += 1;
+    }
   }
-
-  const dup = countDuplicateOpenTasks(tasks);
 
   return {
     buildId: BUILD_ID,
@@ -231,13 +226,14 @@ export function buildDiagnosticsSummary(
       totalDbTasks: tasks.length,
       activeTasks,
       openTasks: openTasksCount,
-      recurringTasks,
-      approximateTasks,
+      datedOneTimeTasks,
       undatedOneTimeTasks,
+      recurringTasks,
+      fixedRecurringTasks,
+      approximateTasks,
+      annualWindowTasks,
       completedTasks,
       tombstonedTasks,
-      duplicateOpenGroups: dup.groups,
-      duplicateOpenExtraCount: dup.extraCount,
     },
     ...(extra ? { extra } : {}),
     recentEvents: getDiagEvents(),
