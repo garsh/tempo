@@ -92,5 +92,59 @@ describe('Calendar Overdue Display', () => {
         expect(futureBar?.className).toContain('bg-accent');
       }
     });
+
+    it('uses contrasting bar colors when a date with open tasks is selected', () => {
+      vi.useFakeTimers();
+      try {
+        vi.setSystemTime(new Date(2026, 10, 15, 12, 0, 0));
+        const pastStr = '2026-11-10';
+        const futureStr = '2026-11-20';
+        const tasks: Task[] = [
+          makeTask({ id: 't-past', title: 'Past Task', dueAt: pastStr }),
+          makeTask({ id: 't-future', title: 'Future Task', dueAt: futureStr }),
+        ];
+
+        const futureSelected = mount(
+          <CalendarMonthView
+            tasks={tasks}
+            year={2026}
+            monthIndex={10}
+            selectedDateStr={futureStr}
+            expanded={true}
+            onToggleExpanded={vi.fn()}
+            onMonthChange={vi.fn()}
+            onSelectDate={vi.fn()}
+          />
+        );
+        mounted.push(futureSelected.unmount);
+
+        const futureBar = futureSelected.container
+          .querySelector(`button[data-date="${futureStr}"]`)
+          ?.querySelector('span[aria-hidden="true"]');
+        expect(futureBar?.className).toContain('bg-white/90');
+        expect(futureBar?.className).not.toContain('bg-accent');
+
+        const pastSelected = mount(
+          <CalendarMonthView
+            tasks={tasks}
+            year={2026}
+            monthIndex={10}
+            selectedDateStr={pastStr}
+            expanded={true}
+            onToggleExpanded={vi.fn()}
+            onMonthChange={vi.fn()}
+            onSelectDate={vi.fn()}
+          />
+        );
+        mounted.push(pastSelected.unmount);
+
+        const pastBar = pastSelected.container
+          .querySelector(`button[data-date="${pastStr}"]`)
+          ?.querySelector('span[aria-hidden="true"]');
+        expect(pastBar?.className).toContain('bg-red-200');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 });

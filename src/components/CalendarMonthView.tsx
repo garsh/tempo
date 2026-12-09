@@ -583,7 +583,7 @@ export function CalendarMonthView({
                   onMonthChange(cell.date.getFullYear(), cell.date.getMonth());
                 }
               }}
-              className="flex flex-col items-center justify-center rounded-xl hover:bg-sidebar/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent transition-colors cursor-pointer"
+              className="relative flex items-center justify-center rounded-xl hover:bg-sidebar/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent transition-colors cursor-pointer"
             >
               <span
                 className={`${
@@ -602,16 +602,20 @@ export function CalendarMonthView({
               </span>
               <span
                 aria-hidden="true"
-                className={`w-3 h-0.5 rounded-full mt-0.5 ${
-                  hasTasks
-                    ? isOverduePast
-                      ? muted
-                        ? 'bg-overdue/40'
-                        : 'bg-overdue'
-                      : muted
-                        ? 'bg-muted'
-                        : 'bg-accent'
-                    : 'opacity-0'
+                className={`pointer-events-none absolute left-1/2 -translate-x-1/2 top-1/2 mt-2 w-3 h-0.5 rounded-full ${
+                  !hasTasks
+                    ? 'opacity-0'
+                    : selected
+                      ? isOverduePast
+                        ? 'bg-red-200'
+                        : 'bg-white/90'
+                      : isOverduePast
+                        ? muted
+                          ? 'bg-overdue/40'
+                          : 'bg-overdue'
+                        : muted
+                          ? 'bg-muted'
+                          : 'bg-accent'
                 }`}
               />
             </button>
