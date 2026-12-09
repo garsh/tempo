@@ -43,8 +43,8 @@ describe('Calendar Overdue Display', () => {
     }
   });
 
-  describe('CalendarMonthView Dots', () => {
-    it('renders red dot for past date with uncompleted task and blue dot for future date', () => {
+  describe('CalendarMonthView Indicators', () => {
+    it('renders red horizontal bar for past date with uncompleted task and blue horizontal bar for future date', () => {
       const now = new Date();
       const pastDate = new Date(now.getFullYear(), now.getMonth(), 1); // 1st of current month
       const pastStr = formatDate(pastDate);
@@ -79,13 +79,17 @@ describe('Calendar Overdue Display', () => {
       expect(futureButton).toBeDefined();
 
       if (pastStr < todayStr) {
-        const pastDot = pastButton?.querySelector('span.rounded-full.-mt-1');
-        expect(pastDot?.className).toContain('bg-overdue');
+        const pastBar = pastButton?.querySelector('span[aria-hidden="true"]');
+        expect(pastBar?.className).toContain('w-3');
+        expect(pastBar?.className).toContain('h-0.5');
+        expect(pastBar?.className).toContain('bg-overdue');
       }
 
       if (futureStr > todayStr) {
-        const futureDot = futureButton?.querySelector('span.rounded-full.-mt-1');
-        expect(futureDot?.className).toContain('bg-accent');
+        const futureBar = futureButton?.querySelector('span[aria-hidden="true"]');
+        expect(futureBar?.className).toContain('w-3');
+        expect(futureBar?.className).toContain('h-0.5');
+        expect(futureBar?.className).toContain('bg-accent');
       }
     });
   });

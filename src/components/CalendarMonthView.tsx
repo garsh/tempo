@@ -602,7 +602,7 @@ export function CalendarMonthView({
               </span>
               <span
                 aria-hidden="true"
-                className={`w-1 h-1 rounded-full -mt-1 ${
+                className={`w-3 h-0.5 rounded-full mt-0.5 ${
                   hasTasks
                     ? isOverduePast
                       ? muted
