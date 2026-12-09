@@ -48,6 +48,7 @@ import { BUILD_ID, buildDiagnosticsSummary } from '../../domain/diagnostics';
 import {
   usePrefs,
   type Hemisphere,
+  type NewTaskDefaultDate,
   type NewTaskPosition,
   type ThemePref,
   type WeekStart,
@@ -560,6 +561,11 @@ const NEW_TASK_POSITION_OPTIONS: ReadonlyArray<{ value: NewTaskPosition; label: 
   { value: 'top', label: 'Top' },
 ];
 
+const NEW_TASK_DEFAULT_DATE_OPTIONS: ReadonlyArray<{ value: NewTaskDefaultDate; label: string }> = [
+  { value: 'dated', label: 'Selected day' },
+  { value: 'undated', label: 'No date' },
+];
+
 const WEEK_START_OPTIONS: ReadonlyArray<{ value: `${WeekStart}`; label: string }> = [
   { value: '0', label: 'Sunday' },
   { value: '1', label: 'Monday' },
@@ -588,6 +594,12 @@ function PreferencesSections({ showHeading = true }: { showHeading?: boolean } =
           value={prefs.newTaskPosition}
           options={NEW_TASK_POSITION_OPTIONS}
           onChange={(newTaskPosition) => update({ newTaskPosition })}
+        />
+        <SelectRow
+          label="New task date"
+          value={prefs.newTaskDefaultDate}
+          options={NEW_TASK_DEFAULT_DATE_OPTIONS}
+          onChange={(newTaskDefaultDate) => update({ newTaskDefaultDate })}
         />
         <SelectRow
           label="Week starts on"

@@ -110,30 +110,38 @@ describe('SettingsPage consolidated preferences', () => {
     expect(view.container.textContent).not.toContain('Used for seasonal repeat presets');
 
     const placementSelect = getSelectByLabel(view.container, 'New task placement');
+    const newTaskDateSelect = getSelectByLabel(view.container, 'New task date');
     const themeSelect = getSelectByLabel(view.container, 'Theme');
     const weekStartSelect = getSelectByLabel(view.container, 'Week starts on');
     const seasonsSelect = getSelectByLabel(view.container, 'Hemisphere (for seasons)');
 
     expect(Array.from(placementSelect.options).map((opt) => opt.textContent)).toEqual(['Bottom', 'Top']);
+    expect(Array.from(newTaskDateSelect.options).map((opt) => opt.textContent)).toEqual(['Selected day', 'No date']);
     expect(Array.from(seasonsSelect.options).map((opt) => opt.textContent)).toEqual(['Northern', 'Southern']);
 
-    for (const select of [themeSelect, placementSelect, weekStartSelect, seasonsSelect]) {
+    for (const select of [themeSelect, placementSelect, newTaskDateSelect, weekStartSelect, seasonsSelect]) {
       expect(select.hasAttribute('aria-describedby')).toBe(false);
     }
 
     expect(themeSelect.value).toBe('system');
+    expect(newTaskDateSelect.value).toBe('dated');
     expect(weekStartSelect.value).toBe('0');
     expect(seasonsSelect.value).toBe('north');
 
     selectOption(themeSelect, 'dark');
+    selectOption(newTaskDateSelect, 'undated');
     selectOption(weekStartSelect, '1');
     selectOption(seasonsSelect, 'south');
 
     expect(getPrefs()).toMatchObject({
       theme: 'dark',
+      newTaskDefaultDate: 'undated',
       weekStart: 1,
       hemisphere: 'south',
     });
+
+    selectOption(newTaskDateSelect, 'dated');
+    expect(getPrefs().newTaskDefaultDate).toBe('dated');
 
     view.unmount();
   });
@@ -172,7 +180,7 @@ describe('SettingsPage consolidated preferences', () => {
     const root = view.container.querySelector('[data-testid="settings-page"]');
     expect(root?.getAttribute('data-settings-layout')).toBe('drilldown');
     expect(root?.getAttribute('data-settings-page')).toBe('root');
-    expect(view.container.querySelectorAll('select')).toHaveLength(4);
+    expect(view.container.querySelectorAll('select')).toHaveLength(5);
     expect(view.container.textContent).toContain('Account');
     expect(view.container.textContent).toContain('Backup');
     expect(view.container.textContent).toContain('Advanced');

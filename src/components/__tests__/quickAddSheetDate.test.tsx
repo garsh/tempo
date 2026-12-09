@@ -82,7 +82,7 @@ describe('dateChoiceMenuPosition', () => {
 });
 
 describe('QuickAddSheet date menu', () => {
-  it('opens Today, Tomorrow, and Select without expanding the dialog', () => {
+  it('opens No date, Today, Tomorrow, and Select without expanding the dialog', () => {
     const view = mount(<QuickAddSheet isOpen={true} onSave={vi.fn()} onClose={vi.fn()} />);
 
     const sheet = view.container.querySelector('[data-testid="quick-add-sheet"]');
@@ -101,7 +101,7 @@ describe('QuickAddSheet date menu', () => {
     const choices = Array.from(menu!.querySelectorAll('[role="menuitemradio"], [role="menuitem"]')).map((el) =>
       el.textContent?.trim(),
     );
-    expect(choices).toEqual(['Today', 'Tomorrow', 'Select', 'No date']);
+    expect(choices).toEqual(['No date', 'Today', 'Tomorrow', 'Select']);
     expect(menu!.querySelector('select')).toBeNull();
 
     const dateInput = menu!.querySelector('input[type="date"]');
@@ -142,7 +142,9 @@ describe('QuickAddSheet date menu', () => {
     const view = mount(<QuickAddSheet isOpen={true} onSave={onSave} onClose={vi.fn()} />);
 
     openDateMenu(view.container);
-    const tomorrow = view.container.querySelector<HTMLButtonElement>('[role="menuitemradio"][aria-checked="false"]');
+    const tomorrow = Array.from(view.container.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')).find(
+      (el) => el.textContent?.includes('Tomorrow'),
+    );
     expect(tomorrow?.textContent).toContain('Tomorrow');
     act(() => {
       tomorrow!.click();
@@ -164,8 +166,11 @@ describe('QuickAddSheet date menu', () => {
     expect(dateButton(view.container).textContent?.trim()).toBe('Today');
 
     openDateMenu(view.container);
+    const tomorrowAgain = Array.from(view.container.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')).find(
+      (el) => el.textContent?.includes('Tomorrow'),
+    );
     act(() => {
-      view.container.querySelector<HTMLButtonElement>('[role="menuitemradio"][aria-checked="false"]')!.click();
+      tomorrowAgain!.click();
     });
 
     const title = view.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Routine title"]');
@@ -215,7 +220,7 @@ describe('QuickAddSheet date menu', () => {
     const choices = Array.from(menu!.querySelectorAll('[role="menuitemradio"], [role="menuitem"]')).map((el) =>
       el.textContent?.trim(),
     );
-    expect(choices).toEqual(['Today', 'Tomorrow', 'Select', 'No date']);
+    expect(choices).toEqual(['No date', 'Today', 'Tomorrow', 'Select']);
     const noDateItem = Array.from(menu!.querySelectorAll('[role="menuitemradio"]')).find(
       (el) => el.textContent?.trim() === 'No date',
     );

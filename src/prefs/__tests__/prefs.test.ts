@@ -42,6 +42,7 @@ describe('prefs persistence', () => {
     expect(p).toEqual(DEFAULT_PREFS);
     expect(p.theme).toBe('system');
     expect(p.newTaskPosition).toBe('bottom');
+    expect(p.newTaskDefaultDate).toBe('dated');
     expect(p.showOverdue).toBe(true);
     expect(p.showDated).toBe(true);
     expect(p.showUndated).toBe(true);
@@ -55,6 +56,7 @@ describe('prefs persistence', () => {
       ...DEFAULT_PREFS,
       theme: 'dark' as const,
       newTaskPosition: 'top' as const,
+      newTaskDefaultDate: 'undated' as const,
       showDetails: true,
       hideCompleted: true,
       showOverdue: false,
@@ -87,6 +89,7 @@ describe('prefs persistence', () => {
       timeFormat: '24h',
       hemisphere: 'equator',
       newTaskPosition: 'middle',
+      newTaskDefaultDate: 'tomorrow',
       showOverdue: 'yes',
       showDated: 'yes',
       showUndated: 'no',

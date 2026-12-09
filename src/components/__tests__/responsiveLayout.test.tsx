@@ -438,9 +438,9 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
 
     const labels = Array.from(view.container.querySelectorAll('label')).map((l) => l.textContent?.trim());
     expect(labels).toEqual(
-      expect.arrayContaining(['Theme', 'New task placement', 'Week starts on', 'Hemisphere (for seasons)'])
+      expect.arrayContaining(['Theme', 'New task placement', 'New task date', 'Week starts on', 'Hemisphere (for seasons)'])
     );
-    expect(view.container.querySelectorAll('select')).toHaveLength(4);
+    expect(view.container.querySelectorAll('select')).toHaveLength(5);
 
     const nav = view.container.querySelector('nav[aria-label="Settings categories"]')!;
     const navButtons = Array.from(nav.querySelectorAll<HTMLButtonElement>('button')).map((b) =>

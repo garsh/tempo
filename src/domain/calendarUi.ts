@@ -1,5 +1,6 @@
 import { addDays, formatDate } from './recurrence';
 import { shiftMonth, startOfWeek, type CalendarDayCell } from './calendar';
+import type { NewTaskDefaultDate } from '../prefs/prefs';
 
 /** Month + year title for the calendar header (e.g. "November 2026"). */
 export function calendarHeaderTitle(
@@ -35,6 +36,24 @@ export function jumpToToday(now: Date = new Date()): JumpToTodayResult {
 export function dueAtForSelectedDay(selectedDateStr: string | null | undefined, todayStr?: string): string | null {
   if (!selectedDateStr) return todayStr ?? formatDate(new Date());
   return selectedDateStr;
+}
+
+/**
+ * Resolve the default `dueAt` passed to QuickAddSheet when opening a new task.
+ * Undated-only mode always forces `null`; dated-only mode always uses the selected day;
+ * otherwise follows `newTaskDefaultDate`.
+ */
+export function resolveNewTaskDefaultDueAt(params: {
+  activeView: ActiveMainView;
+  showDated: boolean;
+  showUndated: boolean;
+  newTaskDefaultDate: NewTaskDefaultDate;
+  selectedDateStr: string | null | undefined;
+}): string | null | undefined {
+  if (params.activeView === 'tasks' && !params.showDated) return null;
+  if (params.activeView === 'tasks' && !params.showUndated) return params.selectedDateStr ?? undefined;
+  if (params.newTaskDefaultDate === 'undated') return null;
+  return params.selectedDateStr ?? undefined;
 }
 
 export interface ShiftCalendarResult {

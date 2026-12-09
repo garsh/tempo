@@ -52,6 +52,7 @@ import {
   readStoredCalendarCompletedCollapsed,
   readStoredCalendarExpanded,
   readStoredCalendarSelectedDate,
+  resolveNewTaskDefaultDueAt,
   saveStoredActiveView,
   saveStoredCalendarCollapsedSections,
   saveStoredCalendarCompletedCollapsed,
@@ -1349,8 +1350,13 @@ export function App() {
   };
 
   const tasksCount = visiblePeriodicTasks.length + undatedOneTimeTasks.length;
-  const resolvedDefaultDueAt =
-    activeView === 'tasks' && !prefs.showDated ? null : (calSelectedDate ?? undefined);
+  const resolvedDefaultDueAt = resolveNewTaskDefaultDueAt({
+    activeView,
+    showDated: prefs.showDated,
+    showUndated: prefs.showUndated,
+    newTaskDefaultDate: prefs.newTaskDefaultDate,
+    selectedDateStr: calSelectedDate,
+  });
   const desktopActiveNav: DesktopNavItem = isSearchOpen ? 'search' : activeView;
   const syncPhaseForUi =
     syncStatus.phase === 'syncing'

@@ -10,6 +10,7 @@ export type ThemePref = 'system' | 'light' | 'dark';
 /** 0 = Sunday, 1 = Monday, 6 = Saturday (Date#getDay numbering). */
 export type WeekStart = 0 | 1 | 6;
 export type NewTaskPosition = 'bottom' | 'top';
+export type NewTaskDefaultDate = 'dated' | 'undated';
 export type Hemisphere = 'north' | 'south';
 
 export interface Prefs {
@@ -19,6 +20,8 @@ export interface Prefs {
   hemisphere: Hemisphere;
   /** Where newly created tasks are inserted in manually orderable lists. */
   newTaskPosition: NewTaskPosition;
+  /** Default date for newly created tasks when both dated and undated tasks are visible. */
+  newTaskDefaultDate: NewTaskDefaultDate;
   /** Task rows show a notes preview line. */
   showDetails: boolean;
   /** Calendar view hides the trailing Completed group. */
@@ -38,6 +41,7 @@ export const PREF_KEYS: readonly PrefKey[] = [
   'weekStart',
   'hemisphere',
   'newTaskPosition',
+  'newTaskDefaultDate',
   'showDetails',
   'hideCompleted',
   'showOverdue',
@@ -63,6 +67,7 @@ export const DEFAULT_PREFS: Prefs = {
   weekStart: 0,
   hemisphere: 'north',
   newTaskPosition: 'bottom',
+  newTaskDefaultDate: 'dated',
   showDetails: false,
   hideCompleted: false,
   showOverdue: true,
@@ -87,6 +92,7 @@ export function sanitizePrefs(raw: unknown): Prefs {
     weekStart: oneOf(r.weekStart, [0, 1, 6] as const, DEFAULT_PREFS.weekStart),
     hemisphere: oneOf(r.hemisphere, ['north', 'south'] as const, DEFAULT_PREFS.hemisphere),
     newTaskPosition: oneOf(r.newTaskPosition, ['bottom', 'top'] as const, DEFAULT_PREFS.newTaskPosition),
+    newTaskDefaultDate: oneOf(r.newTaskDefaultDate, ['dated', 'undated'] as const, DEFAULT_PREFS.newTaskDefaultDate),
     showDetails: typeof r.showDetails === 'boolean' ? r.showDetails : DEFAULT_PREFS.showDetails,
     hideCompleted: typeof r.hideCompleted === 'boolean' ? r.hideCompleted : DEFAULT_PREFS.hideCompleted,
     showOverdue: typeof r.showOverdue === 'boolean' ? r.showOverdue : DEFAULT_PREFS.showOverdue,

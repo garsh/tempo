@@ -215,6 +215,18 @@ export function DateChoiceMenu({
           </>
         ) : (
           <>
+            {allowNoDate && onNoDate && (
+              <button
+                type="button"
+                role="menuitemradio"
+                aria-checked={active === 'none'}
+                className={row}
+                onClick={choose(onNoDate)}
+              >
+                No date
+                {active === 'none' && <Check className="ml-auto h-4 w-4 shrink-0 text-accent" strokeWidth={2.5} />}
+              </button>
+            )}
             <button
               type="button"
               role="menuitemradio"
@@ -245,18 +257,6 @@ export function DateChoiceMenu({
             >
               Select
             </button>
-            {allowNoDate && onNoDate && (
-              <button
-                type="button"
-                role="menuitemradio"
-                aria-checked={active === 'none'}
-                className={row}
-                onClick={choose(onNoDate)}
-              >
-                No date
-                {active === 'none' && <Check className="ml-auto h-4 w-4 shrink-0 text-accent" strokeWidth={2.5} />}
-              </button>
-            )}
           </>
         )}
         <input
