@@ -69,17 +69,23 @@ describe('service worker share helpers', () => {
     expect(text.startsWith('Title — ')).toBe(true);
   });
 
-  it('handleShare rejects cross-site requests', async () => {
-    const { handleShare, mockCacheStorage } = loadWorkerHelpers();
-    const request = new Request('https://tempo.bot.nu/share', {
-      method: 'POST',
-      headers: { 'sec-fetch-site': 'cross-site' },
-    });
-    const response = await handleShare(request);
-    expect(response.status).toBe(303);
-    expect(response.url).toBe('https://tempo.bot.nu/');
-    expect(mockCacheStorage.open).not.toHaveBeenCalled();
-  });
+  it.each(['cross-site', 'same-site', ''])(
+    'handleShare rejects untrusted Sec-Fetch-Site %j',
+    async (fetchSite) => {
+      const { handleShare, mockCacheStorage } = loadWorkerHelpers();
+      const headers = new Headers();
+      if (fetchSite) headers.set('sec-fetch-site', fetchSite);
+      const request = new Request('https://tempo.bot.nu/share', {
+        method: 'POST',
+        headers,
+        body: 'title=Injected',
+      });
+      const response = await handleShare(request);
+      expect(response.status).toBe(303);
+      expect(response.url).toBe('https://tempo.bot.nu/');
+      expect(mockCacheStorage.open).not.toHaveBeenCalled();
+    },
+  );
 
   it('handleShare rejects oversized streaming body without Content-Length and cancels reader', async () => {
     const { handleShare, mockCacheStorage } = loadWorkerHelpers();
@@ -101,6 +107,7 @@ describe('service worker share helpers', () => {
 
     const request = new Request('https://tempo.bot.nu/share', {
       method: 'POST',
+      headers: { 'sec-fetch-site': 'none' },
       body: readableStream,
       duplex: 'half',
     } as RequestInit);
@@ -112,23 +119,29 @@ describe('service worker share helpers', () => {
     expect(mockCacheStorage.open).not.toHaveBeenCalled();
   });
 
-  it('handleShare accepts valid POST /share request and caches payload', async () => {
-    const { handleShare, cacheObj } = loadWorkerHelpers();
-    const request = new Request('https://tempo.bot.nu/share', {
-      method: 'POST',
-      headers: { 'content-type': 'application/x-www-form-urlencoded' },
-      body: 'title=Buy+milk&url=https%3A%2F%2Fexample.com',
-    });
+  it.each(['none', 'same-origin'])(
+    'handleShare accepts Sec-Fetch-Site %s and caches payload',
+    async (fetchSite) => {
+      const { handleShare, cacheObj } = loadWorkerHelpers();
+      const request = new Request('https://tempo.bot.nu/share', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/x-www-form-urlencoded',
+          'sec-fetch-site': fetchSite,
+        },
+        body: 'title=Buy+milk&url=https%3A%2F%2Fexample.com',
+      });
 
-    const response = await handleShare(request);
-    expect(response.status).toBe(303);
-    expect(response.url).toBe('https://tempo.bot.nu/?share=1');
+      const response = await handleShare(request);
+      expect(response.status).toBe(303);
+      expect(response.url).toBe('https://tempo.bot.nu/?share=1');
 
-    const cachedResponse = await cacheObj.match('/tempo-share-payload');
-    expect(cachedResponse).toBeDefined();
-    const cachedData = await cachedResponse!.json();
-    expect(cachedData).toEqual({ text: 'Buy milk — https://example.com' });
-  });
+      const cachedResponse = await cacheObj.match('/tempo-share-payload');
+      expect(cachedResponse).toBeDefined();
+      const cachedData = await cachedResponse!.json();
+      expect(cachedData).toEqual({ text: 'Buy milk — https://example.com' });
+    },
+  );
 
   it('fetchListener ignores non-navigate POST /share requests', () => {
     const { fetchListener } = loadWorkerHelpers();

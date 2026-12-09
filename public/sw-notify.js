@@ -42,9 +42,14 @@ async function readBodyTextCapped(request, maxBytes) {
   return text;
 }
 
-async function handleShare(request) {
+/** OS share is `none`. A Tempo page is `same-origin`. `same-site` is another *.bot.nu host. */
+function isTrustedShareSite(request) {
   const fetchSite = (request.headers.get('sec-fetch-site') || '').toLowerCase();
-  if (fetchSite === 'cross-site') {
+  return fetchSite === 'none' || fetchSite === 'same-origin';
+}
+
+async function handleShare(request) {
+  if (!isTrustedShareSite(request)) {
     return Response.redirect(new URL('/', self.location.origin).href, 303);
   }
 
