@@ -577,11 +577,19 @@ export function App() {
   }, [scheduleSync, showUndoToast]);
 
   const handleReorder = useCallback(
-    (taskIds: string[]) => {
-      void reorderTasks(taskIds);
-      scheduleSync();
+    (taskIds: string[], dateStr?: string) => {
+      void reorderTasks(taskIds, dateStr).then(() => {
+        scheduleSync();
+      });
     },
     [scheduleSync]
+  );
+
+  const handleCalendarDayReorder = useCallback(
+    (taskIds: string[]) => {
+      handleReorder(taskIds, calSelectedDate ?? undefined);
+    },
+    [handleReorder, calSelectedDate]
   );
 
   const handleStopRepeating = useCallback(async (task: Task) => {
@@ -1003,13 +1011,14 @@ export function App() {
     tasks: Task[],
     reorderEnabled = false,
     occurrenceDateStr?: string,
+    onReorderOverride?: (taskIds: string[]) => void,
   ) => {
     return (
       <ReorderableTaskList
         tasks={tasks}
         enabled={reorderEnabled}
         onDragActiveChange={handleDragActiveChange}
-        onReorder={handleReorder}
+        onReorder={onReorderOverride ?? handleReorder}
         renderRow={(t, dragProps) => (
           <TaskCard
             key={`${t.id}-${t.dueAt ?? ''}`}
@@ -1174,7 +1183,7 @@ export function App() {
             />
             {!collapsedGroups['cal-day'] &&
               (displayedTasks.length > 0 ? (
-                renderTaskRows(displayedTasks, true)
+                renderTaskRows(displayedTasks, true, undefined, handleCalendarDayReorder)
               ) : (
                 <p className="flex items-start gap-3 desktop:gap-2.5 px-3 sm:px-4 py-1.5 text-sm text-muted">
                   <span aria-hidden="true" className="shrink-0 w-[21px]" />

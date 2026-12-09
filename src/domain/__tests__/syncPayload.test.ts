@@ -642,9 +642,64 @@ describe('compactSyncData', () => {
     expect(first.scheduleHistory).toHaveLength(1);
     expect(first.scheduleHistory?.[0]?.startDate).toBe('2026-11-01');
 
-    expect(parsed.tasks[1]?.dueAt).toBe('2026-11-27T08:30');
+    expect(parsed.tasks[1]?.dueAt).toBe('2026-11-27');
     expect(parsed.tasks[1]?.startDate).toBe('2026-11-01');
     expect(parsed.tasks[2]?.dueAt).toBeUndefined();
+
+    const compacted = compactSyncData({
+      version: 1,
+      exportedAt: now,
+      tasks: [
+        task(10, {
+          id: 'legacy-timed',
+          dueAt: '2026-11-27T08:30',
+        }),
+      ],
+    });
+    expect(compacted.tasks[0]?.dueAt).toBe('2026-11-27');
+  });
+
+  it('round-trips valid sortOrderByDate maps on fixed-recurring tasks and drops invalid/non-fixed entries', () => {
+    const rawJson = JSON.stringify({
+      version: 1,
+      exportedAt: now,
+      tasks: [
+        task(10, {
+          id: 'fixed-with-orders',
+          recurrence: { type: 'fixed_interval', intervalValue: 1, intervalUnit: 'days' },
+          sortOrder: 1000,
+          sortOrderByDate: {
+            '2026-12-09': 500,
+            'bad-date': 100,
+            '2026-12-10': 'NaN',
+          },
+          sortOrderByDateUpdatedAt: {
+            '2026-12-09': now,
+            'bad-date': now,
+            '2026-12-10': -5,
+          },
+        }),
+        task(10, {
+          id: 'oneoff-with-orders',
+          recurrence: null,
+          sortOrderByDate: { '2026-12-09': 500 },
+          sortOrderByDateUpdatedAt: { '2026-12-09': now },
+        }),
+      ],
+    });
+    const parsed = parseSyncPayload(rawJson, { now });
+    expect(parsed.tasks[0]?.sortOrderByDate).toEqual({ '2026-12-09': 500 });
+    expect(parsed.tasks[0]?.sortOrderByDateUpdatedAt).toEqual({ '2026-12-09': now });
+    expect(parsed.tasks[1]?.sortOrderByDate).toBeUndefined();
+    expect(parsed.tasks[1]?.sortOrderByDateUpdatedAt).toBeUndefined();
+
+    const compacted = compactSyncData({
+      version: 1,
+      exportedAt: now,
+      tasks: [parsed.tasks[0]!],
+    });
+    expect(compacted.tasks[0]?.sortOrderByDate).toEqual({ '2026-12-09': 500 });
+    expect(compacted.tasks[0]?.sortOrderByDateUpdatedAt).toEqual({ '2026-12-09': now });
   });
 
   it('parses and clamps prefs, stripping unknown keys and __proto__, and ignores malformed prefs', () => {

@@ -531,6 +531,39 @@ describe('Approximate Window Periodic & Undated One-Time Domain Logic', () => {
       const tightD = makeUndatedOneTime('td', 'TD', { sortOrder: 1002 });
       const noRoom = findMidpointReorderUpdate([tightA, c, tightB, tightD], ['ta', 'c', 'tb', 'td']);
       expect(noRoom).toBeNull();
+
+      // 1 ordered + 3 unordered dragged within tail -> must trigger full rebalance (null)
+      const u1 = makeUndatedOneTime('u1', 'U1', { sortOrder: undefined });
+      const u2 = makeUndatedOneTime('u2', 'U2', { sortOrder: undefined });
+      const u3 = makeUndatedOneTime('u3', 'U3', { sortOrder: undefined });
+      expect(findMidpointReorderUpdate([a, u1, u3, u2], ['a', 'u1', 'u3', 'u2'])).toBeNull();
+      expect(findMidpointReorderUpdate([a, u2, u3, u1], ['a', 'u2', 'u3', 'u1'])).toBeNull();
+
+      // 2 ordered with non-1000 gap + 2 unordered swapped -> updates moved unordered task (u2 -> 3000), does not rewrite first item
+      const g1 = makeUndatedOneTime('g1', 'G1', { sortOrder: 500 });
+      const g2 = makeUndatedOneTime('g2', 'G2', { sortOrder: 2000 });
+      expect(findMidpointReorderUpdate([g1, g2, u2, u1], ['g1', 'g2', 'u2', 'u1'])).toEqual({
+        task: u2,
+        nextOrder: 3000,
+      });
+
+      // 2 ordered with non-1000 gap + 3 unordered -> must trigger full rebalance (null)
+      expect(findMidpointReorderUpdate([g1, g2, u1, u3, u2], ['g1', 'g2', 'u1', 'u3', 'u2'])).toBeNull();
+
+      // Equal sortOrder tie -> updates tied item or rebalances cleanly (never leaves a tie)
+      const tie1 = makeUndatedOneTime('tie1', 'Tie 1', { sortOrder: 1000 });
+      const tie2 = makeUndatedOneTime('tie2', 'Tie 2', { sortOrder: 1000 });
+      const tie3 = makeUndatedOneTime('tie3', 'Tie 3', { sortOrder: 2000 });
+      expect(findMidpointReorderUpdate([tie1, tie2, tie3], ['tie1', 'tie2', 'tie3'])).toEqual({
+        task: tie1,
+        nextOrder: 0,
+      });
+
+      // Already ordered + 1 trailing unordered -> assigns 3000 to trailing item without rewriting g1
+      expect(findMidpointReorderUpdate([g1, g2, u1], ['g1', 'g2', 'u1'])).toEqual({
+        task: u1,
+        nextOrder: 3000,
+      });
     });
   });
 });

@@ -170,7 +170,7 @@ describe('db recurring task move operations', () => {
     const updated = res!.task;
     expect(updated.id).toBe(initial.id);
     expect(updated.startDate).toBe('2026-11-22');
-    expect(updated.dueAt).toBe('2026-11-22T08:00');
+    expect(updated.dueAt).toBe('2026-11-22');
     expect(updated.recurrence?.weekdays).toEqual([0]);
     expect(updated.sortOrder).toBeUndefined();
     expect(updated.scheduleHistory).toEqual([
@@ -357,5 +357,53 @@ describe('db recurring task move operations', () => {
     const noop = await unskipTaskOccurrence(initial.id, '2026-12-05');
     expect(noop).not.toBeNull();
     expect(noop!.skippedDates).toBeUndefined();
+  });
+
+  it('clears source date sortOrderByDate on moveRecurringOccurrenceOnly, prunes future overrides on moveRecurringSeries, and restores on undo', async () => {
+    const initial = makeSeriesTask({
+      sortOrder: 1000,
+      sortOrderByDate: {
+        '2026-11-14': 2000,
+        '2026-11-21': 500,
+        '2026-11-28': 3000,
+      },
+      sortOrderByDateUpdatedAt: {
+        '2026-11-14': 1000,
+        '2026-11-21': 1000,
+        '2026-11-28': 1000,
+      },
+    });
+    store.set(initial.id, structuredClone(initial));
+
+    const movedOcc = await moveRecurringOccurrenceOnly({
+      id: initial.id,
+      fromDate: '2026-11-21',
+      toDate: '2026-11-22',
+    });
+    expect(movedOcc).not.toBeNull();
+    expect(movedOcc!.task.sortOrder).toBe(1000);
+    expect(movedOcc!.task.sortOrderByDate).toEqual({
+      '2026-11-14': 2000,
+      '2026-11-28': 3000,
+    });
+    expect(movedOcc!.task.sortOrderByDateUpdatedAt?.['2026-11-21']).toBeGreaterThan(1000);
+
+    const movedSeries = await moveRecurringSeries({
+      id: initial.id,
+      fromDate: '2026-11-21',
+      toDate: '2026-11-22',
+    });
+    expect(movedSeries).not.toBeNull();
+    expect(movedSeries!.task.sortOrderByDate).toEqual({ '2026-11-14': 2000 });
+    expect(movedSeries!.task.sortOrderByDateUpdatedAt?.['2026-11-28']).toBeGreaterThan(1000);
+
+    const restored = await restoreTaskSnapshot(movedSeries!.previousTask, movedSeries!.task);
+    expect(restored.sortOrderByDate).toEqual({
+      '2026-11-14': 2000,
+      '2026-11-28': 3000,
+    });
+    expect(restored.sortOrderByDateUpdatedAt?.['2026-11-28']).toBeGreaterThan(
+      movedSeries!.task.sortOrderByDateUpdatedAt!['2026-11-28']!
+    );
   });
 });

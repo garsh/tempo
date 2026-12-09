@@ -531,6 +531,40 @@ describe('ReorderableTaskList touch scroll', () => {
     view.unmount();
   });
 
+  it('clears optimistic pendingOrderIds after timeout if DB tasks do not adopt the dragged order', () => {
+    vi.useFakeTimers();
+    const onReorder = vi.fn();
+    const view = renderList(onReorder, undefined, false);
+    const row = view.container.querySelector<HTMLElement>('[data-row="a"]');
+    if (!row) throw new Error('row not found');
+
+    const getRowIds = () =>
+      Array.from(view.container.querySelectorAll<HTMLElement>('[data-row]')).map(
+        (el) => el.dataset.row
+      );
+
+    act(() => {
+      row.dispatchEvent(pointer('pointerdown', 10, 10, 1));
+      window.dispatchEvent(pointer('pointermove', 10, 40, 1));
+      window.dispatchEvent(pointer('pointermove', 10, 200, 1));
+      window.dispatchEvent(pointer('pointerup', 10, 200, 0));
+    });
+
+    expect(onReorder).toHaveBeenCalledWith(['b', 'c', 'a']);
+    // After settle animation (165ms), UI optimistically holds dragged order while waiting for DB update
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(getRowIds()).toEqual(['b', 'c', 'a']);
+
+    // Once timeout expires (1500ms) without tasks updating, UI reconciles back to `tasks` prop
+    act(() => {
+      vi.advanceTimersByTime(1400);
+    });
+    expect(getRowIds()).toEqual(['a', 'b', 'c']);
+    view.unmount();
+  });
+
   it('claims vertical touches on a short list and keeps them for a list that can scroll', () => {
     const tasks = [
       task({ id: 'a', title: 'A', dueAt: null }),

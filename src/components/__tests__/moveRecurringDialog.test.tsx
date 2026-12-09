@@ -243,7 +243,7 @@ describe('MoveRecurringDialog & entry-point wiring', () => {
     expect(onMoveSeries).not.toHaveBeenCalled();
   });
 
-  it('QuickAddSheet preserves due time and stays open when onSave returns false', async () => {
+  it('QuickAddSheet strips legacy due time and stays open when onSave returns false', async () => {
     const onClose = vi.fn();
     const onSave = vi.fn().mockResolvedValue(false);
     const task = makeRecurringTask({ dueAt: '2026-11-21T08:30' });
@@ -266,13 +266,13 @@ describe('MoveRecurringDialog & entry-point wiring', () => {
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({
         id: task.id,
-        dueAt: '2026-11-21T08:30',
+        dueAt: '2026-11-21',
       })
     );
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('ChangeDatePicker passes full projected task to onSaveTask when provided', () => {
+  it('ChangeDatePicker passes full projected task and date-only dueAt to onSaveTask when provided', () => {
     const pickerRef = createRef<ChangeDatePickerHandle>();
     const onSaveTask = vi.fn();
     const projectedTask = makeRecurringTask({ dueAt: '2026-11-21T09:15' });
@@ -299,7 +299,7 @@ describe('MoveRecurringDialog & entry-point wiring', () => {
     });
 
     expect(onSaveTask).toHaveBeenCalledTimes(1);
-    expect(onSaveTask).toHaveBeenCalledWith(projectedTask, '2026-11-22T09:15');
+    expect(onSaveTask).toHaveBeenCalledWith(projectedTask, '2026-11-22');
   });
 
   it('RecurringTasksView passes projected occurrence date (not stale raw dueAt) to onEdit', () => {

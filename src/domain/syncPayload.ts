@@ -160,12 +160,13 @@ function asDueAt(value: unknown): string | undefined {
   if (isValidDateOnly(value)) return value;
   const match = DATE_TIME_RE.exec(value);
   if (!match) return undefined;
-  if (!isValidDateOnly(`${match[1]}-${match[2]}-${match[3]}`)) return undefined;
+  const datePart = `${match[1]}-${match[2]}-${match[3]}`;
+  if (!isValidDateOnly(datePart)) return undefined;
   const hours = Number(match[4]);
   const minutes = Number(match[5]);
   const seconds = match[6] !== undefined ? Number(match[6]) : 0;
   if (hours > 23 || minutes > 59 || seconds > 59) return undefined;
-  return value;
+  return datePart;
 }
 
 function isValidEpochMs(value: number, now: number): boolean {
@@ -209,6 +210,21 @@ function asSkippedDateUpdatedAt(
     const ts = asFinite(v);
     if (ts === undefined || ts <= 0) continue;
     entries.push([k, clampTimestamp(ts, now)]);
+  }
+  if (entries.length === 0) return undefined;
+  entries.sort(([a], [b]) => a.localeCompare(b));
+  const capped = entries.length > MAX_HISTORY ? entries.slice(-MAX_HISTORY) : entries;
+  return Object.fromEntries(capped);
+}
+
+function asSortOrderByDate(value: unknown): Record<string, number> | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const entries: [string, number][] = [];
+  for (const [k, v] of sampleBounded(Object.entries(value as Record<string, unknown>), MAX_HISTORY_SCAN)) {
+    if (!isValidDateOnly(k)) continue;
+    const ord = asFinite(v);
+    if (ord === undefined) continue;
+    entries.push([k, ord]);
   }
   if (entries.length === 0) return undefined;
   entries.sort(([a], [b]) => a.localeCompare(b));
@@ -479,6 +495,10 @@ function sanitizeTask(raw: unknown, now: number): Task | null {
       if (rescheduled) task.rescheduledDates = rescheduled;
       const scheduleHistory = asScheduleHistory(record.scheduleHistory);
       if (scheduleHistory && scheduleHistory.length > 0) task.scheduleHistory = scheduleHistory;
+      const sortOrderByDate = asSortOrderByDate(record.sortOrderByDate);
+      if (sortOrderByDate) task.sortOrderByDate = sortOrderByDate;
+      const sortOrderByDateUpdatedAt = asSkippedDateUpdatedAt(record.sortOrderByDateUpdatedAt, now);
+      if (sortOrderByDateUpdatedAt) task.sortOrderByDateUpdatedAt = sortOrderByDateUpdatedAt;
     }
   }
   const sortOrder = asFinite(record.sortOrder);
@@ -617,7 +637,10 @@ function compactTaskForSync(task: Task): Task {
     updatedAt: task.updatedAt,
   };
   if (task.notes) compact.notes = task.notes;
-  if (task.dueAt) compact.dueAt = task.dueAt;
+  if (task.dueAt) {
+    const tIdx = task.dueAt.indexOf('T');
+    compact.dueAt = tIdx === -1 ? task.dueAt : task.dueAt.slice(0, tIdx);
+  }
   if (task.startDate) compact.startDate = task.startDate;
   if (typeof task.firstOpenDate === 'string') compact.firstOpenDate = task.firstOpenDate;
   else if (task.firstOpenDate === null) compact.firstOpenDate = null;
@@ -644,6 +667,12 @@ function compactTaskForSync(task: Task): Task {
     compact.scheduleHistory = task.scheduleHistory;
   }
   if (task.sortOrder !== undefined) compact.sortOrder = task.sortOrder;
+  if (task.sortOrderByDate && Object.keys(task.sortOrderByDate).length > 0) {
+    compact.sortOrderByDate = task.sortOrderByDate;
+  }
+  if (task.sortOrderByDateUpdatedAt && Object.keys(task.sortOrderByDateUpdatedAt).length > 0) {
+    compact.sortOrderByDateUpdatedAt = task.sortOrderByDateUpdatedAt;
+  }
   return compact;
 }
 

@@ -6,19 +6,18 @@ import type {
 } from '../types/task';
 import {
   addDays,
-  combineDueAt,
   completionTimestampForDate,
   findRescheduledOrigin,
   formatDate,
   getDayBoundsMs,
   getDueDatePart,
+  getEffectiveSortOrderForDate,
   getLatestCompletionMs,
   getRecurrenceAnchor,
   getRuleActiveOnDate,
   getSkipOccurrenceDate,
   getWindowBounds,
   normalizeFirstOpenDate,
-  hasDueTime,
   isCompleted,
   isCompletedOnDate,
   isFixedRecurring,
@@ -26,7 +25,6 @@ import {
   isWindowPeriodic,
   parseDate,
   sanitizeAnnualWindow,
-  splitDueAt,
   taskOccursOnDate,
 } from '../domain/recurrence';
 import {
@@ -43,6 +41,13 @@ import { SHARE_CACHE } from '../pwa/shareText';
 import { buildSampleData, isSampleId } from './sampleData';
 
 export { buildSampleData, isSampleId, SAMPLE_ID_PREFIX } from './sampleData';
+
+/** Strip any legacy `THH:MM` suffix from `task.dueAt` in-place without changing `updatedAt`. */
+export function stripDueTimeFromTaskRecord(task: { dueAt?: string | null }): void {
+  if (typeof task.dueAt === 'string' && task.dueAt.includes('T')) {
+    task.dueAt = getDueDatePart(task.dueAt);
+  }
+}
 
 export class TempoDatabase extends Dexie {
   tasks!: Table<Task, string>;
@@ -114,6 +119,15 @@ export class TempoDatabase extends Dexie {
         await tx.table('tasks').toCollection().modify((task: Record<string, unknown>) => {
           delete task.listId;
         });
+      });
+
+    // v8: Strip legacy time-of-day suffixes (THH:MM) from existing task dueAt values without bumping updatedAt.
+    this.version(8)
+      .stores({
+        tasks: 'id, dueAt, updatedAt, deletedAt, completedAt',
+      })
+      .upgrade(async (tx) => {
+        await tx.table('tasks').toCollection().modify(stripDueTimeFromTaskRecord);
       });
   }
 }
@@ -268,11 +282,12 @@ export async function saveTask(task: TaskInput, options?: SaveTaskOptions): Prom
       const recurrenceRule = normalizeRecurrenceForSave(rawRecurrence);
       const isWindow = isWindowPeriodic({ recurrence: recurrenceRule });
 
-      const nextDue = isWindow
+      const rawNextDue = isWindow
         ? null
         : task.dueAt !== undefined
           ? task.dueAt
           : existing?.dueAt ?? null;
+      const nextDue = rawNextDue ? getDueDatePart(rawNextDue) : rawNextDue;
       const nextDate = nextDue ? getDueDatePart(nextDue) : null;
       const dateChanged = task.dueAt !== undefined && prevDate !== nextDate;
       const existingStartDate = existing?.startDate ?? null;
@@ -331,6 +346,16 @@ export async function saveTask(task: TaskInput, options?: SaveTaskOptions): Prom
           ? task.scheduleHistory
           : existing?.scheduleHistory
         : undefined;
+      const nextSortOrderByDate = nextIsFixed
+        ? task.sortOrderByDate !== undefined
+          ? task.sortOrderByDate
+          : existing?.sortOrderByDate
+        : undefined;
+      const nextSortOrderByDateUpdatedAt = nextIsFixed
+        ? task.sortOrderByDateUpdatedAt !== undefined
+          ? task.sortOrderByDateUpdatedAt
+          : existing?.sortOrderByDateUpdatedAt
+        : undefined;
       const nextRemovedSkipped = !isWindow
         ? task.removedSkippedDates !== undefined
           ? task.removedSkippedDates
@@ -371,6 +396,12 @@ export async function saveTask(task: TaskInput, options?: SaveTaskOptions): Prom
         ...(nextScheduleHistory && nextScheduleHistory.length > 0
           ? { scheduleHistory: nextScheduleHistory }
           : { scheduleHistory: undefined }),
+        ...(nextSortOrderByDate && Object.keys(nextSortOrderByDate).length > 0
+          ? { sortOrderByDate: nextSortOrderByDate }
+          : { sortOrderByDate: undefined }),
+        ...(nextSortOrderByDateUpdatedAt && Object.keys(nextSortOrderByDateUpdatedAt).length > 0
+          ? { sortOrderByDateUpdatedAt: nextSortOrderByDateUpdatedAt }
+          : { sortOrderByDateUpdatedAt: undefined }),
         completedAt: task.completedAt !== undefined ? task.completedAt : existing?.completedAt ?? null,
         recurrence: recurrenceRule,
         subtasks: task.subtasks !== undefined ? task.subtasks : existing?.subtasks,
@@ -390,7 +421,7 @@ export async function saveTask(task: TaskInput, options?: SaveTaskOptions): Prom
   const fullTask: Task = {
     title: task.title,
     notes: task.notes,
-    dueAt: isWindow ? null : task.dueAt ?? null,
+    dueAt: isWindow ? null : task.dueAt ? getDueDatePart(task.dueAt) : null,
     startDate: initialStartDate,
     ...(initialFirstOpenDate !== undefined ? { firstOpenDate: initialFirstOpenDate } : {}),
     priority: task.priority,
@@ -423,26 +454,100 @@ export async function saveTask(task: TaskInput, options?: SaveTaskOptions): Prom
   return fullTask;
 }
 
+function capSortOrderByDate(map: Record<string, number>): Record<string, number> | undefined {
+  const entries = Object.entries(map)
+    .filter(([, v]) => typeof v === 'number' && Number.isFinite(v))
+    .sort(([a], [b]) => a.localeCompare(b));
+  if (entries.length === 0) return undefined;
+  const capped = entries.length > MAX_HISTORY ? entries.slice(-MAX_HISTORY) : entries;
+  return Object.fromEntries(capped);
+}
+
+function capDateTimestamps(map: Record<string, number>): Record<string, number> | undefined {
+  const entries = Object.entries(map)
+    .filter(([, v]) => typeof v === 'number' && Number.isFinite(v) && v > 0)
+    .sort(([a], [b]) => a.localeCompare(b));
+  if (entries.length === 0) return undefined;
+  const capped = entries.length > MAX_HISTORY ? entries.slice(-MAX_HISTORY) : entries;
+  return Object.fromEntries(capped);
+}
+
+function latestDateKey(map: Record<string, number> | undefined): string | null {
+  if (!map) return null;
+  let latest: string | null = null;
+  for (const key of Object.keys(map)) {
+    if (latest === null || key > latest) {
+      latest = key;
+    }
+  }
+  return latest;
+}
+
+function applyTaskSortOrder(
+  task: Task,
+  nextOrder: number,
+  dateStr: string | undefined,
+  now: number,
+  pinOnly = false
+): Task {
+  if (!dateStr || !isFixedRecurring(task)) {
+    return {
+      ...task,
+      sortOrder: nextOrder,
+      updatedAt: now,
+    };
+  }
+  const prevLatest = latestDateKey(task.sortOrderByDate);
+  const nextByDate = capSortOrderByDate({
+    ...(task.sortOrderByDate ?? {}),
+    [dateStr]: nextOrder,
+  });
+  const nextByDateUpdatedAt = capDateTimestamps({
+    ...(task.sortOrderByDateUpdatedAt ?? {}),
+    [dateStr]: now,
+  });
+  const updateSeriesDefault = !pinOnly && (!prevLatest || dateStr >= prevLatest);
+
+  return {
+    ...task,
+    sortOrder: updateSeriesDefault ? nextOrder : task.sortOrder,
+    ...(nextByDate ? { sortOrderByDate: nextByDate } : { sortOrderByDate: undefined }),
+    ...(nextByDateUpdatedAt
+      ? { sortOrderByDateUpdatedAt: nextByDateUpdatedAt }
+      : { sortOrderByDateUpdatedAt: undefined }),
+    updatedAt: now,
+  };
+}
+
 /**
- * Find a single moved task in `orderedIds` when all other ordered tasks remain strictly increasing
- * and no unordered (`null`) task precedes an ordered one. Returns `null` if a full rebalance is needed.
+ * Find a single moved task in `orderedIds` when all other ordered tasks remain strictly increasing,
+ * at most one unordered (`null`) task remains at the tail, and the moved task does not already
+ * satisfy strict neighbor bounds. Returns `null` if a full rebalance is needed.
  */
 export function findMidpointReorderUpdate(
   existing: (Task | undefined)[],
   orderedIds: string[],
+  dateStr?: string,
 ): { task: Task; nextOrder: number } | null {
   if (orderedIds.length < 2 || existing.some((t) => !t)) return null;
   const tasks = existing as Task[];
+  const orderOf = (t: Task) => getEffectiveSortOrderForDate(t, dateStr);
 
   for (let candidateIdx = 0; candidateIdx < tasks.length; candidateIdx++) {
     let prevOrder = -Infinity;
     let seenNull = false;
+    let nullCount = 0;
     let validRest = true;
     for (let j = 0; j < tasks.length; j++) {
       if (j === candidateIdx) continue;
-      const ord = tasks[j].sortOrder;
+      const ord = orderOf(tasks[j]);
       if (ord == null) {
         seenNull = true;
+        nullCount += 1;
+        if (nullCount > 1) {
+          validRest = false;
+          break;
+        }
         continue;
       }
       if (seenNull || ord <= prevOrder) {
@@ -456,20 +561,31 @@ export function findMidpointReorderUpdate(
     // Candidate must be placed into an ordered position (not after an unordered tail)
     let hasNullBefore = false;
     for (let j = 0; j < candidateIdx; j++) {
-      if (tasks[j].sortOrder == null) {
+      if (orderOf(tasks[j]) == null) {
         hasNullBefore = true;
         break;
       }
     }
     if (hasNullBefore) continue;
 
-    const leftOrder = candidateIdx > 0 ? tasks[candidateIdx - 1].sortOrder ?? null : null;
+    const leftOrder = candidateIdx > 0 ? orderOf(tasks[candidateIdx - 1]) ?? null : null;
     let rightOrder: number | null = null;
     for (let j = candidateIdx + 1; j < tasks.length; j++) {
-      if (tasks[j].sortOrder != null) {
-        rightOrder = tasks[j].sortOrder!;
+      const ord = orderOf(tasks[j]);
+      if (ord != null) {
+        rightOrder = ord;
         break;
       }
+    }
+
+    const moved = tasks[candidateIdx];
+    const movedOrder = orderOf(moved);
+    if (
+      movedOrder != null &&
+      (leftOrder == null || movedOrder > leftOrder) &&
+      (rightOrder == null || movedOrder < rightOrder)
+    ) {
+      continue;
     }
 
     let nextOrder: number | null = null;
@@ -484,8 +600,7 @@ export function findMidpointReorderUpdate(
     }
 
     if (nextOrder != null) {
-      const moved = tasks[candidateIdx];
-      if (moved.sortOrder === nextOrder) return null;
+      if (movedOrder === nextOrder) return null;
       return { task: moved, nextOrder };
     }
   }
@@ -495,30 +610,48 @@ export function findMidpointReorderUpdate(
 /**
  * Persist a manual task ordering (e.g. after long-press drag-and-drop).
  * Uses midpoint single-task updates when possible and falls back to spaced rebalancing when gaps narrow.
+ * When `dateStr` is provided, fixed-interval recurring tasks record per-date overrides in `sortOrderByDate`
+ * and carry forward to series-wide `sortOrder` unless a later date override already exists.
  */
-export async function reorderTasks(orderedIds: string[]): Promise<void> {
+export async function reorderTasks(orderedIds: string[], dateStr?: string): Promise<void> {
   if (orderedIds.length === 0) return;
   const now = Date.now();
+  const orderOf = (t: Task) => getEffectiveSortOrderForDate(t, dateStr);
+  const needsDatePin = (t: Task, ord: number) =>
+    Boolean(dateStr && isFixedRecurring(t) && t.sortOrderByDate?.[dateStr] !== ord);
+
   const updatedCount = await db.transaction('rw', db.tasks, async () => {
     const existing = await db.tasks.bulkGet(orderedIds);
     const alreadyStrictlyIncreasing =
       existing.length > 0 &&
       existing.every((t, idx) => {
-        if (!t || t.sortOrder == null) return false;
-        return idx === 0 || t.sortOrder > existing[idx - 1]!.sortOrder!;
+        if (!t) return false;
+        const ord = orderOf(t);
+        if (ord == null || needsDatePin(t, ord)) return false;
+        return idx === 0 || ord > orderOf(existing[idx - 1]!)!;
       });
     if (alreadyStrictlyIncreasing) {
       return 0;
     }
 
-    const single = findMidpointReorderUpdate(existing, orderedIds);
+    const single = findMidpointReorderUpdate(existing, orderedIds, dateStr);
     if (single) {
-      await db.tasks.put({
-        ...single.task,
-        sortOrder: single.nextOrder,
-        updatedAt: now,
-      });
-      return 1;
+      const updates: Task[] = [applyTaskSortOrder(single.task, single.nextOrder, dateStr, now, false)];
+      if (dateStr) {
+        for (const t of existing) {
+          if (!t || t.id === single.task.id) continue;
+          const eff = orderOf(t);
+          if (eff != null && needsDatePin(t, eff)) {
+            updates.push(applyTaskSortOrder(t, eff, dateStr, now, true));
+          }
+        }
+      }
+      if (updates.length === 1) {
+        await db.tasks.put(updates[0]);
+      } else {
+        await db.tasks.bulkPut(updates);
+      }
+      return updates.length;
     }
 
     const updates: Task[] = [];
@@ -526,12 +659,9 @@ export async function reorderTasks(orderedIds: string[]): Promise<void> {
       const task = existing[i];
       if (!task) continue;
       const nextOrder = (i + 1) * 1000;
-      if (task.sortOrder !== nextOrder) {
-        updates.push({
-          ...task,
-          sortOrder: nextOrder,
-          updatedAt: now,
-        });
+      const eff = orderOf(task);
+      if (eff !== nextOrder || needsDatePin(task, nextOrder)) {
+        updates.push(applyTaskSortOrder(task, nextOrder, dateStr, now, false));
       }
     }
     if (updates.length > 0) {
@@ -539,7 +669,10 @@ export async function reorderTasks(orderedIds: string[]): Promise<void> {
     }
     return updates.length;
   });
-  recordDiagEvent('reorder', `ids=${orderedIds.join(',')} updated=${updatedCount}`);
+  recordDiagEvent(
+    'reorder',
+    `ids=${orderedIds.join(',')}${dateStr ? ` date=${dateStr}` : ''} updated=${updatedCount}`
+  );
 }
 
 function resolveNonTombstonedTimestamp(
@@ -665,7 +798,7 @@ export async function completeTask(id: string, dateStr?: string): Promise<Task |
       updated = {
         ...task,
         startDate,
-        dueAt: task.dueAt ?? targetDateStr,
+        dueAt: task.dueAt ? getDueDatePart(task.dueAt) : targetDateStr,
         completedAt: null,
         ...historyUpdate,
         skippedDates: skipped,
@@ -706,7 +839,7 @@ export async function completeTask(id: string, dateStr?: string): Promise<Task |
 
       updated = {
         ...task,
-        dueAt: task.dueAt ?? targetDateStr,
+        dueAt: task.dueAt ? getDueDatePart(task.dueAt) : targetDateStr,
         completedAt: safeNow,
         completionHistory: history,
         ...(remainingRemoved.length > 0
@@ -764,7 +897,7 @@ export async function skipTaskOccurrence(id: string, dateStr: string): Promise<T
       now
     );
 
-    let updatedDueAt = task.dueAt;
+    let updatedDueAt = task.dueAt ? getDueDatePart(task.dueAt) : task.dueAt;
     const masterDueDate = task.dueAt ? getDueDatePart(task.dueAt) : null;
 
     // Only advance task.dueAt if the date being skipped was the master task's current dueAt (or earlier)
@@ -829,12 +962,11 @@ export async function unskipTaskOccurrence(id: string, dateStr: string): Promise
       now
     );
 
-    let updatedDueAt = task.dueAt;
+    let updatedDueAt = task.dueAt ? getDueDatePart(task.dueAt) : task.dueAt;
     if (task.dueAt) {
       const masterDate = getDueDatePart(task.dueAt);
       if (dateStr < masterDate && !isCompletedOnDate(task, dateStr)) {
-        const time = hasDueTime(task.dueAt) ? splitDueAt(task.dueAt).time : null;
-        updatedDueAt = combineDueAt(dateStr, time);
+        updatedDueAt = dateStr;
       }
     }
 
@@ -935,6 +1067,19 @@ export async function moveRecurringOccurrenceOnly(params: {
       }
     };
 
+    const hasFromSortOverride = task.sortOrderByDate?.[params.fromDate] !== undefined;
+    let nextSortOrderByDate = task.sortOrderByDate;
+    let nextSortOrderByDateUpdatedAt = task.sortOrderByDateUpdatedAt;
+    if (hasFromSortOverride) {
+      const clonedByDate = { ...(task.sortOrderByDate || {}) };
+      delete clonedByDate[params.fromDate];
+      nextSortOrderByDate = capSortOrderByDate(clonedByDate);
+      nextSortOrderByDateUpdatedAt = capDateTimestamps({
+        ...(task.sortOrderByDateUpdatedAt || {}),
+        [params.fromDate]: now,
+      });
+    }
+
     if (isCompletedOnDate(task, params.fromDate)) {
       const todayStr = formatDate(params.today ?? new Date(now));
       if (params.toDate > todayStr) {
@@ -1013,6 +1158,12 @@ export async function moveRecurringOccurrenceOnly(params: {
           ? { skippedDateUpdatedAt }
           : { skippedDateUpdatedAt: undefined }),
         ...(cappedRescheduled ? { rescheduledDates: cappedRescheduled } : { rescheduledDates: undefined }),
+        ...(nextSortOrderByDate && Object.keys(nextSortOrderByDate).length > 0
+          ? { sortOrderByDate: nextSortOrderByDate }
+          : { sortOrderByDate: undefined }),
+        ...(nextSortOrderByDateUpdatedAt && Object.keys(nextSortOrderByDateUpdatedAt).length > 0
+          ? { sortOrderByDateUpdatedAt: nextSortOrderByDateUpdatedAt }
+          : { sortOrderByDateUpdatedAt: undefined }),
         updatedAt: now,
       };
 
@@ -1067,6 +1218,12 @@ export async function moveRecurringOccurrenceOnly(params: {
         ? { skippedDateUpdatedAt }
         : { skippedDateUpdatedAt: undefined }),
       ...(cappedRescheduled ? { rescheduledDates: cappedRescheduled } : { rescheduledDates: undefined }),
+      ...(nextSortOrderByDate && Object.keys(nextSortOrderByDate).length > 0
+        ? { sortOrderByDate: nextSortOrderByDate }
+        : { sortOrderByDate: undefined }),
+      ...(nextSortOrderByDateUpdatedAt && Object.keys(nextSortOrderByDateUpdatedAt).length > 0
+        ? { sortOrderByDateUpdatedAt: nextSortOrderByDateUpdatedAt }
+        : { sortOrderByDateUpdatedAt: undefined }),
       updatedAt: now,
     };
 
@@ -1147,8 +1304,27 @@ export async function moveRecurringSeries(params: {
       now
     );
 
-    const existingTime = task.dueAt && hasDueTime(task.dueAt) ? splitDueAt(task.dueAt).time : null;
-    const nextDueAt = combineDueAt(params.toDate, existingTime);
+    const keptSortOrderMap: Record<string, number> = {};
+    const prunedSortOrderDates: string[] = [];
+    for (const [d, ord] of Object.entries(task.sortOrderByDate || {})) {
+      if (d <= segmentEnd) {
+        keptSortOrderMap[d] = ord;
+      } else {
+        prunedSortOrderDates.push(d);
+      }
+    }
+    const keptSortOrderByDate = capSortOrderByDate(keptSortOrderMap);
+    const nextSortOrderByDateUpdatedAt =
+      prunedSortOrderDates.length > 0
+        ? capDateTimestamps({
+            ...(task.sortOrderByDateUpdatedAt || {}),
+            ...Object.fromEntries(prunedSortOrderDates.map((d) => [d, now])),
+          })
+        : task.sortOrderByDateUpdatedAt
+          ? capDateTimestamps(task.sortOrderByDateUpdatedAt)
+          : undefined;
+
+    const nextDueAt = getDueDatePart(params.toDate);
     const nextSortOrder =
       params.newTaskPosition === 'top'
         ? computeTopSortOrder((await db.tasks.toArray()).filter((t) => t.id !== task.id))
@@ -1173,6 +1349,10 @@ export async function moveRecurringSeries(params: {
         ? { skippedDateUpdatedAt }
         : { skippedDateUpdatedAt: undefined }),
       sortOrder: nextSortOrder,
+      ...(keptSortOrderByDate ? { sortOrderByDate: keptSortOrderByDate } : { sortOrderByDate: undefined }),
+      ...(nextSortOrderByDateUpdatedAt
+        ? { sortOrderByDateUpdatedAt: nextSortOrderByDateUpdatedAt }
+        : { sortOrderByDateUpdatedAt: undefined }),
       updatedAt: now,
     };
 
@@ -1250,6 +1430,37 @@ export async function restoreTaskSnapshot(
     }
     mergedSkippedUpdatedAt = recordSkippedDateUpdates(mergedSkippedUpdatedAt, flippedSkipped, now);
 
+    let mergedSortOrderUpdatedAt = previousTask.sortOrderByDateUpdatedAt
+      ? { ...previousTask.sortOrderByDateUpdatedAt }
+      : undefined;
+    for (const src of [currentTask, live]) {
+      if (src?.sortOrderByDateUpdatedAt) {
+        for (const [k, v] of Object.entries(src.sortOrderByDateUpdatedAt)) {
+          if (!mergedSortOrderUpdatedAt) mergedSortOrderUpdatedAt = {};
+          if (!mergedSortOrderUpdatedAt[k] || v > mergedSortOrderUpdatedAt[k]) {
+            mergedSortOrderUpdatedAt[k] = v;
+          }
+        }
+      }
+    }
+    const sortOrderCompareRef = live?.sortOrderByDate ?? currentTask?.sortOrderByDate;
+    const sortOrderChangedKeys = new Set<string>([
+      ...Object.keys(previousTask.sortOrderByDate || {}),
+      ...Object.keys(sortOrderCompareRef || {}),
+    ]);
+    for (const k of sortOrderChangedKeys) {
+      if (previousTask.sortOrderByDate?.[k] !== sortOrderCompareRef?.[k]) {
+        if (!mergedSortOrderUpdatedAt) mergedSortOrderUpdatedAt = {};
+        mergedSortOrderUpdatedAt[k] = Math.max(now, (mergedSortOrderUpdatedAt[k] ?? 0) + 1);
+      }
+    }
+    const restoredSortOrderByDate = previousTask.sortOrderByDate
+      ? capSortOrderByDate(previousTask.sortOrderByDate)
+      : undefined;
+    const restoredSortOrderByDateUpdatedAt = mergedSortOrderUpdatedAt
+      ? capDateTimestamps(mergedSortOrderUpdatedAt)
+      : undefined;
+
     const restored: Task = {
       ...previousTask,
       deletedAt: previousTask.deletedAt ?? null,
@@ -1263,6 +1474,12 @@ export async function restoreTaskSnapshot(
       ...(mergedSkippedUpdatedAt && Object.keys(mergedSkippedUpdatedAt).length > 0
         ? { skippedDateUpdatedAt: mergedSkippedUpdatedAt }
         : { skippedDateUpdatedAt: undefined }),
+      ...(restoredSortOrderByDate
+        ? { sortOrderByDate: restoredSortOrderByDate }
+        : { sortOrderByDate: undefined }),
+      ...(restoredSortOrderByDateUpdatedAt
+        ? { sortOrderByDateUpdatedAt: restoredSortOrderByDateUpdatedAt }
+        : { sortOrderByDateUpdatedAt: undefined }),
       updatedAt: Math.max(now, (live?.updatedAt ?? 0) + 1),
     };
     await db.tasks.put(restored);

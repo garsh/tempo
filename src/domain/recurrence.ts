@@ -115,7 +115,6 @@ export function formatAnnualWindowRange(w: AnnualWindow): string {
 }
 
 const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
-const DATE_TIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/;
 
 /** Keep a YYYY-MM-DD first-open date, an explicit clear, or "not present" (undefined). */
 export function normalizeFirstOpenDate(value: unknown): string | null | undefined {
@@ -132,64 +131,14 @@ export function formatDate(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
-export function formatDateTime(date: Date): string {
-  const hours = String(date.getHours()).padStart(2, '0');
-  const minutes = String(date.getMinutes()).padStart(2, '0');
-  return `${formatDate(date)}T${hours}:${minutes}`;
-}
-
-export function hasDueTime(dueAt: string): boolean {
-  return dueAt.includes('T');
-}
-
-export function splitDueAt(dueAt: string | null | undefined): {
-  date: string;
-  time: string | null;
-} {
-  if (!dueAt) return { date: '', time: null };
-  if (DATE_ONLY_RE.test(dueAt)) return { date: dueAt, time: null };
-  const [datePart, timePart] = dueAt.split('T');
-  const time = timePart ? timePart.slice(0, 5) : null;
-  return { date: datePart, time };
-}
-
-export function combineDueAt(date: string, time: string | null | undefined): string | null {
-  if (!date) return null;
-  if (time && time.trim()) {
-    return `${date}T${time.trim().slice(0, 5)}`;
-  }
-  return date;
-}
-
 export function parseDate(dateStr: string): Date {
   const [year, month, day] = dateStr.split('-').map(Number);
   return new Date(year, month - 1, day);
 }
 
-export function parseDueAt(dueAt: string): Date {
-  if (DATE_ONLY_RE.test(dueAt)) {
-    return parseDate(dueAt);
-  }
-  if (DATE_TIME_RE.test(dueAt) || dueAt.includes('T')) {
-    const { date, time } = splitDueAt(dueAt);
-    const [year, month, day] = date.split('-').map(Number);
-    const [hours, minutes] = (time || '00:00').split(':').map(Number);
-    return new Date(year, month - 1, day, hours, minutes, 0, 0);
-  }
-  return new Date(dueAt);
-}
-
-export function getDueDeadline(dueAt: string): Date {
-  if (hasDueTime(dueAt)) {
-    return parseDueAt(dueAt);
-  }
-  const d = parseDate(dueAt);
-  d.setHours(23, 59, 59, 999);
-  return d;
-}
-
 export function getDueDatePart(dueAt: string): string {
-  return splitDueAt(dueAt).date;
+  const tIdx = dueAt.indexOf('T');
+  return tIdx === -1 ? dueAt : dueAt.slice(0, tIdx);
 }
 
 export function addInterval(baseDate: Date, value: number, unit: IntervalUnit): Date {
@@ -339,12 +288,14 @@ export function nextMonthDayAfter(
 
 const MAX_CATCHUP_ITERATIONS = 10_000;
 
-function safeDueBase(dueAt: string | null | undefined, fallback: Date, toDayStart: boolean): Date {
+function safeDueBase(dueAt: string | null | undefined, fallback: Date): Date {
   if (!dueAt) return fallback;
-  const parsed = parseDueAt(dueAt);
+  const datePart = getDueDatePart(dueAt);
+  if (!DATE_ONLY_RE.test(datePart)) return fallback;
+  const parsed = parseDate(datePart);
   const year = parsed.getFullYear();
   if (Number.isNaN(parsed.getTime()) || year < 1900 || year > 2199) return fallback;
-  return toDayStart ? startOfDay(parsed) : parsed;
+  return parsed;
 }
 
 function safeAnchorBase(startDate: string | null | undefined, fallback: Date): Date {
@@ -370,7 +321,7 @@ function computeRawNextDue(task: NextDueInput, completionDate: Date): Date {
     }
 
     // fixed_interval: advance from prior due
-    const dueBase = safeDueBase(task.dueAt, completionDay, true);
+    const dueBase = safeDueBase(task.dueAt, completionDay);
     const anchorBase = safeAnchorBase(task.startDate, dueBase);
     const searchFrom = dueBase < completionDay ? completionDay : dueBase;
     let next = nextWeekdayAfter(searchFrom, weekdays, intervalWeeks, anchorBase);
@@ -388,7 +339,7 @@ function computeRawNextDue(task: NextDueInput, completionDate: Date): Date {
     if (recurrence.type === 'after_completion') {
       return nextMonthDayAfter(completionDay, monthDay, intervalMonths);
     }
-    const dueBase = safeDueBase(task.dueAt, completionDay, true);
+    const dueBase = safeDueBase(task.dueAt, completionDay);
     let next = nextMonthDayAfter(dueBase, monthDay, intervalMonths);
     if (next <= completionDay) {
       const monthsDiff =
@@ -412,7 +363,7 @@ function computeRawNextDue(task: NextDueInput, completionDate: Date): Date {
     return addInterval(completionDay, intervalValue, recurrence.intervalUnit);
   }
 
-  const dueBase = safeDueBase(task.dueAt, completionDay, false);
+  const dueBase = safeDueBase(task.dueAt, completionDay);
   let nextDue = addInterval(dueBase, intervalValue, recurrence.intervalUnit);
   const completionDayEnd = new Date(completionDay);
   completionDayEnd.setHours(23, 59, 59, 999);
@@ -442,14 +393,7 @@ function computeRawNextDue(task: NextDueInput, completionDate: Date): Date {
   }
 
   if (nextDue <= completionDayEnd) {
-    const fallbackBase = new Date(completionDay);
-    fallbackBase.setHours(
-      dueBase.getHours(),
-      dueBase.getMinutes(),
-      dueBase.getSeconds(),
-      dueBase.getMilliseconds()
-    );
-    return addInterval(fallbackBase, intervalValue, recurrence.intervalUnit);
+    return addInterval(completionDay, intervalValue, recurrence.intervalUnit);
   }
   return nextDue;
 }
@@ -529,26 +473,15 @@ export function isRecurrenceFinished(
 }
 
 /**
- * Calculate the next due value when a recurring task is completed.
- * Preserves time-of-day when the previous dueAt had a time.
+ * Calculate the next due date (YYYY-MM-DD) when a recurring task is completed.
  * Returns null when recurrence should end (caller should finalize as completed).
  */
 export function calculateNextDueDate(
   task: NextDueInput,
   completionDate: Date = new Date()
 ): string | null {
-  const preserveTime = !!(task.dueAt && hasDueTime(task.dueAt));
-  const priorTime = task.dueAt && hasDueTime(task.dueAt) ? splitDueAt(task.dueAt).time : null;
-
-  const formatNext = (d: Date): string => {
-    if (preserveTime && priorTime) {
-      return `${formatDate(d)}T${priorTime}`;
-    }
-    return formatDate(d);
-  };
-
   const nextDate = computeRawNextDue(task, completionDate);
-  const nextStr = formatNext(nextDate);
+  const nextStr = formatDate(nextDate);
   const completionCountAfter = (task.completionHistory?.length ?? 0) + 1;
 
   if (willEndRecurrence(task, nextStr, completionCountAfter)) {
@@ -576,33 +509,11 @@ export function getTaskUrgency(
 ): TaskUrgency {
   if (!dueAtStr) return 'none';
 
-  const deadline = getDueDeadline(dueAtStr);
-  if (deadline.getTime() < referenceDate.getTime()) {
-    return 'overdue';
-  }
-
   const diff = getDaysDifference(dueAtStr, referenceDate);
+  if (diff < 0) return 'overdue';
   if (diff === 0) return 'due_today';
   if (diff <= 3) return 'upcoming';
   return 'later';
-}
-
-/** Format an "HH:MM" clock time as 12h ("5:30 PM") or 24h ("17:30"). */
-export function formatClockTime(time: string, timeFormat: '12h' | '24h' = '12h'): string {
-  const [hStr, mStr = '00'] = time.split(':');
-  const h24 = parseInt(hStr, 10);
-  if (Number.isNaN(h24)) return time;
-  if (timeFormat === '24h') return `${String(h24).padStart(2, '0')}:${mStr}`;
-  const ampm = h24 >= 12 ? 'PM' : 'AM';
-  const h = h24 % 12 === 0 ? 12 : h24 % 12;
-  return `${h}:${mStr} ${ampm}`;
-}
-
-export function formatDueLabel(dueAt: string | null | undefined, timeFormat: '12h' | '24h' = '12h'): string {
-  if (!dueAt) return '';
-  const { date, time } = splitDueAt(dueAt);
-  if (!time) return date;
-  return `${date} ${formatClockTime(time, timeFormat)}`;
 }
 
 export function formatRecurrenceLabel(
@@ -2097,8 +2008,25 @@ export function taskOccursOnDate(
 }
 
 /**
- * Project a task onto a specific calendar date `dateStr` (YYYY-MM-DD), preserving any due time
- * and setting `completedAt` based on whether that particular day was completed.
+ * Resolve the effective `sortOrder` for a task on `dateStr` (YYYY-MM-DD):
+ * fixed-interval recurring tasks check `sortOrderByDate[dateStr]` first and fall back to series-wide `sortOrder`.
+ */
+export function getEffectiveSortOrderForDate(
+  task: Pick<Task, 'recurrence' | 'sortOrder' | 'sortOrderByDate'>,
+  dateStr?: string | null
+): number | undefined {
+  if (dateStr && isFixedRecurring(task) && task.sortOrderByDate) {
+    const perDate = task.sortOrderByDate[dateStr];
+    if (typeof perDate === 'number' && Number.isFinite(perDate)) {
+      return perDate;
+    }
+  }
+  return task.sortOrder;
+}
+
+/**
+ * Project a task onto a specific calendar date `dateStr` (YYYY-MM-DD)
+ * and set `completedAt` based on whether that particular day was completed.
  */
 export function projectTaskForDate(task: Task, dateStr: string): Task {
   if (isWindowPeriodic(task)) {
@@ -2109,20 +2037,19 @@ export function projectTaskForDate(task: Task, dateStr: string): Task {
       completedAt: compTs,
     };
   }
-  const time = task.dueAt && hasDueTime(task.dueAt) ? splitDueAt(task.dueAt).time : null;
-  const projectedDueAt = combineDueAt(dateStr, time);
   if (task.recurrence) {
     const compTs = getCompletionTimestampOnDate(task, dateStr);
     return {
       ...task,
-      dueAt: projectedDueAt,
+      dueAt: dateStr,
       completedAt: compTs,
+      sortOrder: getEffectiveSortOrderForDate(task, dateStr),
     };
   }
   if (!task.dueAt) {
     return task;
   }
-  return task.dueAt === projectedDueAt ? task : { ...task, dueAt: projectedDueAt };
+  return task.dueAt === dateStr ? task : { ...task, dueAt: dateStr };
 }
 
 function findNextUncompletedForward(
@@ -2269,7 +2196,6 @@ export function getSkipOccurrenceDate(
   const curDateStr =
     referenceDateStr || (task.dueAt ? getDueDatePart(task.dueAt) : formatDate(new Date()));
   const fromDate = parseDate(curDateStr);
-  const time = task.dueAt && hasDueTime(task.dueAt) ? splitDueAt(task.dueAt).time : null;
 
   const origDate = findRescheduledOrigin(task, curDateStr);
   const skipKey = origDate ?? curDateStr;
@@ -2292,6 +2218,6 @@ export function getSkipOccurrenceDate(
   // Search forward strictly after curDateStr
   const startForward = addDays(fromDate, 1);
   const nextForward = findNextUncompletedForward(taskWithSkip, startForward);
-  return nextForward ? combineDueAt(nextForward, time) : null;
+  return nextForward;
 }
 

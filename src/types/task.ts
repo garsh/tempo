@@ -65,6 +65,7 @@ export interface Task {
   id: string;
   title: string;
   notes?: string;
+  /** Local calendar due date (`YYYY-MM-DD`), or null for undated tasks. */
   dueAt?: string | null;
   /** Inception/start date (YYYY-MM-DD) of the recurring schedule. Preserved across occurrence completions and skips. */
   startDate?: string | null;
@@ -97,6 +98,10 @@ export interface Task {
   /** Prior schedule segments preserved when a recurring task's schedule was moved. */
   scheduleHistory?: RecurrenceScheduleSegment[];
   sortOrder?: number;
+  /** Per-date manual sortOrder overrides for fixed-interval recurring tasks (`YYYY-MM-DD` -> sortOrder). */
+  sortOrderByDate?: Record<string, number>;
+  /** Per-date LWW timestamps (epoch ms) for `sortOrderByDate` entries (sets and clears) on `YYYY-MM-DD` keys. */
+  sortOrderByDateUpdatedAt?: Record<string, number>;
   createdAt: number;
   updatedAt: number;
   deletedAt?: number | null;

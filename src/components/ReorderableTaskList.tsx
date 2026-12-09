@@ -5,6 +5,7 @@ import { moveItemToSlot } from '../domain/reorder';
 const LONG_PRESS_MS = 350;
 const MOVE_SLOP_PX = 8;
 const SETTLE_MS = 165;
+const PENDING_ORDER_TIMEOUT_MS = 1500;
 
 function nearestScrollport(start: HTMLElement | null): HTMLElement | null {
   let el = start?.parentElement ?? null;
@@ -190,6 +191,16 @@ export function ReorderableTaskList({
       setPendingOrderIds(null);
     }
   }, [tasks, pendingOrderIds]);
+
+  useEffect(() => {
+    if (!pendingOrderIds) return;
+    const timer = window.setTimeout(() => {
+      setPendingOrderIds(null);
+    }, PENDING_ORDER_TIMEOUT_MS);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [pendingOrderIds]);
 
   const displayTasks = useMemo(() => {
     const activeOrderIds = dragState?.orderKeys ?? pendingOrderIds;

@@ -2,12 +2,12 @@ import type { Task } from '../types/task';
 import {
   formatDate,
   getDueDatePart,
-  getDueDeadline,
   getLatestCompletionMs,
   getNextUncompletedOccurrenceDate,
   isRecurring,
   isWindowPeriodic,
   isWindowStopped,
+  parseDate,
   projectTaskForDate,
 } from './recurrence';
 
@@ -396,7 +396,7 @@ export function searchTasks(
             notesSnippet,
           },
           titleBoost,
-          dueMs: task.dueAt ? getDueDeadline(task.dueAt).getTime() : Number.POSITIVE_INFINITY,
+          dueMs: task.dueAt ? parseDate(getDueDatePart(task.dueAt)).getTime() : Number.POSITIVE_INFINITY,
           completedSortTs: 0,
         });
       }
@@ -449,7 +449,7 @@ export function searchTasks(
         },
         titleBoost,
         dueMs: projected.dueAt
-          ? getDueDeadline(projected.dueAt).getTime()
+          ? parseDate(getDueDatePart(projected.dueAt)).getTime()
           : Number.POSITIVE_INFINITY,
         completedSortTs: 0,
       });

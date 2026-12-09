@@ -53,17 +53,23 @@ describe('Sorting & search', () => {
     expect(sortTasksForDailyView(tasks).map((t) => t.id)).toEqual(['b', 'a', 'c']);
   });
 
-  it('preserves manual sortOrder across earlier-today overdue times', () => {
-    const tasks = [
+  it('respects manual sortOrder and ignores any legacy time-of-day suffixes on same-day tasks', () => {
+    const orderedTasks = [
       task({ id: 'morning', title: 'Morning timed', dueAt: '2026-10-05T09:00', sortOrder: 3000 }),
       task({ id: 'untimed', title: 'Untimed today', dueAt: '2026-10-05', sortOrder: 1000 }),
       task({ id: 'afternoon', title: 'Afternoon moved down', dueAt: '2026-10-05T15:00', sortOrder: 2000 }),
     ];
-    expect(sortTasksForDailyView(tasks).map((t) => t.id)).toEqual([
+    expect(sortTasksForDailyView(orderedTasks).map((t) => t.id)).toEqual([
       'untimed',
       'afternoon',
       'morning',
     ]);
+
+    const unorderedTasks = [
+      task({ id: 'first', title: 'Created first', dueAt: '2026-10-05', createdAt: 100 }),
+      task({ id: 'second', title: 'Legacy timed second', dueAt: '2026-10-05T08:00', createdAt: 200 }),
+    ];
+    expect(sortTasksForDailyView(unorderedTasks).map((t) => t.id)).toEqual(['first', 'second']);
   });
 });
 

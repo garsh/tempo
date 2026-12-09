@@ -2,27 +2,21 @@ import { describe, it, expect } from 'vitest';
 import {
   addDays,
   calculateNextDueDate,
-  combineDueAt,
   completionTimestampForDate,
   formatDate,
-  formatDateTime,
   formatRecurrenceLabel,
   getDaysDifference,
-  getDueDeadline,
   getNextUncompletedOccurrenceDate,
   getRecurrenceAnchor,
   getSkipOccurrenceDate,
   getTaskUrgency,
-  hasDueTime,
   isCompleted,
   isCompletedOnDate,
   isRecurrenceFinished,
   isRecurring,
   isSkippedOnDate,
   parseDate,
-  parseDueAt,
   projectTaskForDate,
-  splitDueAt,
   taskOccursOnDate,
 } from '../recurrence';
 import type { Task } from '../../types/task';
@@ -36,25 +30,6 @@ describe('Recurrence Engine', () => {
     expect(parsed.getFullYear()).toBe(2026);
     expect(parsed.getMonth()).toBe(8);
     expect(parsed.getDate()).toBe(25);
-  });
-
-  it('formats and parses datetime', () => {
-    const d = new Date(2026, 8, 25, 14, 30);
-    expect(formatDateTime(d)).toBe('2026-09-25T14:30');
-    expect(hasDueTime('2026-09-25T14:30')).toBe(true);
-    expect(hasDueTime('2026-09-25')).toBe(false);
-    const parsed = parseDueAt('2026-09-25T14:30');
-    expect(parsed.getHours()).toBe(14);
-    expect(parsed.getMinutes()).toBe(30);
-    expect(splitDueAt('2026-09-25T14:30')).toEqual({ date: '2026-09-25', time: '14:30' });
-    expect(combineDueAt('2026-09-25', '09:15')).toBe('2026-09-25T09:15');
-    expect(combineDueAt('2026-09-25', '')).toBe('2026-09-25');
-  });
-
-  it('treats date-only deadline as end of day', () => {
-    const deadline = getDueDeadline('2026-09-25');
-    expect(deadline.getHours()).toBe(23);
-    expect(deadline.getMinutes()).toBe(59);
   });
 
   describe('calculateNextDueDate', () => {
@@ -71,7 +46,7 @@ describe('Recurrence Engine', () => {
       expect(calculateNextDueDate(task, completionDate)).toBe('2026-09-28');
     });
 
-    it('preserves time of day when rolling recurring due', () => {
+    it('returns date-only string when rolling a task with legacy time-of-day', () => {
       const task = {
         recurrence: {
           type: 'after_completion' as const,
@@ -81,7 +56,7 @@ describe('Recurrence Engine', () => {
         dueAt: '2026-09-20T09:00',
       };
       const completionDate = new Date(2026, 8, 25, 18, 0);
-      expect(calculateNextDueDate(task, completionDate)).toBe('2026-10-02T09:00');
+      expect(calculateNextDueDate(task, completionDate)).toBe('2026-10-02');
     });
 
     it('calculates after_completion with weeks and months', () => {
@@ -144,10 +119,10 @@ describe('Recurrence Engine', () => {
       expect(getDaysDifference('2026-09-28', today)).toBe(3);
     });
 
-    it('categorizes urgency buckets including timed dues', () => {
+    it('categorizes urgency buckets by calendar day regardless of legacy time', () => {
       expect(getTaskUrgency('2026-09-24', today)).toBe('overdue');
       expect(getTaskUrgency('2026-09-25', today)).toBe('due_today');
-      expect(getTaskUrgency('2026-09-25T09:00', today)).toBe('overdue'); // 9am already passed
+      expect(getTaskUrgency('2026-09-25T09:00', today)).toBe('due_today');
       expect(getTaskUrgency('2026-09-25T18:00', today)).toBe('due_today');
       expect(getTaskUrgency('2026-09-27', today)).toBe('upcoming');
       expect(getTaskUrgency('2026-10-05', today)).toBe('later');
@@ -185,17 +160,6 @@ describe('Recurrence Engine', () => {
       expect(isCompleted({ recurrence: null, completedAt: 123 })).toBe(true);
       expect(isCompleted({ recurrence: null, completedAt: null })).toBe(false);
     });
-  });
-});
-
-describe('12/24h time format', () => {
-  it('formats clock times and due labels', async () => {
-    const { formatClockTime, formatDueLabel } = await import('../recurrence');
-    expect(formatClockTime('17:30', '12h')).toBe('5:30 PM');
-    expect(formatClockTime('00:05', '12h')).toBe('12:05 AM');
-    expect(formatClockTime('7:05', '24h')).toBe('07:05');
-    expect(formatDueLabel('2026-10-06T17:30', '24h')).toBe('2026-10-06 17:30');
-    expect(formatDueLabel('2026-10-06T17:30')).toBe('2026-10-06 5:30 PM');
   });
 });
 
@@ -281,12 +245,12 @@ describe('Per-day recurrence occurrences & completion', () => {
     expect(isCompletedOnDate(daily, '2026-10-07')).toBe(false);
 
     const oct6 = projectTaskForDate(daily, '2026-10-06');
-    expect(oct6.dueAt).toBe('2026-10-06T08:30');
+    expect(oct6.dueAt).toBe('2026-10-06');
     expect(oct6.completedAt).toBe(tsOct6);
     expect(isCompleted(oct6)).toBe(true);
 
     const oct7 = projectTaskForDate(daily, '2026-10-07');
-    expect(oct7.dueAt).toBe('2026-10-07T08:30');
+    expect(oct7.dueAt).toBe('2026-10-07');
     expect(oct7.completedAt).toBeNull();
     expect(isCompleted(oct7)).toBe(false);
 
@@ -342,14 +306,14 @@ describe('Per-day recurrence occurrences & completion', () => {
       expect(getSkipOccurrenceDate(oneoff)).toBeNull();
     });
 
-    it('skips a daily recurring task to the next day while preserving time', () => {
+    it('skips a daily recurring task to the next day as date-only', () => {
       const daily = recurringTask({
         id: 'daily-bp',
         title: 'Blood Pressure',
         dueAt: '2026-11-16T08:00',
         recurrence: { type: 'fixed_interval', intervalValue: 1, intervalUnit: 'days' },
       });
-      expect(getSkipOccurrenceDate(daily, '2026-11-16')).toBe('2026-11-17T08:00');
+      expect(getSkipOccurrenceDate(daily, '2026-11-16')).toBe('2026-11-17');
     });
 
     it('skips a weekly recurring task on Mon/Wed to the next scheduled weekday', () => {
@@ -639,7 +603,7 @@ describe('Per-day recurrence occurrences & completion', () => {
           },
           completionDate
         )
-      ).toBe('2026-11-28T09:15');
+      ).toBe('2026-11-28');
 
       expect(
         calculateNextDueDate(

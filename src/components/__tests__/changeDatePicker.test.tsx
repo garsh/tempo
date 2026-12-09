@@ -178,7 +178,7 @@ describe('ChangeDatePicker', () => {
     });
 
     expect(onSave).toHaveBeenCalledTimes(1);
-    expect(onSave).toHaveBeenCalledWith('t1', '2026-11-25T14:30');
+    expect(onSave).toHaveBeenCalledWith('t1', '2026-11-25');
 
     view.unmount();
   });

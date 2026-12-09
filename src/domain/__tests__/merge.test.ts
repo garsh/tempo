@@ -352,4 +352,50 @@ describe('Merge & Conflict Resolution Engine', () => {
     const mergedOneOff = mergeTasks([oneOffLocal], [oneOffRemote]);
     expect(mergedOneOff[0].startDate).toBeNull();
   });
+
+  it('merges per-date sortOrderByDate overrides by date key without clobbering across days and drops on non-fixed tasks', () => {
+    const local: Task = {
+      ...baseTask,
+      id: 'rec-sort-1',
+      startDate: '2026-12-01',
+      recurrence: { type: 'fixed_interval', intervalValue: 1, intervalUnit: 'days' },
+      sortOrder: 1000,
+      sortOrderByDate: { '2026-12-08': 3000, '2026-12-10': 500 },
+      sortOrderByDateUpdatedAt: { '2026-12-08': 2000, '2026-12-10': 4000, '2026-12-11': 5000 },
+      updatedAt: 5000,
+    };
+    const remote: Task = {
+      ...local,
+      sortOrder: 2000,
+      sortOrderByDate: { '2026-12-09': 1000, '2026-12-10': 2500, '2026-12-11': 1500 },
+      sortOrderByDateUpdatedAt: { '2026-12-09': 3000, '2026-12-10': 3500, '2026-12-11': 2000 },
+      updatedAt: 3500,
+    };
+
+    const merged = mergeTasks([local], [remote])[0]!;
+    // Both Dec 8 (local) and Dec 9 (remote) survive; Dec 10 picks newer local (4000 > 3500); Dec 11 explicit clear (5000 > 2000) wins
+    expect(merged.sortOrderByDate).toEqual({
+      '2026-12-08': 3000,
+      '2026-12-09': 1000,
+      '2026-12-10': 500,
+    });
+    expect(merged.sortOrderByDateUpdatedAt).toEqual({
+      '2026-12-08': 2000,
+      '2026-12-09': 3000,
+      '2026-12-10': 4000,
+      '2026-12-11': 5000,
+    });
+
+    const nonFixedLocal: Task = {
+      ...baseTask,
+      id: 'non-fixed-sort',
+      recurrence: null,
+      sortOrderByDate: { '2026-12-08': 1000 },
+      sortOrderByDateUpdatedAt: { '2026-12-08': 2000 },
+      updatedAt: 3000,
+    };
+    const mergedNonFixed = mergeTasks([nonFixedLocal], [{ ...nonFixedLocal, updatedAt: 2000 }])[0]!;
+    expect(mergedNonFixed.sortOrderByDate).toBeUndefined();
+    expect(mergedNonFixed.sortOrderByDateUpdatedAt).toBeUndefined();
+  });
 });

@@ -3,7 +3,6 @@ import { SkipForward, X, ArrowRight, AlertCircle } from 'lucide-react';
 import type { Task } from '../../types/task';
 import {
   formatDate,
-  formatDueLabel,
   getDueDatePart,
   getSkipOccurrenceDate,
   isFixedRecurring,
@@ -31,8 +30,8 @@ export const SkipOccurrenceDialog: FC<SkipOccurrenceDialogProps> = ({
   const curDateStr = task.dueAt ? getDueDatePart(task.dueAt) : formatDate(new Date());
   const nextOccurrenceDueAt = recurring ? getSkipOccurrenceDate(task, curDateStr) : null;
 
-  const currentLabel = task.dueAt ? formatDueLabel(task.dueAt) : formatDueLabel(curDateStr);
-  const nextLabel = nextOccurrenceDueAt ? formatDueLabel(nextOccurrenceDueAt) : 'End of recurrence';
+  const currentLabel = curDateStr;
+  const nextLabel = nextOccurrenceDueAt ?? 'End of recurrence';
 
   const handleConfirm = async () => {
     await onConfirm(task, curDateStr);

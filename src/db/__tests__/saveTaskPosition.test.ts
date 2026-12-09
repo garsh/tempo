@@ -1,7 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Task } from '../../types/task';
-import { db, findMidpointReorderUpdate, moveRecurringSeries, saveTask } from '../db';
-import { sortTasksForDailyView, sortUndatedOneTimeTasks } from '../../domain/sorting';
+import {
+  db,
+  findMidpointReorderUpdate,
+  moveRecurringSeries,
+  reorderTasks,
+  saveTask,
+  stripDueTimeFromTaskRecord,
+} from '../db';
+import { computeTopSortOrder, sortTasksForDailyView, sortUndatedOneTimeTasks } from '../../domain/sorting';
+import { tasksDueOnDate } from '../../domain/calendar';
 
 function makeStoredTask(id: string, overrides: Partial<Task> = {}): Task {
   return {
@@ -29,6 +37,14 @@ describe('saveTask newTaskPosition placement', () => {
       store.set(t.id, structuredClone(t));
       return Promise.resolve(t.id);
     }) as never);
+    vi.spyOn(db.tasks, 'bulkPut').mockImplementation((async (items: Task[]) => {
+      for (const item of items) {
+        store.set(item.id, structuredClone(item));
+      }
+      return '';
+    }) as never);
+    vi.spyOn(db.tasks, 'bulkGet').mockImplementation((async (ids: string[]) =>
+      ids.map((id) => store.get(id))) as never);
     vi.spyOn(db.tasks, 'toArray').mockImplementation((() =>
       Promise.resolve(Array.from(store.values()))) as never);
     vi.spyOn(db, 'transaction').mockImplementation(((_mode: unknown, _table: unknown, cb: () => Promise<unknown>) =>
@@ -386,5 +402,190 @@ describe('saveTask newTaskPosition placement', () => {
       toDate: '2026-11-23',
     });
     expect(movedDefault?.task.sortOrder).toBeUndefined();
+  });
+
+  it('persists reorderTasks across trailing unordered items and non-1000 gaps so sortTasksForDailyView matches', async () => {
+    const a = makeStoredTask('a', { dueAt: '2026-12-09', sortOrder: 500, createdAt: 100 });
+    const b = makeStoredTask('b', { dueAt: '2026-12-09', sortOrder: 2000, createdAt: 200 });
+    const c = makeStoredTask('c', { dueAt: '2026-12-09', createdAt: 300 });
+    const d = makeStoredTask('d', { dueAt: '2026-12-09', createdAt: 400 });
+    const e = makeStoredTask('e', { dueAt: '2026-12-09', createdAt: 500 });
+
+    for (const t of [a, b, c, d, e]) store.set(t.id, t);
+
+    // Swap unordered tail when 2+ ordered items have non-1000 gap and 3 unordered items exist
+    await reorderTasks(['a', 'b', 'c', 'e', 'd']);
+    const afterFive = Array.from(store.values());
+    expect(sortTasksForDailyView(afterFive).map((t) => t.id)).toEqual(['a', 'b', 'c', 'e', 'd']);
+
+    // Reset c/d with 2 ordered + 2 unordered swapped: only moved item gets 3000, a stays 500
+    store.clear();
+    for (const t of [a, b, c, d]) store.set(t.id, structuredClone(t));
+    await reorderTasks(['a', 'b', 'd', 'c']);
+    expect(store.get('a')?.sortOrder).toBe(500);
+    expect(store.get('b')?.sortOrder).toBe(2000);
+    expect(store.get('d')?.sortOrder).toBe(3000);
+    expect(sortTasksForDailyView(Array.from(store.values())).map((t) => t.id)).toEqual([
+      'a',
+      'b',
+      'd',
+      'c',
+    ]);
+  });
+
+  it('stripDueTimeFromTaskRecord strips legacy THH:MM without modifying updatedAt and saveTask normalizes dueAt', async () => {
+    const legacy = makeStoredTask('legacy', {
+      dueAt: '2026-10-05T08:30',
+      updatedAt: 123456,
+    });
+    stripDueTimeFromTaskRecord(legacy);
+    expect(legacy.dueAt).toBe('2026-10-05');
+    expect(legacy.updatedAt).toBe(123456);
+
+    const dateOnly = makeStoredTask('date-only', { dueAt: '2026-10-05', updatedAt: 789 });
+    stripDueTimeFromTaskRecord(dateOnly);
+    expect(dateOnly.dueAt).toBe('2026-10-05');
+    expect(dateOnly.updatedAt).toBe(789);
+
+    const undated = makeStoredTask('undated', { dueAt: null, updatedAt: 999 });
+    stripDueTimeFromTaskRecord(undated);
+    expect(undated.dueAt).toBeNull();
+    expect(undated.updatedAt).toBe(999);
+
+    const created = await saveTask({ title: 'Timed create', dueAt: '2026-10-06T09:15' });
+    expect(created.dueAt).toBe('2026-10-06');
+
+    const updated = await saveTask({
+      id: created.id,
+      title: 'Timed update',
+      dueAt: '2026-10-07T14:00',
+    });
+    expect(updated.dueAt).toBe('2026-10-07');
+  });
+
+  describe('per-date recurring sortOrder (Item D)', () => {
+    it('carries forward a recurring task sortOrder to future days when no later override exists', async () => {
+      const daily = makeStoredTask('r', {
+        title: 'Morning meds',
+        dueAt: '2026-12-08',
+        startDate: '2026-12-08',
+        recurrence: { type: 'fixed_interval', intervalValue: 1, intervalUnit: 'days' },
+        createdAt: 300,
+      });
+      const t8a = makeStoredTask('t8a', { dueAt: '2026-12-08', createdAt: 100 });
+      const t8b = makeStoredTask('t8b', { dueAt: '2026-12-08', createdAt: 200 });
+      const t9a = makeStoredTask('t9a', { dueAt: '2026-12-09', createdAt: 100 });
+      const t10a = makeStoredTask('t10a', { dueAt: '2026-12-10', createdAt: 100 });
+      for (const t of [daily, t8a, t8b, t9a, t10a]) store.set(t.id, t);
+
+      await reorderTasks(['r', 't8a', 't8b'], '2026-12-08');
+
+      const storedR = store.get('r')!;
+      expect(storedR.sortOrder).toBe(1000);
+      expect(storedR.sortOrderByDate).toEqual({ '2026-12-08': 1000 });
+
+      const all = Array.from(store.values());
+      expect(sortTasksForDailyView(tasksDueOnDate(all, '2026-12-09')).map((t) => t.id)).toEqual([
+        'r',
+        't9a',
+      ]);
+      expect(sortTasksForDailyView(tasksDueOnDate(all, '2026-12-10')).map((t) => t.id)).toEqual([
+        'r',
+        't10a',
+      ]);
+    });
+
+    it('preserves tomorrow order when today is reordered later, and carries tomorrow order forward', async () => {
+      const daily = makeStoredTask('r', {
+        title: 'Exercise',
+        dueAt: '2026-12-08',
+        startDate: '2026-12-08',
+        recurrence: { type: 'fixed_interval', intervalValue: 1, intervalUnit: 'days' },
+        createdAt: 100,
+      });
+      const work = makeStoredTask('work', { dueAt: '2026-12-08', createdAt: 200 });
+      const errands = makeStoredTask('errands', { dueAt: '2026-12-08', createdAt: 300 });
+      const dentist = makeStoredTask('dentist', { dueAt: '2026-12-09', createdAt: 200 });
+      const groceries = makeStoredTask('groceries', { dueAt: '2026-12-09', createdAt: 300 });
+      const later = makeStoredTask('later', { dueAt: '2026-12-10', createdAt: 200 });
+      for (const t of [daily, work, errands, dentist, groceries, later]) store.set(t.id, t);
+
+      // Plan tomorrow first: R at top
+      await reorderTasks(['r', 'dentist', 'groceries'], '2026-12-09');
+      expect(store.get('r')?.sortOrder).toBe(1000);
+      expect(store.get('r')?.sortOrderByDate).toEqual({ '2026-12-09': 1000 });
+
+      // Later tweak today: push R to bottom of today
+      await reorderTasks(['work', 'errands', 'r'], '2026-12-08');
+
+      const storedR = store.get('r')!;
+      expect(storedR.sortOrderByDate).toEqual({ '2026-12-08': 3000, '2026-12-09': 1000 });
+      // Series-wide default stays at 1000 (from Dec 9) rather than being clobbered by Dec 8
+      expect(storedR.sortOrder).toBe(1000);
+
+      const all = Array.from(store.values());
+      expect(sortTasksForDailyView(tasksDueOnDate(all, '2026-12-08')).map((t) => t.id)).toEqual([
+        'work',
+        'errands',
+        'r',
+      ]);
+      expect(sortTasksForDailyView(tasksDueOnDate(all, '2026-12-09')).map((t) => t.id)).toEqual([
+        'r',
+        'dentist',
+        'groceries',
+      ]);
+      expect(sortTasksForDailyView(tasksDueOnDate(all, '2026-12-10')).map((t) => t.id)).toEqual([
+        'r',
+        'later',
+      ]);
+    });
+
+    it('pins unmoved recurring task on tomorrow during a midpoint drag so later earlier-day drags do not move it', async () => {
+      const daily = makeStoredTask('r', {
+        title: 'Journal',
+        dueAt: '2026-12-08',
+        startDate: '2026-12-08',
+        recurrence: { type: 'fixed_interval', intervalValue: 1, intervalUnit: 'days' },
+        sortOrder: 1000,
+        createdAt: 100,
+      });
+      const dentist = makeStoredTask('dentist', { dueAt: '2026-12-09', sortOrder: 2000, createdAt: 200 });
+      const groceries = makeStoredTask('groceries', { dueAt: '2026-12-09', sortOrder: 3000, createdAt: 300 });
+      const work = makeStoredTask('work', { dueAt: '2026-12-08', sortOrder: 2000, createdAt: 200 });
+      const work2 = makeStoredTask('work2', { dueAt: '2026-12-08', sortOrder: 3000, createdAt: 300 });
+      for (const t of [daily, dentist, groceries, work, work2]) store.set(t.id, t);
+
+      // Midpoint drag on Dec 9 moves groceries (3000 -> 1500) between r (1000) and dentist (2000); r must be pinned on Dec 9
+      await reorderTasks(['r', 'groceries', 'dentist'], '2026-12-09');
+      expect(store.get('groceries')?.sortOrder).toBe(1500);
+      expect(store.get('r')?.sortOrderByDate?.['2026-12-09']).toBe(1000);
+
+      // Now move r below work and work2 on Dec 8
+      await reorderTasks(['work', 'work2', 'r'], '2026-12-08');
+      expect(store.get('r')?.sortOrderByDate).toEqual({ '2026-12-08': 4000, '2026-12-09': 1000 });
+      expect(store.get('r')?.sortOrder).toBe(1000);
+
+      const all = Array.from(store.values());
+      expect(sortTasksForDailyView(tasksDueOnDate(all, '2026-12-08')).map((t) => t.id)).toEqual([
+        'work',
+        'work2',
+        'r',
+      ]);
+      expect(sortTasksForDailyView(tasksDueOnDate(all, '2026-12-09')).map((t) => t.id)).toEqual([
+        'r',
+        'groceries',
+        'dentist',
+      ]);
+    });
+
+    it('computeTopSortOrder considers sortOrderByDate values on non-deleted tasks', () => {
+      const top = computeTopSortOrder([
+        makeStoredTask('r', {
+          sortOrder: 1000,
+          sortOrderByDate: { '2026-12-09': -500 },
+        }),
+      ]);
+      expect(top).toBe(-1500);
+    });
   });
 });

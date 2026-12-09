@@ -1,8 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
   getSkipOccurrenceDate,
-  combineDueAt,
-  splitDueAt,
   formatDate,
   addDays,
 } from '../../domain/recurrence';
@@ -38,26 +36,12 @@ describe('Swipe Actions & Dialogs logic', () => {
       expect(tomorrowStr).toBe('2026-11-17');
       expect(nextWeekStr).toBe('2026-11-23');
     });
-
-    it('combines new date with existing time or removes time when requested', () => {
-      const existingDue = '2026-11-16T08:30';
-      const parts = splitDueAt(existingDue);
-      expect(parts.time).toBe('08:30');
-
-      // Preserve time on new date
-      const withTime = combineDueAt('2026-11-20', parts.time);
-      expect(withTime).toBe('2026-11-20T08:30');
-
-      // Clear time on new date
-      const withoutTime = combineDueAt('2026-11-20', null);
-      expect(withoutTime).toBe('2026-11-20');
-    });
   });
 
   describe('Skip Occurrence calculation', () => {
-    it('skips a daily recurring task to the next day and preserves time', () => {
+    it('skips a daily recurring task to the next day as date-only', () => {
       const next = getSkipOccurrenceDate(baseTask, '2026-11-16');
-      expect(next).toBe('2026-11-17T08:30');
+      expect(next).toBe('2026-11-17');
     });
 
     it('skips a weekly recurring task on Mon/Wed to Wed and then next Mon', () => {

@@ -97,7 +97,7 @@ describe('Calendar recurring tasks', () => {
     const doneOct6 = completedTasksOnDate(tasks, '2026-10-06');
     expect(doneOct6.map((t) => t.id)).toEqual(['daily']);
     expect(doneOct6[0].completedAt).toBe(oct6Ts);
-    expect(doneOct6[0].dueAt).toBe('2026-10-06T08:00');
+    expect(doneOct6[0].dueAt).toBe('2026-10-06');
 
     // Oct 7: daily and mwf are both open again
     expect(tasksDueOnDate(tasks, '2026-10-07').map((t) => t.id)).toEqual(['daily', 'mwf']);

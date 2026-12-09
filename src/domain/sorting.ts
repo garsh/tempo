@@ -1,9 +1,10 @@
 import type { Task } from '../types/task';
 import {
   getDaysDifference,
-  getDueDeadline,
+  getDueDatePart,
   getFixedIntervalCycleDays,
   getWindowProgress,
+  parseDate,
   type WindowProgress,
 } from './recurrence';
 
@@ -36,7 +37,7 @@ function compareCreatedThenTitle(a: Task, b: Task): number {
 export function sortTasksForDailyView(tasks: Task[]): Task[] {
   const dueMsByTask = new Map<Task, number>();
   for (const t of tasks) {
-    dueMsByTask.set(t, t.dueAt ? getDueDeadline(t.dueAt).getTime() : Number.POSITIVE_INFINITY);
+    dueMsByTask.set(t, t.dueAt ? parseDate(getDueDatePart(t.dueAt)).getTime() : Number.POSITIVE_INFINITY);
   }
   return [...tasks].sort((a, b) => {
     const orderDiff = compareManualOrder(a, b);
@@ -80,12 +81,20 @@ export function sortWindowTasks(
  * (or `0` when no task has a `sortOrder` yet), leaving a 1000-unit gap for midpoint reorders.
  */
 export function computeTopSortOrder(
-  tasks: readonly Pick<Task, 'sortOrder' | 'deletedAt'>[]
+  tasks: readonly Pick<Task, 'sortOrder' | 'sortOrderByDate' | 'deletedAt'>[]
 ): number {
   let minSortOrder = Number.POSITIVE_INFINITY;
   for (const t of tasks) {
-    if (!t.deletedAt && typeof t.sortOrder === 'number' && Number.isFinite(t.sortOrder)) {
+    if (t.deletedAt) continue;
+    if (typeof t.sortOrder === 'number' && Number.isFinite(t.sortOrder)) {
       if (t.sortOrder < minSortOrder) minSortOrder = t.sortOrder;
+    }
+    if (t.sortOrderByDate) {
+      for (const ord of Object.values(t.sortOrderByDate)) {
+        if (typeof ord === 'number' && Number.isFinite(ord) && ord < minSortOrder) {
+          minSortOrder = ord;
+        }
+      }
     }
   }
   return Number.isFinite(minSortOrder) ? minSortOrder - 1000 : 0;

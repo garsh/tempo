@@ -19,19 +19,16 @@ import type {
 import {
   addDays,
   addInterval,
-  combineDueAt,
   completionTimestampForDate,
   daysInAnnualMonth,
   formatDate,
   getDueDatePart,
   getLatestCompletionMs,
   getWindowBounds,
-  hasDueTime,
   isAnnualWindow,
   isWindowPeriodic,
   parseDate,
   sanitizeAnnualWindow,
-  splitDueAt,
 } from '../domain/recurrence';
 import { dueAtForSelectedDay } from '../domain/calendarUi';
 import { useTodayKey } from '../hooks/useTodayKey';
@@ -592,16 +589,10 @@ export function QuickAddSheet({
           ? [completionTimestampForDate(initialLastDoneDate)]
           : undefined;
 
-      const existingTime =
-        initialTask?.dueAt && hasDueTime(initialTask.dueAt)
-          ? splitDueAt(initialTask.dueAt).time
-          : null;
       const submittedDueAt =
         recurrence?.type === 'after_completion' || recurrence?.type === 'annual_window'
           ? null
-          : dueAt
-            ? combineDueAt(dueAt, existingTime)
-            : null;
+          : dueAt || null;
 
       const saved = await onSave({
         id: initialTask?.id,

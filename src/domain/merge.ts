@@ -241,6 +241,51 @@ export function mergeTasks(
       const isFixed = !isWindow && !!winner.recurrence;
       const firstOpenDate = pickFirstOpenDate(local, remote, winner);
 
+      const mergedSortOrderEntries: [string, number][] = [];
+      const mergedSortOrderUpdatedAtEntries: [string, number][] = [];
+      if (isFixed) {
+        const allSortOrderKeys = Array.from(
+          new Set([
+            ...Object.keys(local.sortOrderByDate || {}),
+            ...Object.keys(remote.sortOrderByDate || {}),
+            ...Object.keys(local.sortOrderByDateUpdatedAt || {}),
+            ...Object.keys(remote.sortOrderByDateUpdatedAt || {}),
+          ])
+        ).sort();
+
+        for (const d of allSortOrderKeys) {
+          const rawL = local.sortOrderByDate?.[d];
+          const rawR = remote.sortOrderByDate?.[d];
+          const lVal = typeof rawL === 'number' && Number.isFinite(rawL) ? rawL : undefined;
+          const rVal = typeof rawR === 'number' && Number.isFinite(rawR) ? rawR : undefined;
+          const lHasTombstone = local.sortOrderByDateUpdatedAt?.[d] !== undefined;
+          const rHasTombstone = remote.sortOrderByDateUpdatedAt?.[d] !== undefined;
+          const lTs = local.sortOrderByDateUpdatedAt?.[d] ?? (lVal !== undefined ? local.updatedAt : 0);
+          const rTs = remote.sortOrderByDateUpdatedAt?.[d] ?? (rVal !== undefined ? remote.updatedAt : 0);
+          const maxTs = Math.max(lTs, rTs);
+
+          let chosenVal: number | undefined;
+          if (lTs > rTs) {
+            chosenVal = lVal;
+          } else if (rTs > lTs) {
+            chosenVal = rVal;
+          } else if (lVal !== undefined && rVal !== undefined) {
+            chosenVal = local.updatedAt >= remote.updatedAt ? lVal : rVal;
+          } else {
+            chosenVal = lVal ?? rVal;
+          }
+
+          if (chosenVal !== undefined) {
+            mergedSortOrderEntries.push([d, chosenVal]);
+          }
+          if (maxTs > 0 && (chosenVal !== undefined || lHasTombstone || rHasTombstone)) {
+            mergedSortOrderUpdatedAtEntries.push([d, maxTs]);
+          }
+        }
+      }
+      const cappedSortOrderByDate = capTail(mergedSortOrderEntries);
+      const cappedSortOrderUpdatedAt = capTail(mergedSortOrderUpdatedAtEntries);
+
       const merged: Task = {
         ...winner,
         startDate: isFixed ? winner.startDate || local.startDate || remote.startDate || null : null,
@@ -260,6 +305,12 @@ export function mergeTasks(
         ...(isFixed && winner.scheduleHistory && winner.scheduleHistory.length > 0
           ? { scheduleHistory: winner.scheduleHistory }
           : { scheduleHistory: undefined }),
+        ...(isFixed && cappedSortOrderByDate.length > 0
+          ? { sortOrderByDate: Object.fromEntries(cappedSortOrderByDate) }
+          : { sortOrderByDate: undefined }),
+        ...(isFixed && cappedSortOrderUpdatedAt.length > 0
+          ? { sortOrderByDateUpdatedAt: Object.fromEntries(cappedSortOrderUpdatedAt) }
+          : { sortOrderByDateUpdatedAt: undefined }),
       };
       if (firstOpenDate === undefined) delete merged.firstOpenDate;
       return merged;

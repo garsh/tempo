@@ -1,6 +1,6 @@
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
 import type { Task } from '../../types/task';
-import { combineDueAt, formatDate, splitDueAt } from '../../domain/recurrence';
+import { formatDate, getDueDatePart } from '../../domain/recurrence';
 
 export interface ChangeDatePickerHandle {
   open: (
@@ -35,7 +35,7 @@ export function ChangeDatePicker({
   testId = 'change-date-native-input',
 }: ChangeDatePickerProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const pendingRef = useRef<{ id: string; task: Task; existingTime: string | null } | null>(null);
+  const pendingRef = useRef<{ id: string; task: Task } | null>(null);
   const onSaveRef = useRef(onSave);
   const onSaveTaskRef = useRef(onSaveTask);
   const maxDateRef = useRef(maxDate);
@@ -56,11 +56,10 @@ export function ChangeDatePicker({
       const pickedDate = input.value;
       const pending = pendingRef.current;
       if (!pending || !pickedDate) return;
-      const nextDueAt = combineDueAt(pickedDate, pending.existingTime);
       if (onSaveTaskRef.current) {
-        void onSaveTaskRef.current(pending.task, nextDueAt);
+        void onSaveTaskRef.current(pending.task, pickedDate);
       } else {
-        void onSaveRef.current?.(pending.id, nextDueAt);
+        void onSaveRef.current?.(pending.id, pickedDate);
       }
     };
 
@@ -84,11 +83,10 @@ export function ChangeDatePicker({
         if (!input) return;
 
         const completedDate = task.completedAt != null ? formatDate(new Date(task.completedAt)) : null;
-        const parts = completedDate ? null : task.dueAt ? splitDueAt(task.dueAt) : null;
+        const dueDate = completedDate ? null : task.dueAt ? getDueDatePart(task.dueAt) : null;
         pendingRef.current = {
           id: task.id,
           task,
-          existingTime: completedDate ? null : (parts?.time ?? null),
         };
 
         if (anchorRect) {
@@ -110,7 +108,7 @@ export function ChangeDatePicker({
           completedDate && completedMaxDateRef.current
             ? completedMaxDateRef.current
             : (maxDateRef.current ?? '');
-        input.value = completedDate ?? parts?.date ?? '';
+        input.value = completedDate ?? dueDate ?? '';
 
         if (typeof input.showPicker === 'function') {
           try {

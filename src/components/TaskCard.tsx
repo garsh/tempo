@@ -1,7 +1,6 @@
 import { memo, useEffect, useId, useRef, useState } from 'react';
 import type { Task, TaskUrgency } from '../types/task';
 import {
-  formatDueLabel,
   getDueDatePart,
   getTaskUrgency,
   getWindowProgress,
@@ -81,10 +80,11 @@ function dueTextClass(urgency: string): string {
 function formatRowDue(dueAt: string | null | undefined, urgency: TaskUrgency): string | null {
   if (!dueAt) return null;
   if (urgency === 'due_today') return 'Today';
+  const datePart = getDueDatePart(dueAt);
   if (urgency === 'overdue') {
-    return formatDueLabel(dueAt) || 'Overdue';
+    return datePart || 'Overdue';
   }
-  return formatDueLabel(dueAt);
+  return datePart;
 }
 
 function renderHighlighted(text: string, tokens?: string[]) {
