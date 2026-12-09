@@ -32,7 +32,7 @@ interface DateChoiceMenuProps {
 const MENU_WIDTH = 196;
 
 const row =
-  'w-full h-[44px] flex items-center pl-[20px] pr-[16px] gap-3 text-left text-[17px] leading-none text-tt-text outline-none cursor-pointer hover:bg-tt-hover focus-visible:bg-tt-hover active:bg-tt-hover';
+  'w-full h-[44px] flex items-center pl-[20px] pr-[16px] gap-3 text-left text-[17px] leading-none text-ink outline-none cursor-pointer hover:bg-hover focus-visible:bg-hover active:bg-hover';
 
 export function DateChoiceMenu({
   open,
@@ -109,7 +109,7 @@ export function DateChoiceMenu({
         }
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => handleMenuArrowKeyDown(e, cardRef.current)}
-        className="absolute w-[196px] rounded-[16px] bg-tt-menu pt-[10px] pb-[9px] shadow-[0_6px_28px_var(--tt-shadow),0_1px_4px_var(--tt-shadow)]"
+        className="absolute w-[196px] rounded-[16px] bg-menu pt-[10px] pb-[9px] shadow-[0_6px_28px_var(--shadow-color),0_1px_4px_var(--shadow-color)]"
         style={{ top: pos.top, left: pos.left }}
       >
         {mode === 'first_open' ? (
@@ -122,7 +122,7 @@ export function DateChoiceMenu({
               onClick={choose(onToday)}
             >
               Today
-              {active === 'today' && <Check className="ml-auto h-4 w-4 shrink-0 text-tt-blue" strokeWidth={2.5} />}
+              {active === 'today' && <Check className="ml-auto h-4 w-4 shrink-0 text-accent" strokeWidth={2.5} />}
             </button>
             <button
               type="button"
@@ -132,7 +132,7 @@ export function DateChoiceMenu({
               onClick={choose(onTomorrow)}
             >
               Tomorrow
-              {active === 'tomorrow' && <Check className="ml-auto h-4 w-4 shrink-0 text-tt-blue" strokeWidth={2.5} />}
+              {active === 'tomorrow' && <Check className="ml-auto h-4 w-4 shrink-0 text-accent" strokeWidth={2.5} />}
             </button>
             <button type="button" role="menuitem" className={row} onClick={openDatePicker}>
               Select
@@ -145,7 +145,7 @@ export function DateChoiceMenu({
               onClick={choose(onNoDate)}
             >
               No start date
-              {active === 'none' && <Check className="ml-auto h-4 w-4 shrink-0 text-tt-blue" strokeWidth={2.5} />}
+              {active === 'none' && <Check className="ml-auto h-4 w-4 shrink-0 text-accent" strokeWidth={2.5} />}
             </button>
             <button type="button" role="menuitem" className={row} onClick={() => onAlreadyDone?.()}>
               Already done
@@ -161,7 +161,7 @@ export function DateChoiceMenu({
               onClick={choose(onNoDate)}
             >
               Not done yet
-              {active === 'none' && <Check className="ml-auto h-4 w-4 shrink-0 text-tt-blue" strokeWidth={2.5} />}
+              {active === 'none' && <Check className="ml-auto h-4 w-4 shrink-0 text-accent" strokeWidth={2.5} />}
             </button>
             <button
               type="button"
@@ -171,7 +171,7 @@ export function DateChoiceMenu({
               onClick={choose(onToday)}
             >
               Today
-              {active === 'today' && <Check className="ml-auto h-4 w-4 shrink-0 text-tt-blue" strokeWidth={2.5} />}
+              {active === 'today' && <Check className="ml-auto h-4 w-4 shrink-0 text-accent" strokeWidth={2.5} />}
             </button>
             <button
               type="button"
@@ -192,7 +192,7 @@ export function DateChoiceMenu({
               onClick={choose(onToday)}
             >
               Today
-              {active === 'today' && <Check className="ml-auto h-4 w-4 shrink-0 text-tt-blue" strokeWidth={2.5} />}
+              {active === 'today' && <Check className="ml-auto h-4 w-4 shrink-0 text-accent" strokeWidth={2.5} />}
             </button>
             <button
               type="button"
@@ -202,7 +202,7 @@ export function DateChoiceMenu({
               onClick={choose(onYesterday)}
             >
               Yesterday
-              {active === 'yesterday' && <Check className="ml-auto h-4 w-4 shrink-0 text-tt-blue" strokeWidth={2.5} />}
+              {active === 'yesterday' && <Check className="ml-auto h-4 w-4 shrink-0 text-accent" strokeWidth={2.5} />}
             </button>
             <button
               type="button"
@@ -223,7 +223,7 @@ export function DateChoiceMenu({
               onClick={choose(onToday)}
             >
               Today
-              {active === 'today' && <Check className="ml-auto h-4 w-4 shrink-0 text-tt-blue" strokeWidth={2.5} />}
+              {active === 'today' && <Check className="ml-auto h-4 w-4 shrink-0 text-accent" strokeWidth={2.5} />}
             </button>
             {onTomorrow && (
               <button
@@ -234,7 +234,7 @@ export function DateChoiceMenu({
                 onClick={choose(onTomorrow)}
               >
                 Tomorrow
-                {active === 'tomorrow' && <Check className="ml-auto h-4 w-4 shrink-0 text-tt-blue" strokeWidth={2.5} />}
+                {active === 'tomorrow' && <Check className="ml-auto h-4 w-4 shrink-0 text-accent" strokeWidth={2.5} />}
               </button>
             )}
             <button
@@ -254,7 +254,7 @@ export function DateChoiceMenu({
                 onClick={choose(onNoDate)}
               >
                 No date
-                {active === 'none' && <Check className="ml-auto h-4 w-4 shrink-0 text-tt-blue" strokeWidth={2.5} />}
+                {active === 'none' && <Check className="ml-auto h-4 w-4 shrink-0 text-accent" strokeWidth={2.5} />}
               </button>
             )}
           </>

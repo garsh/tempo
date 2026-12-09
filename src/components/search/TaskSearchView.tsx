@@ -241,7 +241,7 @@ export function TaskSearchView({
 
   return (
     <>
-      <header className="shrink-0 flex items-center gap-1 sm:gap-2 h-14 sm:h-16 compact-landscape:h-12 desktop:h-14 px-2.5 sm:px-5 bg-tt-bg desktop:bg-tt-surface border-b border-tt-border text-tt-text z-20">
+      <header className="shrink-0 flex items-center gap-1 sm:gap-2 h-14 sm:h-16 compact-landscape:h-12 desktop:h-14 px-2.5 sm:px-5 bg-canvas desktop:bg-surface border-b border-line text-ink z-20">
         <div className="max-w-3xl mx-auto w-full flex items-center gap-2 min-w-0">
           <search className="flex-1 flex items-center gap-1 sm:gap-2 min-w-0">
             <button
@@ -249,7 +249,7 @@ export function TaskSearchView({
               onClick={onClose}
               aria-label="Close search"
               title="Close search"
-              className="shrink-0 w-9 h-9 sm:w-10 sm:h-10 compact-landscape:w-8 compact-landscape:h-8 flex items-center justify-center rounded-lg text-tt-secondary hover:text-tt-text hover:bg-tt-sidebar transition-colors cursor-pointer"
+              className="shrink-0 w-9 h-9 sm:w-10 sm:h-10 compact-landscape:w-8 compact-landscape:h-8 flex items-center justify-center rounded-lg text-secondary hover:text-ink hover:bg-sidebar transition-colors cursor-pointer"
             >
               <ArrowLeft className="w-5 h-5" strokeWidth={2} />
             </button>
@@ -257,8 +257,8 @@ export function TaskSearchView({
             <label htmlFor={inputId} className="sr-only">
               Search tasks
             </label>
-            <div className="flex-1 flex items-center gap-2 min-w-0 h-10 compact-landscape:h-9 px-3 rounded-xl bg-tt-input focus-within:ring-2 focus-within:ring-tt-blue">
-              <Search className="w-4 h-4 shrink-0 text-tt-muted" aria-hidden="true" />
+            <div className="flex-1 flex items-center gap-2 min-w-0 h-10 compact-landscape:h-9 px-3 rounded-xl bg-field focus-within:ring-2 focus-within:ring-accent">
+              <Search className="w-4 h-4 shrink-0 text-muted" aria-hidden="true" />
               <input
                 ref={resolvedInputRef}
                 id={inputId}
@@ -276,7 +276,7 @@ export function TaskSearchView({
                 autoCapitalize="off"
                 spellCheck={false}
                 placeholder="Search tasks…"
-                className="flex-1 min-w-0 bg-transparent text-[16px] desktop:text-[15px] text-tt-text placeholder:text-tt-muted focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+                className="flex-1 min-w-0 bg-transparent text-[16px] desktop:text-[15px] text-ink placeholder:text-muted focus:outline-none [&::-webkit-search-cancel-button]:hidden"
               />
               {query.length > 0 && (
                 <button
@@ -287,7 +287,7 @@ export function TaskSearchView({
                   }}
                   aria-label="Clear search"
                   title="Clear search"
-                  className="shrink-0 w-7 h-7 flex items-center justify-center rounded-full text-tt-secondary hover:text-tt-text hover:bg-tt-hover transition-colors cursor-pointer"
+                  className="shrink-0 w-7 h-7 flex items-center justify-center rounded-full text-secondary hover:text-ink hover:bg-hover transition-colors cursor-pointer"
                 >
                   <X className="w-4 h-4" strokeWidth={2} />
                 </button>
@@ -295,10 +295,10 @@ export function TaskSearchView({
             </div>
           </search>
           {embedded && (
-            <span className="hidden desktop:inline-flex items-center gap-1.5 text-[11px] text-tt-muted shrink-0 select-none">
-              <kbd className="px-1.5 py-0.5 rounded bg-tt-sidebar border border-tt-border font-mono">↑↓</kbd>
-              <kbd className="px-1.5 py-0.5 rounded bg-tt-sidebar border border-tt-border font-mono">↵</kbd>
-              <kbd className="px-1.5 py-0.5 rounded bg-tt-sidebar border border-tt-border font-mono">Esc</kbd>
+            <span className="hidden desktop:inline-flex items-center gap-1.5 text-[11px] text-muted shrink-0 select-none">
+              <kbd className="px-1.5 py-0.5 rounded bg-sidebar border border-line font-mono">↑↓</kbd>
+              <kbd className="px-1.5 py-0.5 rounded bg-sidebar border border-line font-mono">↵</kbd>
+              <kbd className="px-1.5 py-0.5 rounded bg-sidebar border border-line font-mono">Esc</kbd>
             </span>
           )}
         </div>
@@ -309,23 +309,23 @@ export function TaskSearchView({
       </div>
 
       <div className="flex-1 flex min-h-0 relative">
-        <main className="flex-1 min-w-0 flex flex-col min-h-0 bg-tt-bg desktop:bg-tt-surface">
-          <div className="flex-1 overflow-y-auto overscroll-y-contain tt-scroll-stable min-h-0 px-3 sm:px-5 pt-2 pb-20 desktop:pb-6">
+        <main className="flex-1 min-w-0 flex flex-col min-h-0 bg-canvas desktop:bg-surface">
+          <div className="flex-1 overflow-y-auto overscroll-y-contain scroll-stable min-h-0 px-3 sm:px-5 pt-2 pb-20 desktop:pb-6">
             <div className="max-w-3xl mx-auto w-full space-y-2" data-testid="search-results">
               {!hasQuery && !trimmedDeferred ? (
-                <p className="text-sm text-tt-muted px-4 py-10 text-center">
+                <p className="text-sm text-muted px-4 py-10 text-center">
                   Search by title or notes
                 </p>
               ) : trimmedDeferred && totalMatches === 0 ? (
-                <p className="text-sm text-tt-muted px-4 py-10 text-center">
+                <p className="text-sm text-muted px-4 py-10 text-center">
                   No tasks matching &ldquo;{trimmedDeferred}&rdquo;
                 </p>
               ) : (
                 <>
                   {results.active.length > 0 && (
                     <div>
-                      <div className="px-3 sm:px-4 py-2 flex items-center gap-1.5 bg-tt-bg desktop:bg-tt-surface">
-                        <span className="text-[20px] desktop:text-[16px] font-bold text-tt-text">Tasks</span>
+                      <div className="px-3 sm:px-4 py-2 flex items-center gap-1.5 bg-canvas desktop:bg-surface">
+                        <span className="text-[20px] desktop:text-[16px] font-bold text-ink">Tasks</span>
                       </div>
                       {results.active.map((item, idx) => renderRow(item, idx))}
                     </div>

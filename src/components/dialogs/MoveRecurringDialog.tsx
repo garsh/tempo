@@ -152,22 +152,22 @@ export function MoveRecurringDialog({
       ref={dialogRef}
       aria-labelledby={headingId}
       {...({ closedby: 'any' } as Record<string, string>)}
-      className="m-auto p-0 w-[min(calc(100dvw-2rem),32rem)] compact-landscape:w-[min(calc(100dvw-2rem),40rem)] max-w-none max-h-[calc(100dvh-1.5rem)] bg-tt-elevated border border-tt-border rounded-3xl shadow-2xl text-tt-text overflow-y-auto"
+      className="m-auto p-0 w-[min(calc(100dvw-2rem),32rem)] compact-landscape:w-[min(calc(100dvw-2rem),40rem)] max-w-none max-h-[calc(100dvh-1.5rem)] bg-elevated border border-line rounded-3xl shadow-2xl text-ink overflow-y-auto"
     >
       {task && analysis && fromDate && toDate && (
         <div className="p-6 sm:p-7 compact-landscape:p-4 space-y-5 compact-landscape:space-y-3">
           {/* Header */}
-          <div className="flex items-center justify-between pb-4 compact-landscape:pb-2.5 border-b border-tt-border">
+          <div className="flex items-center justify-between pb-4 compact-landscape:pb-2.5 border-b border-line">
             <div className="flex items-center gap-3.5 min-w-0">
-              <div className="p-3 rounded-2xl bg-tt-blue/15 text-tt-blue shrink-0">
+              <div className="p-3 rounded-2xl bg-accent/15 text-accent shrink-0">
                 <RefreshCw className="w-6 h-6" />
               </div>
               <div className="min-w-0">
-                <h2 id={headingId} className="text-xl sm:text-2xl font-bold text-tt-text truncate">
+                <h2 id={headingId} className="text-xl sm:text-2xl font-bold text-ink truncate">
                   Move Recurring Task
                 </h2>
                 <p
-                  className="text-sm sm:text-base text-tt-secondary font-medium truncate"
+                  className="text-sm sm:text-base text-secondary font-medium truncate"
                   title={task.title}
                 >
                   {task.title}
@@ -179,28 +179,28 @@ export function MoveRecurringDialog({
               onClick={handleCancel}
               disabled={isApplying}
               aria-label="Close dialog"
-              className="p-2 rounded-xl text-tt-secondary hover:text-tt-text hover:bg-tt-hover transition-colors cursor-pointer disabled:opacity-50"
+              className="p-2 rounded-xl text-secondary hover:text-ink hover:bg-hover transition-colors cursor-pointer disabled:opacity-50"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
 
           {/* Date transition strip */}
-          <div className="flex items-center justify-between px-4 py-3 rounded-2xl bg-tt-sidebar border border-tt-border">
+          <div className="flex items-center justify-between px-4 py-3 rounded-2xl bg-sidebar border border-line">
             <div className="text-center flex-1 min-w-0">
-              <span className="block text-[11px] uppercase font-bold text-tt-muted tracking-wider mb-0.5">
+              <span className="block text-[11px] uppercase font-bold text-muted tracking-wider mb-0.5">
                 From
               </span>
-              <span className="text-base sm:text-lg font-bold text-tt-text block truncate">
+              <span className="text-base sm:text-lg font-bold text-ink block truncate">
                 {fromLabel}
               </span>
             </div>
-            <ArrowRight className="w-5 h-5 text-tt-muted mx-3 shrink-0" />
+            <ArrowRight className="w-5 h-5 text-muted mx-3 shrink-0" />
             <div className="text-center flex-1 min-w-0">
-              <span className="block text-[11px] uppercase font-bold text-tt-muted tracking-wider mb-0.5">
+              <span className="block text-[11px] uppercase font-bold text-muted tracking-wider mb-0.5">
                 To
               </span>
-              <span className="text-base sm:text-lg font-bold text-tt-blue block truncate">
+              <span className="text-base sm:text-lg font-bold text-accent block truncate">
                 {toLabel}
               </span>
             </div>
@@ -213,16 +213,16 @@ export function MoveRecurringDialog({
               disabled={isApplying || (analysis.isCompletedOccurrence && !analysis.canMoveCompletedOccurrence)}
               onClick={() => void handleChoose(onMoveOccurrence)}
               data-testid="move-occurrence-only-btn"
-              className="w-full text-left flex items-start gap-3.5 p-4 rounded-2xl border border-tt-border bg-tt-surface hover:bg-tt-hover hover:border-tt-blue/50 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full text-left flex items-start gap-3.5 p-4 rounded-2xl border border-line bg-surface hover:bg-hover hover:border-accent/50 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <div className="p-2.5 rounded-xl bg-amber-500/15 text-amber-500 shrink-0 mt-0.5">
                 <Calendar className="w-5 h-5" />
               </div>
               <div className="min-w-0 flex-1 space-y-1">
-                <div className="text-base sm:text-lg font-bold text-tt-text">
+                <div className="text-base sm:text-lg font-bold text-ink">
                   {analysis.isCompletedOccurrence ? 'Move this completion' : 'Only this occurrence'}
                 </div>
-                <p className="text-sm text-tt-secondary leading-snug">
+                <p className="text-sm text-secondary leading-snug">
                   {analysis.isCompletedOccurrence
                     ? analysis.canMoveCompletedOccurrence
                       ? `Move completion from ${fromLabel} to ${toLabel}. Repeats stay ${analysis.currentScheduleLabel}.`
@@ -235,7 +235,7 @@ export function MoveRecurringDialog({
                   </p>
                 )}
                 {textChanged && (
-                  <p className="text-xs text-tt-muted">
+                  <p className="text-xs text-muted">
                     Title and notes changes will apply to the recurring task.
                   </p>
                 )}
@@ -247,22 +247,22 @@ export function MoveRecurringDialog({
               disabled={isApplying}
               onClick={() => void handleChoose(onMoveSeries)}
               data-testid="move-recurring-series-btn"
-              className="w-full text-left flex items-start gap-3.5 p-4 rounded-2xl border border-tt-border bg-tt-surface hover:bg-tt-hover hover:border-tt-blue/50 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full text-left flex items-start gap-3.5 p-4 rounded-2xl border border-line bg-surface hover:bg-hover hover:border-accent/50 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <div className="p-2.5 rounded-xl bg-tt-blue/15 text-tt-blue shrink-0 mt-0.5">
+              <div className="p-2.5 rounded-xl bg-accent/15 text-accent shrink-0 mt-0.5">
                 <CalendarClock className="w-5 h-5" />
               </div>
               <div className="min-w-0 flex-1 space-y-1">
-                <div className="text-base sm:text-lg font-bold text-tt-text">
+                <div className="text-base sm:text-lg font-bold text-ink">
                   Move recurring task
                 </div>
-                <p className="text-sm text-tt-secondary leading-snug">
+                <p className="text-sm text-secondary leading-snug">
                   {analysis.isDaily
                     ? `Start daily schedule on ${toLabel}. Past occurrences stay in history.`
                     : `Change schedule to ${analysis.nextScheduleLabel}, starting ${toLabel}. Past occurrences stay in history.`}
                 </p>
                 {analysis.endDateExtendedTo && (
-                  <p className="text-xs font-medium text-tt-blue">
+                  <p className="text-xs font-medium text-accent">
                     End date extends to {analysis.endDateExtendedTo}.
                   </p>
                 )}
@@ -271,14 +271,14 @@ export function MoveRecurringDialog({
           </div>
 
           {/* Footer */}
-          <div className="flex items-center justify-end pt-3 border-t border-tt-border">
+          <div className="flex items-center justify-end pt-3 border-t border-line">
             <button
               ref={cancelBtnRef}
               type="button"
               autoFocus
               disabled={isApplying}
               onClick={handleCancel}
-              className="px-5 py-2.5 text-base font-semibold text-tt-secondary hover:text-tt-text hover:bg-tt-hover rounded-2xl transition-colors cursor-pointer disabled:opacity-50"
+              className="px-5 py-2.5 text-base font-semibold text-secondary hover:text-ink hover:bg-hover rounded-2xl transition-colors cursor-pointer disabled:opacity-50"
             >
               Cancel
             </button>

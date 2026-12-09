@@ -98,7 +98,7 @@ type Status = { type: 'success' | 'error'; message: string } | null;
 /**
  * Mount fresh per open (App keys it) so the page stack + banner reset each time.
  *
- * TickTick-style Settings: a full page on phones (← Settings, grouped white cards on
+ * Settings: a full page on phones (← Settings, grouped white cards on
  * the gray page), a centered panel on desktop. Sub-pages hold every setting that used
  * to live in the old Settings & Sync modal.
  */
@@ -166,7 +166,7 @@ export function SettingsPage(props: SettingsPageProps) {
     <div
       role="status"
       className={`mx-4 mb-4 p-3 rounded-xl flex items-start gap-2.5 text-[13px] ${
-        status.type === 'success' ? 'bg-tt-success/10 text-tt-success-text' : 'bg-tt-overdue/10 text-tt-overdue'
+        status.type === 'success' ? 'bg-success/10 text-success-text' : 'bg-overdue/10 text-overdue'
       }`}
     >
       {status.type === 'success' ? (
@@ -183,13 +183,13 @@ export function SettingsPage(props: SettingsPageProps) {
       { id: 'general', icon: <GeneralIcon />, label: 'Preferences' },
       { id: 'account', icon: <AccountIcon />, label: 'Account' },
       { id: 'backup', icon: <ExportIcon />, label: 'Backup' },
-      { id: 'advanced', icon: <Wrench className="w-5 h-5 text-tt-icon-amber" />, label: 'Advanced' },
-      { id: 'shortcuts', icon: <Keyboard className="w-5 h-5 text-tt-blue" />, label: 'Keyboard shortcuts' },
+      { id: 'advanced', icon: <Wrench className="w-5 h-5 text-icon-amber" />, label: 'Advanced' },
+      { id: 'shortcuts', icon: <Keyboard className="w-5 h-5 text-accent" />, label: 'Keyboard shortcuts' },
     ];
 
     return (
       <div
-        className="fixed inset-0 z-[55] bg-tt-scrim flex items-center justify-center p-4 compact-landscape:p-0"
+        className="fixed inset-0 z-[55] bg-scrim flex items-center justify-center p-4 compact-landscape:p-0"
         onClick={(e) => e.target === e.currentTarget && onClose()}
         data-testid="settings-page"
         data-settings-page={activePage}
@@ -199,15 +199,15 @@ export function SettingsPage(props: SettingsPageProps) {
           role="dialog"
           aria-modal="true"
           aria-label={TITLES[activePage]}
-          className="w-full max-w-[820px] h-[min(680px,86dvh)] rounded-2xl shadow-2xl border border-tt-border bg-tt-bg flex flex-col overflow-hidden compact-landscape:max-w-none compact-landscape:h-full compact-landscape:rounded-none compact-landscape:border-0 compact-landscape:pt-[env(safe-area-inset-top)] tt-safe-x"
+          className="w-full max-w-[820px] h-[min(680px,86dvh)] rounded-2xl shadow-2xl border border-line bg-canvas flex flex-col overflow-hidden compact-landscape:max-w-none compact-landscape:h-full compact-landscape:rounded-none compact-landscape:border-0 compact-landscape:pt-[env(safe-area-inset-top)] safe-x"
         >
-          <header className="shrink-0 h-14 compact-landscape:h-12 px-5 border-b border-tt-border bg-tt-surface flex items-center justify-between">
-            <h1 className="text-[19px] font-bold text-tt-text">Settings</h1>
+          <header className="shrink-0 h-14 compact-landscape:h-12 px-5 border-b border-line bg-surface flex items-center justify-between">
+            <h1 className="text-[19px] font-bold text-ink">Settings</h1>
             <button
               type="button"
               onClick={onClose}
               aria-label="Close settings"
-              className="w-9 h-9 flex items-center justify-center rounded-lg text-tt-secondary hover:text-tt-text hover:bg-tt-hover transition-colors cursor-pointer"
+              className="w-9 h-9 flex items-center justify-center rounded-lg text-secondary hover:text-ink hover:bg-hover transition-colors cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -216,7 +216,7 @@ export function SettingsPage(props: SettingsPageProps) {
           <div className="flex-1 min-h-0 flex overflow-hidden">
             <nav
               aria-label="Settings categories"
-              className="w-[220px] compact-landscape:w-[190px] shrink-0 border-r border-tt-border bg-tt-sidebar overflow-y-auto p-2.5 space-y-1"
+              className="w-[220px] compact-landscape:w-[190px] shrink-0 border-r border-line bg-sidebar overflow-y-auto p-2.5 space-y-1"
             >
               {navItems.map((item) => {
                 const selected = activePage === item.id;
@@ -228,8 +228,8 @@ export function SettingsPage(props: SettingsPageProps) {
                     aria-current={selected ? 'page' : undefined}
                     className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-[14px] text-left transition-colors cursor-pointer ${
                       selected
-                        ? 'bg-tt-blue-soft text-tt-blue dark:text-blue-300 font-semibold'
-                        : 'text-tt-text hover:bg-tt-hover font-medium'
+                        ? 'bg-accent-soft text-accent dark:text-blue-300 font-semibold'
+                        : 'text-ink hover:bg-hover font-medium'
                     }`}
                   >
                     <span className="w-5 h-5 shrink-0 flex items-center justify-center">{item.icon}</span>
@@ -240,7 +240,7 @@ export function SettingsPage(props: SettingsPageProps) {
             </nav>
 
             <div
-              className="flex-1 min-w-0 overflow-y-auto tt-scroll-stable py-4 compact-landscape:py-2.5"
+              className="flex-1 min-w-0 overflow-y-auto scroll-stable py-4 compact-landscape:py-2.5"
               style={{ paddingBottom: 'max(24px, env(safe-area-inset-bottom))' }}
             >
               {statusBanner}
@@ -254,7 +254,7 @@ export function SettingsPage(props: SettingsPageProps) {
 
   return (
     <div
-      className="fixed inset-0 z-[55] bg-tt-bg flex flex-col"
+      className="fixed inset-0 z-[55] bg-canvas flex flex-col"
       onClick={(e) => e.target === e.currentTarget && onClose()}
       data-testid="settings-page"
       data-settings-page={activePage}
@@ -264,7 +264,7 @@ export function SettingsPage(props: SettingsPageProps) {
         role="dialog"
         aria-modal="true"
         aria-label={TITLES[activePage]}
-        className="h-full w-full bg-tt-bg flex flex-col overflow-hidden"
+        className="h-full w-full bg-canvas flex flex-col overflow-hidden"
         style={{ paddingTop: 'env(safe-area-inset-top)' }}
       >
         <SettingsHeader title={TITLES[activePage]} onBack={back} backLabel={activePage === 'root' ? 'Close settings' : 'Back'} />
@@ -290,10 +290,10 @@ function RootPage({ go }: SettingsPageProps & { go: (p: SettingsPageId) => void 
         <NavRow icon={<ExportIcon />} label="Backup" onClick={() => go('backup')} />
       </Card>
       <Card>
-        <NavRow icon={<Wrench className="w-5 h-5 text-tt-icon-amber" />} label="Advanced" onClick={() => go('advanced')} />
+        <NavRow icon={<Wrench className="w-5 h-5 text-icon-amber" />} label="Advanced" onClick={() => go('advanced')} />
       </Card>
       <Card>
-        <NavRow icon={<Keyboard className="w-5 h-5 text-tt-blue" />} label="Keyboard shortcuts" onClick={() => go('shortcuts')} />
+        <NavRow icon={<Keyboard className="w-5 h-5 text-accent" />} label="Keyboard shortcuts" onClick={() => go('shortcuts')} />
       </Card>
     </>
   );
@@ -303,15 +303,15 @@ function RootPage({ go }: SettingsPageProps & { go: (p: SettingsPageId) => void 
 
 const ACCOUNT_ACTION_BTN =
   'w-full h-12 desktop:h-11 rounded-xl text-[17px] desktop:text-[15px] flex items-center justify-center transition-colors cursor-pointer';
-const ACCOUNT_PRIMARY_BTN = `${ACCOUNT_ACTION_BTN} bg-tt-blue hover:bg-tt-blue-hover disabled:opacity-60 text-white font-semibold`;
-const ACCOUNT_SECONDARY_BTN = `${ACCOUNT_ACTION_BTN} bg-tt-elevated hover:bg-tt-hover text-tt-text border border-tt-border font-medium`;
+const ACCOUNT_PRIMARY_BTN = `${ACCOUNT_ACTION_BTN} bg-accent hover:bg-accent-hover disabled:opacity-60 text-white font-semibold`;
+const ACCOUNT_SECONDARY_BTN = `${ACCOUNT_ACTION_BTN} bg-elevated hover:bg-hover text-ink border border-line font-medium`;
 const ACCOUNT_ACTION_ICON = 'w-5 h-5 desktop:w-4 desktop:h-4';
 
 const ADVANCED_ACTION_BTN =
   'w-full min-h-[48px] desktop:min-h-[42px] px-4 py-2.5 rounded-xl text-[17px] desktop:text-[15px] font-medium flex items-center justify-center gap-2 border transition-colors cursor-pointer';
-const ADVANCED_NEUTRAL_BTN = `${ADVANCED_ACTION_BTN} bg-tt-bg hover:bg-tt-hover active:bg-tt-hover dark:bg-white/[0.06] dark:hover:bg-white/[0.1] border-tt-border text-tt-text`;
-const ADVANCED_DANGER_BTN = `${ADVANCED_ACTION_BTN} bg-tt-overdue/10 hover:bg-tt-overdue/15 active:bg-tt-overdue/20 border-tt-overdue/30 text-tt-overdue`;
-const ADVANCED_MUTED_BTN = `${ADVANCED_ACTION_BTN} bg-tt-bg/60 dark:bg-white/[0.03] border-tt-border/80 text-tt-muted`;
+const ADVANCED_NEUTRAL_BTN = `${ADVANCED_ACTION_BTN} bg-canvas hover:bg-hover active:bg-hover dark:bg-white/[0.06] dark:hover:bg-white/[0.1] border-line text-ink`;
+const ADVANCED_DANGER_BTN = `${ADVANCED_ACTION_BTN} bg-overdue/10 hover:bg-overdue/15 active:bg-overdue/20 border-overdue/30 text-overdue`;
+const ADVANCED_MUTED_BTN = `${ADVANCED_ACTION_BTN} bg-canvas/60 dark:bg-white/[0.03] border-line/80 text-muted`;
 
 function AccountPage({
   syncStatus,
@@ -396,12 +396,12 @@ function AccountPage({
   const setupRequiredCard = !hasActiveClientId && (
     <Card className="p-4 space-y-2 border border-amber-500/30 bg-amber-500/5 mb-3">
       <div className="flex items-start gap-2.5">
-        <Key className="w-4 h-4 text-tt-warning-text shrink-0 mt-0.5" />
-        <div className="text-[13px] text-tt-text font-medium">Google Sign-In Setup Required</div>
+        <Key className="w-4 h-4 text-warning-text shrink-0 mt-0.5" />
+        <div className="text-[13px] text-ink font-medium">Google Sign-In Setup Required</div>
       </div>
-      <p className="text-[12px] text-tt-secondary leading-relaxed">
+      <p className="text-[12px] text-secondary leading-relaxed">
         To let users sign in with their Gmail accounts, Tempo needs an OAuth Client ID configured for this app.
-        Set <code className="text-tt-text px-1 py-0.5 bg-tt-input rounded">VITE_GOOGLE_CLIENT_ID</code> in the build environment.
+        Set <code className="text-ink px-1 py-0.5 bg-field rounded">VITE_GOOGLE_CLIENT_ID</code> in the build environment.
       </p>
     </Card>
   );
@@ -434,7 +434,7 @@ function AccountPage({
           </button>
         </div>
 
-        <div className="px-5 space-y-3 text-[16px] desktop:text-[15px] leading-relaxed text-tt-text">
+        <div className="px-5 space-y-3 text-[16px] desktop:text-[15px] leading-relaxed text-ink">
           <p>
             Signing in with Google backs up your tasks and preferences to a private file in your Google Drive, keeping them accessible and in sync across your devices. Only you have access to this file, and Tempo cannot see any of your other Google Drive files.
           </p>
@@ -450,8 +450,8 @@ function AccountPage({
     <>
       <div className="flex flex-col items-center text-center pt-2 pb-6 px-4">
         <Avatar account={syncStatus.account} size={74} />
-        <div className="mt-3 text-[19px] font-bold text-tt-text">{syncStatus.account?.email}</div>
-        <div className="mt-1.5 inline-flex flex-wrap items-center justify-center gap-1.5 text-[15px] desktop:text-[14px] text-tt-secondary">
+        <div className="mt-3 text-[19px] font-bold text-ink">{syncStatus.account?.email}</div>
+        <div className="mt-1.5 inline-flex flex-wrap items-center justify-center gap-1.5 text-[15px] desktop:text-[14px] text-secondary">
           <Clock className="w-[18px] h-[18px] desktop:w-4 desktop:h-4 shrink-0" />
           <span>Last synced: {lastSynced}</span>
         </div>
@@ -462,7 +462,7 @@ function AccountPage({
       {syncStatus.lastError && !isSyncing && !suppressLastErrorBanner && (
         <div
           role="alert"
-          className="mx-4 mb-4 p-3 rounded-xl flex items-start gap-2.5 text-[13px] border border-tt-overdue/30 bg-tt-overdue/10 text-tt-overdue"
+          className="mx-4 mb-4 p-3 rounded-xl flex items-start gap-2.5 text-[13px] border border-overdue/30 bg-overdue/10 text-overdue"
         >
           <AlertCircle className="w-4 h-4 shrink-0 mt-px" />
           <span className="flex-1 break-words">Last sync failed: {syncStatus.lastError}</span>
@@ -472,7 +472,7 @@ function AccountPage({
       {syncStatus.authPrompt && !syncStatus.lastError && !isSyncing && !suppressLastErrorBanner && (
         <div
           role="status"
-          className="mx-4 mb-4 p-3 rounded-xl flex items-start gap-2.5 text-[13px] border border-amber-500/30 bg-amber-500/10 text-tt-warning-text"
+          className="mx-4 mb-4 p-3 rounded-xl flex items-start gap-2.5 text-[13px] border border-amber-500/30 bg-amber-500/10 text-warning-text"
         >
           <AlertCircle className="w-4 h-4 shrink-0 mt-px" />
           <span className="flex-1 break-words">
@@ -510,7 +510,7 @@ function AccountPage({
           onClick={() => setConfirmSignOut(true)}
           className={`${ACCOUNT_SECONDARY_BTN} gap-2`}
         >
-          <LogOut className={`${ACCOUNT_ACTION_ICON} text-tt-secondary`} />
+          <LogOut className={`${ACCOUNT_ACTION_ICON} text-secondary`} />
           <span>Sign out on this device</span>
         </button>
       </div>
@@ -576,7 +576,7 @@ function PreferencesSections({ showHeading = true }: { showHeading?: boolean } =
   return (
     <>
       {showHeading && <SectionLabel>Preferences</SectionLabel>}
-      <Card className="divide-y divide-tt-border/50">
+      <Card className="divide-y divide-line/50">
         <SelectRow
           label="Theme"
           value={prefs.theme}
@@ -608,20 +608,20 @@ function PreferencesSections({ showHeading = true }: { showHeading?: boolean } =
 
 function ShortcutsPage() {
   return (
-    <Card className="divide-y divide-tt-border/50">
-      <p className="px-4 py-3.5 text-[18px] desktop:text-[15px] leading-relaxed text-tt-secondary">
+    <Card className="divide-y divide-line/50">
+      <p className="px-4 py-3.5 text-[18px] desktop:text-[15px] leading-relaxed text-secondary">
         Shortcuts work while viewing your tasks (when no dialog or Settings is open and you aren&apos;t typing in a
         field). Press{' '}
-        <kbd className="px-1.5 py-0.5 rounded bg-tt-sidebar text-tt-text font-mono text-[14px] desktop:text-[12px]">
+        <kbd className="px-1.5 py-0.5 rounded bg-sidebar text-ink font-mono text-[14px] desktop:text-[12px]">
           ?
         </kbd>{' '}
         to open this list anytime.
       </p>
-      <ul className="divide-y divide-tt-border/50">
+      <ul className="divide-y divide-line/50">
         {KEYBOARD_SHORTCUTS.map(([keys, description]) => (
           <li key={keys} className="min-h-[50px] flex items-center justify-between gap-3 pl-4 pr-[18px]">
-            <span className="text-[17px] desktop:text-[15px] text-tt-text">{description}</span>
-            <kbd className="shrink-0 px-2 py-1 rounded-lg bg-tt-sidebar text-tt-text font-mono text-[12px]">
+            <span className="text-[17px] desktop:text-[15px] text-ink">{description}</span>
+            <kbd className="shrink-0 px-2 py-1 rounded-lg bg-sidebar text-ink font-mono text-[12px]">
               {keys}
             </kbd>
           </li>
@@ -648,7 +648,7 @@ function FileRow({
 }) {
   return (
     <label
-      className={`${ADVANCED_NEUTRAL_BTN} focus-within:ring-2 focus-within:ring-tt-blue ${
+      className={`${ADVANCED_NEUTRAL_BTN} focus-within:ring-2 focus-within:ring-accent ${
         disabled ? 'opacity-50 pointer-events-none' : ''
       }`}
     >
@@ -865,7 +865,7 @@ function DataDiagnosticsPage({
     return (
       <>
         <p>
-          File: <strong className="text-tt-text">{fileName}</strong> ({formatByteSize(fileSize)}
+          File: <strong className="text-ink">{fileName}</strong> ({formatByteSize(fileSize)}
           {exportedText ? `, exported ${exportedText}` : ''}).
         </p>
         <ul className="list-disc pl-4 space-y-1">
@@ -942,7 +942,7 @@ function DataDiagnosticsPage({
       <>
         <p>
           This will permanently delete Tempo&apos;s backup file from Google Drive (
-          <strong className="text-tt-text">{syncStatus.account.email}</strong>) and sign out on this device.
+          <strong className="text-ink">{syncStatus.account.email}</strong>) and sign out on this device.
         </p>
         <p>
           <strong>This device:</strong> Your local tasks will stay on this device, and syncing will stop here. (You
@@ -961,7 +961,7 @@ function DataDiagnosticsPage({
       {busyLabel && (
         <div
           role="status"
-          className="mx-4 mb-4 p-3 rounded-xl flex items-center gap-2.5 text-[13px] bg-tt-blue/10 text-tt-blue"
+          className="mx-4 mb-4 p-3 rounded-xl flex items-center gap-2.5 text-[13px] bg-accent/10 text-accent"
         >
           <RefreshCw className="w-4 h-4 shrink-0 animate-spin" />
           <span className="flex-1">{busyLabel}</span>
@@ -970,7 +970,7 @@ function DataDiagnosticsPage({
       {section === 'backup' && (
         <>
           <Card className="p-4 space-y-3">
-            <p className="text-[18px] desktop:text-[15px] leading-relaxed text-tt-secondary">
+            <p className="text-[18px] desktop:text-[15px] leading-relaxed text-secondary">
               Exports your active tasks and preferences. Restoring a JSON backup merges with your current tasks and preferences after confirmation.
             </p>
             <div className="space-y-2.5">
@@ -1008,44 +1008,44 @@ function DataDiagnosticsPage({
         <>
           <SectionLabel>Software Version</SectionLabel>
           <Card>
-            <div className="px-4 py-3 text-[18px] desktop:text-[15px] font-mono text-tt-text">Build {BUILD_ID}</div>
+            <div className="px-4 py-3 text-[18px] desktop:text-[15px] font-mono text-ink">Build {BUILD_ID}</div>
           </Card>
           <SectionLabel>Task Counts</SectionLabel>
           <Card>
             <dl className="grid grid-cols-2 gap-x-4 gap-y-2 px-4 py-3 text-[18px] desktop:text-[15px]">
               <div className="flex items-center justify-between gap-2">
-                <dt className="text-tt-secondary">Dated</dt>
-                <dd className="font-medium text-tt-text tabular-nums">{diag.counts.datedOneTimeTasks}</dd>
+                <dt className="text-secondary">Dated</dt>
+                <dd className="font-medium text-ink tabular-nums">{diag.counts.datedOneTimeTasks}</dd>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <dt className="text-tt-secondary">Fixed interval</dt>
-                <dd className="font-medium text-tt-text tabular-nums">{diag.counts.fixedRecurringTasks}</dd>
+                <dt className="text-secondary">Fixed interval</dt>
+                <dd className="font-medium text-ink tabular-nums">{diag.counts.fixedRecurringTasks}</dd>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <dt className="text-tt-secondary">Undated</dt>
-                <dd className="font-medium text-tt-text tabular-nums">{diag.counts.undatedOneTimeTasks}</dd>
+                <dt className="text-secondary">Undated</dt>
+                <dd className="font-medium text-ink tabular-nums">{diag.counts.undatedOneTimeTasks}</dd>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <dt className="text-tt-secondary">Approximate</dt>
-                <dd className="font-medium text-tt-text tabular-nums">{diag.counts.approximateTasks}</dd>
+                <dt className="text-secondary">Approximate</dt>
+                <dd className="font-medium text-ink tabular-nums">{diag.counts.approximateTasks}</dd>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <dt className="text-tt-secondary">Completed</dt>
-                <dd className="font-medium text-tt-text tabular-nums">{diag.counts.completedTasks}</dd>
+                <dt className="text-secondary">Completed</dt>
+                <dd className="font-medium text-ink tabular-nums">{diag.counts.completedTasks}</dd>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <dt className="text-tt-secondary">Time of year</dt>
-                <dd className="font-medium text-tt-text tabular-nums">{diag.counts.annualWindowTasks}</dd>
+                <dt className="text-secondary">Time of year</dt>
+                <dd className="font-medium text-ink tabular-nums">{diag.counts.annualWindowTasks}</dd>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <dt className="text-tt-secondary">Tombstones</dt>
-                <dd className="font-medium text-tt-text tabular-nums">{diag.counts.tombstonedTasks}</dd>
+                <dt className="text-secondary">Tombstones</dt>
+                <dd className="font-medium text-ink tabular-nums">{diag.counts.tombstonedTasks}</dd>
               </div>
             </dl>
           </Card>
           <SectionLabel>Diagnostic Report</SectionLabel>
           <Card className="p-4 space-y-3">
-            <p className="text-[18px] desktop:text-[15px] leading-relaxed text-tt-secondary">
+            <p className="text-[18px] desktop:text-[15px] leading-relaxed text-secondary">
               Copies a JSON troubleshooting summary to your clipboard with the app version, task counts, sync status,
               and recent app events. Recent events may include short task title snippets, but no OAuth tokens or Google
               account email.
@@ -1055,15 +1055,15 @@ function DataDiagnosticsPage({
               onClick={() => !busyLabel && void handleCopyDiagnostics()}
               className={ADVANCED_NEUTRAL_BTN}
             >
-              <Copy className="w-[18px] h-[18px] text-tt-secondary shrink-0" strokeWidth={1.8} />
+              <Copy className="w-[18px] h-[18px] text-secondary shrink-0" strokeWidth={1.8} />
               <span>Copy Diagnostics Report</span>
             </button>
           </Card>
           <SectionLabel>Data</SectionLabel>
-          <Card className="divide-y divide-tt-border">
+          <Card className="divide-y divide-line">
             <div className="p-4 space-y-3">
-              <p className="text-[18px] desktop:text-[15px] leading-relaxed text-tt-secondary">
-                <strong className="font-medium text-tt-text">Clear all current data</strong> permanently removes all
+              <p className="text-[18px] desktop:text-[15px] leading-relaxed text-secondary">
+                <strong className="font-medium text-ink">Clear all current data</strong> permanently removes all
                 tasks and deleted-task records from this device without creating deletion markers. It does not change
                 your Google Drive backup or other signed-in devices. If you are signed in to Google Drive, your
                 backed-up tasks will be downloaded back onto this device on the next sync. Sign out first if you want
@@ -1079,8 +1079,8 @@ function DataDiagnosticsPage({
               </button>
             </div>
             <div className="p-4 space-y-3">
-              <p className="text-[18px] desktop:text-[15px] leading-relaxed text-tt-secondary">
-                <strong className="font-medium text-tt-text">Delete Google Drive backup</strong> permanently deletes
+              <p className="text-[18px] desktop:text-[15px] leading-relaxed text-secondary">
+                <strong className="font-medium text-ink">Delete Google Drive backup</strong> permanently deletes
                 Tempo&apos;s backup file from your Google Drive and signs you out on this device, while keeping your
                 local tasks here. Sign out on all other signed-in devices first; otherwise, another signed-in device
                 will re-upload its tasks to Google Drive the next time it syncs.
@@ -1098,7 +1098,7 @@ function DataDiagnosticsPage({
           <SectionLabel>Sample Tasks</SectionLabel>
           <Card>
             <div data-tempo-sample-tasks="1" className="p-4 space-y-3">
-              <p className="text-[18px] desktop:text-[15px] leading-relaxed text-tt-secondary">
+              <p className="text-[18px] desktop:text-[15px] leading-relaxed text-secondary">
                 Sample tasks help you explore the app. Clearing sample tasks removes only the sample tasks, even if they were edited. Any tasks you added will remain.
               </p>
               <div className="space-y-2.5">
@@ -1110,7 +1110,7 @@ function DataDiagnosticsPage({
                   }
                   className={ADVANCED_NEUTRAL_BTN}
                 >
-                  <Sparkles className="w-5 h-5 text-tt-blue shrink-0" />
+                  <Sparkles className="w-5 h-5 text-accent shrink-0" />
                   <span>Load sample tasks</span>
                 </button>
                 <button

@@ -73,9 +73,9 @@ interface TaskCardProps {
 }
 
 function dueTextClass(urgency: string): string {
-  if (urgency === 'overdue') return 'text-tt-overdue';
-  if (urgency === 'due_today') return 'text-tt-blue';
-  return 'text-tt-secondary';
+  if (urgency === 'overdue') return 'text-overdue';
+  if (urgency === 'due_today') return 'text-accent';
+  return 'text-secondary';
 }
 
 function formatRowDue(dueAt: string | null | undefined, urgency: TaskUrgency): string | null {
@@ -93,7 +93,7 @@ function renderHighlighted(text: string, tokens?: string[]) {
   if (segments.length === 1 && !segments[0].highlighted) return text;
   return segments.map((seg, idx) =>
     seg.highlighted ? (
-      <mark key={idx} className="tt-search-mark">
+      <mark key={idx} className="search-mark">
         {seg.text}
       </mark>
     ) : (
@@ -145,7 +145,7 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
     : isCompleted(task);
   const canSkip = fixedRecurring && !completed && !!onRequestSkipOccurrence;
   const urgency = getTaskUrgency(task.dueAt);
-  const borderColor = 'var(--tt-pri-none, #c7c7cc)';
+  const borderColor = 'var(--priority-none, #c7c7cc)';
   const dueLabel = windowPeriodic ? null : formatRowDue(task.dueAt, urgency);
 
   useEffect(() => {
@@ -511,9 +511,9 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
               ? { WebkitTouchCallout: 'none' }
               : undefined
       }
-      className={`group relative overflow-hidden border-b border-tt-border/80 cursor-pointer ${
+      className={`group relative overflow-hidden border-b border-line/80 cursor-pointer ${
         isDragging
-          ? 'z-20 bg-tt-elevated/45 backdrop-blur-[1px] shadow-md ring-2 ring-tt-blue/60 rounded-xl opacity-60 select-none'
+          ? 'z-20 bg-elevated/45 backdrop-blur-[1px] shadow-md ring-2 ring-accent/60 rounded-xl opacity-60 select-none'
           : `transition-colors ${reorderEnabled || isDragActive ? 'select-none' : ''}`
       }`}
     >
@@ -521,7 +521,7 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
       <div
         ref={drawerRef}
         data-testid="task-action-drawer"
-        className={`absolute right-0 inset-y-0 flex items-center justify-end px-3 gap-2 border-l border-tt-border bg-tt-elevated z-20 ${
+        className={`absolute right-0 inset-y-0 flex items-center justify-end px-3 gap-2 border-l border-line bg-elevated z-20 ${
           !isOpen && swipeOffset === 0 ? 'invisible pointer-events-none' : ''
         }`}
         style={{
@@ -605,8 +605,8 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
         style={{ touchAction: reorderTouchAction === 'none' ? 'none' : 'pan-y' }}
         className={`relative z-10 w-full flex items-start gap-3 desktop:gap-2.5 px-3 sm:px-4 ${
           selected
-            ? 'bg-tt-blue-soft'
-            : 'bg-tt-surface hover:[background-image:linear-gradient(var(--tt-hover),var(--tt-hover))]'
+            ? 'bg-accent-soft'
+            : 'bg-surface hover:[background-image:linear-gradient(var(--hover),var(--hover))]'
         } ${rowPad}`}
       >
         {reorderEnabled && (
@@ -615,7 +615,7 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
             aria-hidden="true"
             title="Drag to reorder"
             style={{ touchAction: 'none' }}
-            className="hidden hover-pointer:flex items-center justify-center -ml-2 -mr-1 w-4 h-6 shrink-0 text-tt-muted/50 group-hover:text-tt-muted opacity-0 group-hover:opacity-100 transition-opacity cursor-grab active:cursor-grabbing select-none"
+            className="hidden hover-pointer:flex items-center justify-center -ml-2 -mr-1 w-4 h-6 shrink-0 text-muted/50 group-hover:text-muted opacity-0 group-hover:opacity-100 transition-opacity cursor-grab active:cursor-grabbing select-none"
           >
             <GripVertical className="w-3.5 h-3.5" />
           </span>
@@ -630,7 +630,7 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
           onTouchStart={(e) => e.stopPropagation()}
           disabled={completed && !onUncomplete}
           title={completed ? 'Mark incomplete' : recurring ? 'Complete this occurrence' : 'Complete'}
-          className={`relative flex-shrink-0 w-[21px] h-[21px] mt-[2.5px] desktop:mt-[1px] rounded-[5px] border-[1.5px] flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tt-blue focus-visible:ring-offset-1 focus-visible:ring-offset-tt-surface after:absolute after:-inset-2 after:content-[''] ${contentOpacityClass}`}
+          className={`relative flex-shrink-0 w-[21px] h-[21px] mt-[2.5px] desktop:mt-[1px] rounded-[5px] border-[1.5px] flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:ring-offset-surface after:absolute after:-inset-2 after:content-[''] ${contentOpacityClass}`}
           style={{
             borderColor: completed || justCompleted ? '#34C759' : borderColor,
             backgroundColor: completed || justCompleted ? '#34C759' : 'transparent',
@@ -654,13 +654,13 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
             }
           }
         }}
-        className={`flex-1 min-w-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tt-blue ${contentOpacityClass}`}
+        className={`flex-1 min-w-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${contentOpacityClass}`}
       >
         <div className="flex items-center gap-2 min-w-0">
           <span
             data-testid="task-title"
             className={`text-[19px] desktop:text-[15px] leading-snug min-w-0 wrap-break-word text-pretty ${
-              completed ? 'text-tt-secondary line-through' : 'text-tt-text'
+              completed ? 'text-secondary line-through' : 'text-ink'
             }`}
           >
             {renderHighlighted(task.title, highlightTokens)}
@@ -668,7 +668,7 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
         </div>
         {subtitle && (
           <p
-            className={`mt-0.5 text-[13px] desktop:text-[12px] leading-snug text-tt-secondary ${
+            className={`mt-0.5 text-[13px] desktop:text-[12px] leading-snug text-secondary ${
               showDetails ? 'wrap-break-word text-pretty' : 'truncate'
             }`}
           >
@@ -677,7 +677,7 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
         )}
         {notesPreview && (
           <p
-            className={`mt-0.5 text-[13px] desktop:text-[12px] leading-snug text-tt-secondary ${
+            className={`mt-0.5 text-[13px] desktop:text-[12px] leading-snug text-secondary ${
               showDetails ? 'whitespace-pre-wrap wrap-break-word' : 'truncate'
             }`}
             data-testid="task-notes-preview"
@@ -705,7 +705,7 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
                   e.stopPropagation();
                   onRequestLogDate(task, e.currentTarget.getBoundingClientRect());
                 }}
-                className="w-7 h-7 flex items-center justify-center rounded-lg text-tt-secondary hover:text-amber-600 dark:hover:text-amber-400 hover:bg-tt-hover transition-colors cursor-pointer"
+                className="w-7 h-7 flex items-center justify-center rounded-lg text-secondary hover:text-amber-600 dark:hover:text-amber-400 hover:bg-hover transition-colors cursor-pointer"
               >
                 <Calendar className="w-3.5 h-3.5" />
               </button>
@@ -719,7 +719,7 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
                   e.stopPropagation();
                   onRequestChangeDate(task, e.currentTarget.getBoundingClientRect());
                 }}
-                className="w-7 h-7 flex items-center justify-center rounded-lg text-tt-secondary hover:text-amber-600 dark:hover:text-amber-400 hover:bg-tt-hover transition-colors cursor-pointer"
+                className="w-7 h-7 flex items-center justify-center rounded-lg text-secondary hover:text-amber-600 dark:hover:text-amber-400 hover:bg-hover transition-colors cursor-pointer"
               >
                 <Calendar className="w-3.5 h-3.5" />
               </button>
@@ -734,7 +734,7 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
                   e.stopPropagation();
                   onRequestSkipOccurrence?.(task);
                 }}
-                className="w-7 h-7 flex items-center justify-center rounded-lg text-tt-secondary hover:text-tt-blue hover:bg-tt-hover transition-colors cursor-pointer"
+                className="w-7 h-7 flex items-center justify-center rounded-lg text-secondary hover:text-accent hover:bg-hover transition-colors cursor-pointer"
               >
                 <SkipForward className="w-3.5 h-3.5" />
               </button>
@@ -753,7 +753,7 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
                     onDelete?.(task.id);
                   }
                 }}
-                className="w-7 h-7 flex items-center justify-center rounded-lg text-tt-secondary hover:text-tt-overdue hover:bg-tt-hover transition-colors cursor-pointer"
+                className="w-7 h-7 flex items-center justify-center rounded-lg text-secondary hover:text-overdue hover:bg-hover transition-colors cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
@@ -767,11 +767,11 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
           ) : (
             <>
               {recurring && (
-                <span title="Repeats"><RefreshCw className="w-3 h-3 text-tt-muted" /></span>
+                <span title="Repeats"><RefreshCw className="w-3 h-3 text-muted" /></span>
               )}
 
               {dueLabel && (
-                <span className={`tabular-nums font-medium ${completed ? 'text-tt-secondary' : dueTextClass(urgency)}`}>
+                <span className={`tabular-nums font-medium ${completed ? 'text-secondary' : dueTextClass(urgency)}`}>
                   {dueLabel}
                 </span>
               )}

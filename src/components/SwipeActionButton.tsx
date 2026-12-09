@@ -226,7 +226,7 @@ export const SwipeActionButton: React.FC<SwipeActionButtonProps> = ({
         onTouchCancel={endLongPress}
         onContextMenu={(e) => e.preventDefault()}
         style={{ touchAction: 'none', WebkitTouchCallout: 'none' }}
-        className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center shadow-md transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-tt-elevated select-none ${
+        className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center shadow-md transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-elevated select-none ${
           disabled
             ? 'bg-zinc-600/40 text-white/40 cursor-not-allowed opacity-40 shadow-none'
             : colorClasses

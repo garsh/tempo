@@ -117,9 +117,9 @@ function DropIndicator({ top }: { top: number }) {
       aria-hidden
       data-testid="drop-indicator"
       style={{ top }}
-      className="absolute left-3 right-3 sm:left-4 sm:right-4 -translate-y-1/2 h-0.5 bg-tt-blue rounded-full pointer-events-none z-10"
+      className="absolute left-3 right-3 sm:left-4 sm:right-4 -translate-y-1/2 h-0.5 bg-accent rounded-full pointer-events-none z-10"
     >
-      <span className="absolute -left-1 -top-[3px] w-2 h-2 rounded-full bg-tt-blue" />
+      <span className="absolute -left-1 -top-[3px] w-2 h-2 rounded-full bg-accent" />
     </div>
   );
 }

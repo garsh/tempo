@@ -321,7 +321,7 @@ describe('TaskSearchView & App Search integration', () => {
     });
     expect(view.container.querySelector('[data-testid="search-tasks-input"]')).toBeNull();
     const selectedCell = view.container.querySelector<HTMLButtonElement>('button[data-date="2026-12-04"]');
-    expect(selectedCell?.querySelector('span')?.className).toContain('bg-tt-blue');
+    expect(selectedCell?.querySelector('span')?.className).toContain('bg-accent');
     expect(view.container.textContent).toContain('Dentist appointment');
 
     // 2. Navigate to 2026-10-12 and collapse Completed, then jump from Search -> auto-expands Completed
@@ -357,7 +357,7 @@ describe('TaskSearchView & App Search integration', () => {
     expect(view.container.querySelector('[data-testid="search-tasks-input"]')).toBeNull();
     expect(
       view.container.querySelector<HTMLButtonElement>('button[data-date="2026-10-12"]')?.querySelector('span')?.className
-    ).toContain('bg-tt-blue');
+    ).toContain('bg-accent');
     expect(view.container.textContent).toContain('Dentist billing');
 
     // 3. Click undated match -> opens QuickAddSheet while remaining in Search
@@ -488,7 +488,7 @@ describe('TaskSearchView & App Search integration', () => {
     mounted.push(view.unmount);
 
     // Highlighted <mark> elements exist
-    const marks = view.container.querySelectorAll('mark.tt-search-mark');
+    const marks = view.container.querySelectorAll('mark.search-mark');
     expect(marks.length).toBeGreaterThanOrEqual(2);
 
     // Notes snippet replaced showDetails line (only one notes preview element on the row)

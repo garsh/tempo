@@ -21,7 +21,7 @@ export function Switch({
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={`relative shrink-0 w-[44px] h-[26px] rounded-full transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-        checked ? 'bg-tt-blue' : 'bg-zinc-300 dark:bg-zinc-700'
+        checked ? 'bg-accent' : 'bg-zinc-300 dark:bg-zinc-700'
       }`}
     >
       <span
@@ -60,15 +60,15 @@ export function ConfirmDialog({
       role="alertdialog"
       ariaLabel={title}
       initialFocusRef={cancelBtnRef}
-      className="m-auto p-0 w-[min(calc(100dvw-2rem),400px)] max-w-none max-h-[85dvh] overflow-y-auto rounded-2xl bg-tt-elevated text-tt-text border border-tt-border shadow-2xl"
+      className="m-auto p-0 w-[min(calc(100dvw-2rem),400px)] max-w-none max-h-[85dvh] overflow-y-auto rounded-2xl bg-elevated text-ink border border-line shadow-2xl"
     >
       <div className="p-5">
         <h2 className="text-[17px] font-bold">{title}</h2>
         {message &&
           (typeof message === 'string' ? (
-            <p className="mt-2 text-[14px] text-tt-secondary leading-relaxed">{message}</p>
+            <p className="mt-2 text-[14px] text-secondary leading-relaxed">{message}</p>
           ) : (
-            <div className="mt-2.5 text-[13.5px] text-tt-secondary leading-relaxed space-y-2.5">{message}</div>
+            <div className="mt-2.5 text-[13.5px] text-secondary leading-relaxed space-y-2.5">{message}</div>
           ))}
         <div className="mt-5 flex justify-end gap-2">
           <button
@@ -76,7 +76,7 @@ export function ConfirmDialog({
             autoFocus
             type="button"
             onClick={onCancel}
-            className="px-4 py-2 rounded-lg text-[14px] font-medium text-tt-secondary hover:bg-tt-hover cursor-pointer"
+            className="px-4 py-2 rounded-lg text-[14px] font-medium text-secondary hover:bg-hover cursor-pointer"
           >
             Cancel
           </button>
@@ -84,7 +84,7 @@ export function ConfirmDialog({
             type="button"
             onClick={onConfirm}
             className={`px-4 py-2 rounded-lg text-[14px] font-semibold text-white cursor-pointer ${
-              tone === 'primary' ? 'bg-tt-blue hover:bg-tt-blue-hover' : 'bg-tt-overdue hover:opacity-95'
+              tone === 'primary' ? 'bg-accent hover:bg-accent-hover' : 'bg-overdue hover:opacity-95'
             }`}
           >
             {confirmLabel}

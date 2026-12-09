@@ -26,9 +26,9 @@ export function getSyncAttention(
 }
 
 export function syncAttentionDotClass(attention: Exclude<NavSyncAttention, null>): string {
-  if (attention === 'error') return 'bg-tt-overdue';
-  if (attention === 'syncing') return 'bg-tt-blue animate-pulse';
-  return 'bg-tt-icon-amber';
+  if (attention === 'error') return 'bg-overdue';
+  if (attention === 'syncing') return 'bg-accent animate-pulse';
+  return 'bg-icon-amber';
 }
 
 /**
@@ -79,14 +79,14 @@ export function NavMenuButton({
       title="Menu"
       aria-haspopup="dialog"
       aria-expanded={expanded}
-      className="relative shrink-0 w-9 h-9 sm:w-10 sm:h-10 compact-landscape:w-8 compact-landscape:h-8 flex items-center justify-center rounded-lg text-tt-text hover:bg-tt-sidebar transition-colors cursor-pointer"
+      className="relative shrink-0 w-9 h-9 sm:w-10 sm:h-10 compact-landscape:w-8 compact-landscape:h-8 flex items-center justify-center rounded-lg text-ink hover:bg-sidebar transition-colors cursor-pointer"
     >
       <Menu className="w-5 h-5" strokeWidth={2} />
       {syncAttention && (
         <span
           data-testid="nav-sync-dot"
           aria-hidden="true"
-          className={`absolute top-1.5 right-1.5 w-2 h-2 rounded-full ring-2 ring-tt-bg ${syncAttentionDotClass(
+          className={`absolute top-1.5 right-1.5 w-2 h-2 rounded-full ring-2 ring-canvas ${syncAttentionDotClass(
             syncAttention
           )}`}
         />
@@ -131,10 +131,10 @@ export function NavigationDrawer({
   const syncAttention = getSyncAttention(syncPhase, syncNeedsAuth);
 
   const navBtn = (active: boolean) =>
-    `w-full flex items-center px-3 gap-2.5 h-12 rounded-xl text-[18px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tt-blue cursor-pointer ${
+    `w-full flex items-center px-3 gap-2.5 h-12 rounded-xl text-[18px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer ${
       active
-        ? 'bg-tt-blue-soft text-tt-blue dark:text-blue-300 font-semibold'
-        : 'text-tt-text hover:bg-tt-hover font-medium'
+        ? 'bg-accent-soft text-accent dark:text-blue-300 font-semibold'
+        : 'text-ink hover:bg-hover font-medium'
     }`;
 
   const destinations: ReadonlyArray<{
@@ -159,13 +159,13 @@ export function NavigationDrawer({
       ariaLabel="Navigation menu"
       testId="navigation-drawer"
       initialFocusRef={closeBtnRef}
-      className="tt-nav-drawer m-0 mr-auto h-dvh max-h-none w-[min(228px,72vw)] p-0 bg-tt-sidebar text-tt-text border-r border-tt-border shadow-2xl overflow-hidden"
+      className="nav-drawer m-0 mr-auto h-dvh max-h-none w-[min(228px,72vw)] p-0 bg-sidebar text-ink border-r border-line shadow-2xl overflow-hidden"
     >
       <div className="h-full flex flex-col select-none">
-        <div className="h-14 shrink-0 px-3.5 flex items-center justify-between gap-2 border-b border-tt-border/60">
+        <div className="h-14 shrink-0 px-3.5 flex items-center justify-between gap-2 border-b border-line/60">
           <div className="flex items-center gap-2.5 min-w-0">
             <TempoBrandIcon size={36} className="w-9 h-9 rounded-lg" />
-            <span className="text-[22px] font-bold tracking-tight text-tt-text truncate">
+            <span className="text-[22px] font-bold tracking-tight text-ink truncate">
               Tempo
             </span>
           </div>
@@ -174,7 +174,7 @@ export function NavigationDrawer({
             type="button"
             onClick={onClose}
             aria-label="Close menu"
-            className="w-9 h-9 flex items-center justify-center rounded-lg text-tt-secondary hover:text-tt-text hover:bg-tt-hover transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tt-blue cursor-pointer"
+            className="w-9 h-9 flex items-center justify-center rounded-lg text-secondary hover:text-ink hover:bg-hover transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
           >
             <X className="w-5 h-5" strokeWidth={2} />
           </button>
@@ -194,7 +194,7 @@ export function NavigationDrawer({
             </button>
           ))}
 
-          <div className="my-2 mx-1 h-px bg-tt-border/60" role="separator" />
+          <div className="my-2 mx-1 h-px bg-line/60" role="separator" />
 
           <button
             type="button"
@@ -208,7 +208,7 @@ export function NavigationDrawer({
         </nav>
 
         <div
-          className="mt-auto border-t border-tt-border/60 py-2 px-2 space-y-0.5"
+          className="mt-auto border-t border-line/60 py-2 px-2 space-y-0.5"
           style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}
         >
           {!isSignedIn && onSignIn && (
@@ -217,8 +217,8 @@ export function NavigationDrawer({
               onClick={handleAction(onSignIn)}
               className={navBtn(false)}
             >
-              <LogIn className="w-[22px] h-[22px] shrink-0 text-tt-secondary" strokeWidth={1.9} />
-              <span className="flex-1 text-left truncate text-tt-secondary">Sign in</span>
+              <LogIn className="w-[22px] h-[22px] shrink-0 text-secondary" strokeWidth={1.9} />
+              <span className="flex-1 text-left truncate text-secondary">Sign in</span>
             </button>
           )}
 
@@ -227,8 +227,8 @@ export function NavigationDrawer({
             onClick={handleAction(onUpdateApp)}
             className={navBtn(false)}
           >
-            <Download className="w-[22px] h-[22px] shrink-0 text-tt-secondary" strokeWidth={1.9} />
-            <span className="flex-1 text-left truncate text-tt-secondary">Update App</span>
+            <Download className="w-[22px] h-[22px] shrink-0 text-secondary" strokeWidth={1.9} />
+            <span className="flex-1 text-left truncate text-secondary">Update App</span>
           </button>
 
           <button
@@ -237,17 +237,17 @@ export function NavigationDrawer({
             className={navBtn(false)}
           >
             <span className="relative shrink-0">
-              <Settings className="w-[22px] h-[22px] text-tt-secondary" strokeWidth={1.9} />
+              <Settings className="w-[22px] h-[22px] text-secondary" strokeWidth={1.9} />
               {syncAttention && (
                 <span
                   aria-hidden="true"
-                  className={`absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full ring-2 ring-tt-sidebar ${syncAttentionDotClass(
+                  className={`absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full ring-2 ring-sidebar ${syncAttentionDotClass(
                     syncAttention
                   )}`}
                 />
               )}
             </span>
-            <span className="flex-1 text-left truncate text-tt-secondary">Settings</span>
+            <span className="flex-1 text-left truncate text-secondary">Settings</span>
           </button>
         </div>
       </div>

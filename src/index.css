@@ -43,57 +43,55 @@
 
 /*
  * Tempo theme — follows the OS via `prefers-color-scheme` (default LIGHT).
- * Light = TickTick Android light (ref: ticktick-refs/android/brad-inbox-empty-light.png)
- * Dark  = TickTick Android dark  (ref: ticktick-refs/android/brad-inbox-empty-dark.png)
  * Never force a scheme from a view / empty state. Settings › Appearance may pin
  * Light/Dark via <html data-theme>, which overrides the media query.
  */
 :root {
   color-scheme: light dark;
 
-  --tt-blue: #4772fa;
-  --tt-blue-hover: #3b63e6;
-  --tt-blue-soft: light-dark(#e8eefe, #18213d);
+  --accent: #4772fa;
+  --accent-hover: #3b63e6;
+  --accent-soft: light-dark(#e8eefe, #18213d);
 
-  /* App background (mobile page, TickTick light #F2F4F9) */
-  --tt-bg: light-dark(#f2f4f9, #000000);
+  /* App background (mobile page #F2F4F9, dark #000) */
+  --canvas: light-dark(#f2f4f9, #000000);
   /* Panes on desktop (list, detail) */
-  --tt-surface: light-dark(#ffffff, #0f0f10);
+  --surface: light-dark(#ffffff, #0f0f10);
   /* Modals, popovers, sheets, cards */
-  --tt-elevated: light-dark(#ffffff, #1c1c1e);
-  --tt-sidebar: light-dark(#f5f5f7, #161617);
-  --tt-rail: light-dark(#2c2c2e, #0a0a0a);
-  --tt-border: light-dark(#e8e8ed, #2a2a2d);
-  --tt-input: light-dark(#eef0f5, #1c1c1e);
-  --tt-hover: light-dark(rgb(0 0 0 / 0.04), rgb(255 255 255 / 0.06));
-  --tt-text: light-dark(#191919, #ebebeb);
-  --tt-secondary: light-dark(#59595e, #a1a1a8);
-  --tt-muted: light-dark(#68696e, #8c8c94);
+  --elevated: light-dark(#ffffff, #1c1c1e);
+  --sidebar: light-dark(#f5f5f7, #161617);
+  --rail: light-dark(#2c2c2e, #0a0a0a);
+  --line: light-dark(#e8e8ed, #2a2a2d);
+  --field: light-dark(#eef0f5, #1c1c1e);
+  --hover: light-dark(rgb(0 0 0 / 0.04), rgb(255 255 255 / 0.06));
+  --ink: light-dark(#191919, #ebebeb);
+  --secondary: light-dark(#59595e, #a1a1a8);
+  --muted: light-dark(#68696e, #8c8c94);
 
-  --tt-overdue: light-dark(#d42626, #f87171);
-  --tt-pri-none: light-dark(#c7c7cc, #5c5c60);
-  --tt-success: #34c759;
-  --tt-success-text: light-dark(#15803d, #4ade80);
-  --tt-warning-text: light-dark(#b45309, #fbbf24);
-  --tt-shadow: light-dark(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.6));
+  --overdue: light-dark(#d42626, #f87171);
+  --priority-none: light-dark(#c7c7cc, #5c5c60);
+  --success: #34c759;
+  --success-text: light-dark(#15803d, #4ade80);
+  --warning-text: light-dark(#b45309, #fbbf24);
+  --shadow-color: light-dark(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.6));
 
   /* Overflow menu card + settings rows */
-  --tt-menu: light-dark(#ffffff, #2c2c2e);
-  --tt-menu-divider: light-dark(#f1f1f1, #3a3a3c);
-  --tt-chevron: light-dark(#bababa, #5c5c60);
-  --tt-icon-green: #0cce9c;
-  --tt-icon-amber: #ffb000;
-  --tt-scrim: light-dark(rgb(0 0 0 / 0.4), rgb(0 0 0 / 0.6));
-  --tt-mark-bg: light-dark(#fef08a, #713f12);
-  --tt-mark-text: light-dark(#191919, #fef9c3);
+  --menu: light-dark(#ffffff, #2c2c2e);
+  --menu-divider: light-dark(#f1f1f1, #3a3a3c);
+  --chevron: light-dark(#bababa, #5c5c60);
+  --icon-green: #0cce9c;
+  --icon-amber: #ffb000;
+  --scrim: light-dark(rgb(0 0 0 / 0.4), rgb(0 0 0 / 0.6));
+  --mark-bg: light-dark(#fef08a, #713f12);
+  --mark-text: light-dark(#191919, #fef9c3);
 
   /* Radial progress ring tokens */
-  --tt-ring-track: light-dark(#e2e4ea, #2e2e32);
-  --tt-ring-muted: light-dark(#9ca3af, #6b7280);
-  --tt-ring-green: light-dark(#16a34a, #22c55e);
-  --tt-ring-amber: light-dark(#d97706, #f59e0b);
-  --tt-ring-orange: light-dark(#ea580c, #fb923c);
-  --tt-ring-overdue: light-dark(#d42626, #f87171);
+  --progress-track: light-dark(#e2e4ea, #2e2e32);
+  --progress-muted: light-dark(#9ca3af, #6b7280);
+  --progress-green: light-dark(#16a34a, #22c55e);
+  --progress-amber: light-dark(#d97706, #f59e0b);
+  --progress-orange: light-dark(#ea580c, #fb923c);
+  --progress-overdue: light-dark(#d42626, #f87171);
 }
 
 :root[data-theme="dark"] {
@@ -105,47 +103,47 @@
 }
 
 @theme inline {
-  --color-tt-blue: var(--tt-blue);
-  --color-tt-blue-soft: var(--tt-blue-soft);
-  --color-tt-blue-hover: var(--tt-blue-hover);
-  --color-tt-bg: var(--tt-bg);
-  --color-tt-surface: var(--tt-surface);
-  --color-tt-elevated: var(--tt-elevated);
-  --color-tt-sidebar: var(--tt-sidebar);
-  --color-tt-rail: var(--tt-rail);
-  --color-tt-border: var(--tt-border);
-  --color-tt-input: var(--tt-input);
-  --color-tt-hover: var(--tt-hover);
-  --color-tt-text: var(--tt-text);
-  --color-tt-secondary: var(--tt-secondary);
-  --color-tt-muted: var(--tt-muted);
-  --color-tt-overdue: var(--tt-overdue);
-  --color-tt-pri-none: var(--tt-pri-none);
-  --color-tt-success: var(--tt-success);
-  --color-tt-success-text: var(--tt-success-text);
-  --color-tt-warning-text: var(--tt-warning-text);
-  --color-tt-menu: var(--tt-menu);
-  --color-tt-menu-divider: var(--tt-menu-divider);
-  --color-tt-chevron: var(--tt-chevron);
-  --color-tt-icon-green: var(--tt-icon-green);
-  --color-tt-icon-amber: var(--tt-icon-amber);
-  --color-tt-scrim: var(--tt-scrim);
-  --color-tt-ring-track: var(--tt-ring-track);
-  --color-tt-ring-muted: var(--tt-ring-muted);
-  --color-tt-ring-green: var(--tt-ring-green);
-  --color-tt-ring-amber: var(--tt-ring-amber);
-  --color-tt-ring-orange: var(--tt-ring-orange);
-  --color-tt-ring-overdue: var(--tt-ring-overdue);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-hover: var(--accent-hover);
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-elevated: var(--elevated);
+  --color-sidebar: var(--sidebar);
+  --color-rail: var(--rail);
+  --color-line: var(--line);
+  --color-field: var(--field);
+  --color-hover: var(--hover);
+  --color-ink: var(--ink);
+  --color-secondary: var(--secondary);
+  --color-muted: var(--muted);
+  --color-overdue: var(--overdue);
+  --color-priority-none: var(--priority-none);
+  --color-success: var(--success);
+  --color-success-text: var(--success-text);
+  --color-warning-text: var(--warning-text);
+  --color-menu: var(--menu);
+  --color-menu-divider: var(--menu-divider);
+  --color-chevron: var(--chevron);
+  --color-icon-green: var(--icon-green);
+  --color-icon-amber: var(--icon-amber);
+  --color-scrim: var(--scrim);
+  --color-progress-track: var(--progress-track);
+  --color-progress-muted: var(--progress-muted);
+  --color-progress-green: var(--progress-green);
+  --color-progress-amber: var(--progress-amber);
+  --color-progress-orange: var(--progress-orange);
+  --color-progress-overdue: var(--progress-overdue);
 }
 
 @layer base {
   html,
   body {
-    background-color: var(--tt-bg);
+    background-color: var(--canvas);
     overscroll-behavior-y: contain;
   }
   body {
-    @apply text-tt-text antialiased min-h-screen selection:bg-tt-blue/20 selection:text-tt-text;
+    @apply text-ink antialiased min-h-screen selection:bg-accent/20 selection:text-ink;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial,
       sans-serif;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
@@ -156,8 +154,8 @@
     color: inherit;
   }
   select option {
-    background-color: var(--tt-elevated);
-    color: var(--tt-text);
+    background-color: var(--elevated);
+    color: var(--ink);
   }
 }
 
@@ -200,32 +198,32 @@ dialog:modal {
 }
 
 dialog::backdrop {
-  background: var(--tt-scrim);
+  background: var(--scrim);
   backdrop-filter: blur(2px);
   overflow: hidden;
   overscroll-behavior: contain;
 }
 
-.tt-nav-drawer {
+.nav-drawer {
   transform: translateX(0);
   transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @starting-style {
-  .tt-nav-drawer[open] {
+  .nav-drawer[open] {
     transform: translateX(-100%);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tt-nav-drawer {
+  .nav-drawer {
     transition: none;
   }
 }
 
-.tt-search-mark {
-  background-color: var(--tt-mark-bg);
-  color: var(--tt-mark-text);
+.search-mark {
+  background-color: var(--mark-bg);
+  color: var(--mark-text);
   border-radius: 3px;
   padding: 0 1px;
 }
@@ -237,7 +235,7 @@ dialog::backdrop {
   interest-delay-end: var(--interest-delay-end);
 }
 
-.tt-ring-tooltip[popover] {
+.progress-tooltip[popover] {
   margin: 0;
   padding: 0;
   border: 0;
@@ -246,26 +244,26 @@ dialog::backdrop {
 }
 
 @supports (position-area: top span-left) {
-  .tt-ring-tooltip[popover] {
+  .progress-tooltip[popover] {
     position-area: top span-left;
     position-try-fallbacks: flip-block, flip-inline;
     margin: 0 0 8px 0;
   }
 }
 
-.tt-autogrow-field {
+.autogrow-field {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
 }
 
-.tt-autogrow-field > textarea {
+.autogrow-field > textarea {
   field-sizing: content;
   align-self: start;
   width: 100%;
   height: auto;
   min-inline-size: 0;
-  min-block-size: var(--tt-autogrow-min, 1lh);
-  max-block-size: var(--tt-autogrow-max, none);
+  min-block-size: var(--autogrow-min, 1lh);
+  max-block-size: var(--autogrow-max, none);
   font: inherit;
   line-height: inherit;
   letter-spacing: inherit;
@@ -275,8 +273,8 @@ dialog::backdrop {
 }
 
 @supports not (field-sizing: content) {
-  .tt-autogrow-field::after,
-  .tt-autogrow-field > textarea {
+  .autogrow-field::after,
+  .autogrow-field > textarea {
     grid-area: 1 / 1 / 2 / 2;
     align-self: stretch;
     font: inherit;
@@ -285,11 +283,11 @@ dialog::backdrop {
     padding: 0;
     border: 0;
     min-inline-size: 0;
-    min-block-size: var(--tt-autogrow-min, 1lh);
-    max-block-size: var(--tt-autogrow-max, none);
+    min-block-size: var(--autogrow-min, 1lh);
+    max-block-size: var(--autogrow-max, none);
   }
 
-  .tt-autogrow-field::after {
+  .autogrow-field::after {
     content: attr(data-replicated-value) " ";
     white-space: pre-wrap;
     overflow-wrap: break-word;
@@ -298,16 +296,16 @@ dialog::backdrop {
     overflow: hidden;
   }
 
-  .tt-autogrow-field > textarea {
+  .autogrow-field > textarea {
     overflow-y: auto;
   }
 }
 
-.tt-scroll-stable {
+.scroll-stable {
   scrollbar-gutter: stable;
 }
 
-.tt-safe-x {
+.safe-x {
   padding-left: env(safe-area-inset-left, 0px);
   padding-right: env(safe-area-inset-right, 0px);
 }

@@ -50,8 +50,8 @@ function MenuCheckbox({ checked }: { checked: boolean }) {
       aria-hidden="true"
       className={`w-[18px] h-[18px] rounded-[4px] border-[1.5px] flex items-center justify-center shrink-0 transition-colors ${
         checked
-          ? 'border-tt-blue bg-tt-blue text-white'
-          : 'border-tt-muted bg-transparent'
+          ? 'border-accent bg-accent text-white'
+          : 'border-muted bg-transparent'
       }`}
     >
       {checked && <Check className="w-3.5 h-3.5" strokeWidth={2.8} />}
@@ -126,9 +126,9 @@ export function OverflowMenu(props: OverflowMenuProps) {
     onClose();
   };
   const row =
-    'w-full h-[43px] flex items-center pl-[20px] pr-[18px] gap-[12px] text-left text-[18px] leading-none text-tt-text outline-none cursor-pointer hover:bg-tt-hover focus-visible:bg-tt-hover active:bg-tt-hover';
+    'w-full h-[43px] flex items-center pl-[20px] pr-[18px] gap-[12px] text-left text-[18px] leading-none text-ink outline-none cursor-pointer hover:bg-hover focus-visible:bg-hover active:bg-hover';
   const disabledRow =
-    'w-full h-[43px] flex items-center pl-[20px] pr-[18px] gap-[12px] text-left text-[18px] leading-none text-tt-muted opacity-50 outline-none cursor-default';
+    'w-full h-[43px] flex items-center pl-[20px] pr-[18px] gap-[12px] text-left text-[18px] leading-none text-muted opacity-50 outline-none cursor-default';
   const undoEnabled = Boolean(props.undoLabel && props.onUndo);
   const undoText = undoEnabled ? `Undo · ${props.undoLabel}` : 'Undo';
   const datedDisabled = !props.showUndated;
@@ -143,7 +143,7 @@ export function OverflowMenu(props: OverflowMenuProps) {
         aria-label="More options"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => handleMenuArrowKeyDown(e, cardRef.current)}
-        className="absolute w-[247px] max-h-[calc(100dvh-16px)] overflow-y-auto rounded-[16px] bg-tt-menu pt-[10px] pb-[9px] shadow-[0_6px_28px_var(--tt-shadow),0_1px_4px_var(--tt-shadow)]"
+        className="absolute w-[247px] max-h-[calc(100dvh-16px)] overflow-y-auto rounded-[16px] bg-menu pt-[10px] pb-[9px] shadow-[0_6px_28px_var(--shadow-color),0_1px_4px_var(--shadow-color)]"
         style={{
           top: pos.top,
           right: pos.right,
@@ -219,7 +219,7 @@ export function OverflowMenu(props: OverflowMenuProps) {
             )}
           </>
         )}
-        <div className="mx-[24px] my-[10px] h-px bg-tt-menu-divider" role="separator" />
+        <div className="mx-[24px] my-[10px] h-px bg-menu-divider" role="separator" />
         <button
           type="button"
           role="menuitem"

@@ -1,5 +1,5 @@
-/** Filled, colored settings glyphs (20×20) modeled on TickTick Android settings. */
-const B = 'var(--tt-blue)';
+/** Filled, colored settings glyphs (20×20). */
+const B = 'var(--accent)';
 const box = { width: 20, height: 20, viewBox: '0 0 20 20', 'aria-hidden': true } as const;
 
 export function GeneralIcon() {
@@ -24,14 +24,14 @@ export function AccountIcon() {
 }
 export function ExportIcon() {
   return (
-    <svg {...box} fill="none" stroke="var(--tt-icon-green)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg {...box} fill="none" stroke="var(--icon-green)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M10 13V2M5.8 6.2 10 2l4.2 4.2M3 12v4.5A1.5 1.5 0 0 0 4.5 18h11a1.5 1.5 0 0 0 1.5-1.5V12" />
     </svg>
   );
 }
 export function ImportIcon() {
   return (
-    <svg {...box} fill="none" stroke="var(--tt-icon-green)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg {...box} fill="none" stroke="var(--icon-green)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M10 2v11M5.8 8.8 10 13l4.2-4.2M3 12v4.5A1.5 1.5 0 0 0 4.5 18h11a1.5 1.5 0 0 0 1.5-1.5V12" />
     </svg>
   );

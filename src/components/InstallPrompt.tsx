@@ -36,7 +36,7 @@ function removeStorage(key: string): void {
   }
 }
 
-/** TickTick chrome via theme CSS variables — follows prefers-color-scheme (light default). */
+/** Chrome colors via theme CSS variables — follows prefers-color-scheme (light default). */
 const S = {
   wrap: {
     position: 'fixed' as const,
@@ -53,28 +53,28 @@ const S = {
     alignItems: 'flex-start',
     padding: 16,
     borderRadius: 16,
-    border: '1px solid var(--tt-border)',
-    background: 'var(--tt-elevated)',
-    boxShadow: '0 12px 40px var(--tt-shadow)',
-    color: 'var(--tt-text)',
+    border: '1px solid var(--line)',
+    background: 'var(--elevated)',
+    boxShadow: '0 12px 40px var(--shadow-color)',
+    color: 'var(--ink)',
     fontFamily:
       '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
   },
   iconBox: {
     padding: 8,
     borderRadius: 12,
-    background: 'var(--tt-blue-soft)',
-    color: 'var(--tt-blue)',
+    background: 'var(--accent-soft)',
+    color: 'var(--accent)',
     flexShrink: 0,
   },
-  title: { margin: 0, fontSize: 14, fontWeight: 600, color: 'var(--tt-text)' },
-  body: { margin: '4px 0 0', fontSize: 12, lineHeight: 1.45, color: 'var(--tt-secondary)' },
+  title: { margin: 0, fontSize: 14, fontWeight: 600, color: 'var(--ink)' },
+  body: { margin: '4px 0 0', fontSize: 12, lineHeight: 1.45, color: 'var(--secondary)' },
   row: { display: 'flex', gap: 8, marginTop: 12 },
   installBtn: {
     padding: '6px 14px',
     borderRadius: 12,
     border: 'none',
-    background: 'var(--tt-blue)',
+    background: 'var(--accent)',
     color: '#FFFFFF',
     fontSize: 12,
     fontWeight: 600,
@@ -84,8 +84,8 @@ const S = {
     padding: '6px 14px',
     borderRadius: 12,
     border: 'none',
-    background: 'var(--tt-hover)',
-    color: 'var(--tt-secondary)',
+    background: 'var(--hover)',
+    color: 'var(--secondary)',
     fontSize: 12,
     fontWeight: 500,
     cursor: 'pointer',
@@ -94,7 +94,7 @@ const S = {
     padding: 4,
     border: 'none',
     background: 'transparent',
-    color: 'var(--tt-muted)',
+    color: 'var(--muted)',
     cursor: 'pointer',
   },
 };
@@ -166,7 +166,7 @@ export function InstallPrompt() {
     <div style={S.wrap} data-tempo-install-prompt="themed">
       <div style={S.card}>
         <div style={S.iconBox}>
-          <Download className="w-5 h-5" color="var(--tt-blue)" />
+          <Download className="w-5 h-5" color="var(--accent)" />
         </div>
         <div style={{ flex: 1, minWidth: 0 }}>
           <p style={S.title}>Install Tempo</p>
@@ -183,7 +183,7 @@ export function InstallPrompt() {
           </div>
         </div>
         <button type="button" onClick={dismiss} style={S.close} aria-label="Dismiss">
-          <X className="w-4 h-4" color="var(--tt-muted)" />
+          <X className="w-4 h-4" color="var(--muted)" />
         </button>
       </div>
     </div>

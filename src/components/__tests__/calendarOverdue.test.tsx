@@ -80,12 +80,12 @@ describe('Calendar Overdue Display', () => {
 
       if (pastStr < todayStr) {
         const pastDot = pastButton?.querySelector('span.rounded-full.-mt-1');
-        expect(pastDot?.className).toContain('bg-tt-overdue');
+        expect(pastDot?.className).toContain('bg-overdue');
       }
 
       if (futureStr > todayStr) {
         const futureDot = futureButton?.querySelector('span.rounded-full.-mt-1');
-        expect(futureDot?.className).toContain('bg-tt-blue');
+        expect(futureDot?.className).toContain('bg-accent');
       }
     });
   });

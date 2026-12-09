@@ -845,7 +845,7 @@ describe('googleDrive', () => {
           },
           {
             id: 'stale-imported',
-            title: 'Old TickTick Completed',
+            title: 'Stale completed task',
             completionHistory: [50],
             completedAt: 50,
             createdAt: 50,

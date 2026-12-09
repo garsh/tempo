@@ -52,29 +52,29 @@ export function DesktopSidebar({
   const navBtn = (active: boolean) =>
     `relative w-full flex items-center ${
       wide ? 'justify-start px-2.5 gap-2.5 h-11' : 'justify-center px-0 h-11'
-    } rounded-xl text-[16px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tt-blue cursor-pointer ${
+    } rounded-xl text-[16px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer ${
       active
-        ? 'bg-tt-blue-soft text-tt-blue dark:text-blue-300 font-semibold'
-        : 'text-tt-text hover:bg-tt-hover font-medium'
+        ? 'bg-accent-soft text-accent dark:text-blue-300 font-semibold'
+        : 'text-ink hover:bg-hover font-medium'
     }`;
 
   return (
     <aside
       data-testid="desktop-sidebar"
       aria-label="Sidebar"
-      className={`shrink-0 h-full bg-tt-sidebar border-r border-tt-border flex flex-col select-none ${
+      className={`shrink-0 h-full bg-sidebar border-r border-line flex flex-col select-none ${
         wide ? 'w-[192px] 2xl:w-[200px]' : 'w-16'
       }`}
     >
       {/* Brand header */}
       <div
-        className={`h-14 shrink-0 flex items-center border-b border-tt-border/60 ${
+        className={`h-14 shrink-0 flex items-center border-b border-line/60 ${
           wide ? 'px-3 gap-2.5' : 'justify-center'
         }`}
       >
         <TempoBrandIcon size={32} className="w-8 h-8 rounded-[7px]" />
         {wide && (
-          <span className="text-[20px] font-bold tracking-tight text-tt-text truncate">
+          <span className="text-[20px] font-bold tracking-tight text-ink truncate">
             Tempo
           </span>
         )}
@@ -87,7 +87,7 @@ export function DesktopSidebar({
           onClick={onNewTask}
           aria-label="New task"
           title="New task (N)"
-          className={`flex items-center justify-center rounded-xl bg-tt-blue hover:bg-tt-blue-hover active:scale-[0.98] text-white font-semibold shadow-sm shadow-tt-blue/25 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tt-blue focus-visible:ring-offset-2 focus-visible:ring-offset-tt-sidebar cursor-pointer ${
+          className={`flex items-center justify-center rounded-xl bg-accent hover:bg-accent-hover active:scale-[0.98] text-white font-semibold shadow-sm shadow-accent/25 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar cursor-pointer ${
             wide ? 'w-full h-11 px-3 gap-2 text-[16px]' : 'w-10 h-10'
           }`}
         >
@@ -132,7 +132,7 @@ export function DesktopSidebar({
           {wide && <span className="flex-1 text-left truncate">Recurring</span>}
         </button>
 
-        <div className="my-2 mx-1 h-px bg-tt-border/60" role="separator" />
+        <div className="my-2 mx-1 h-px bg-line/60" role="separator" />
 
         <button
           type="button"
@@ -146,7 +146,7 @@ export function DesktopSidebar({
           {wide && (
             <>
               <span className="flex-1 text-left truncate">Search</span>
-              <kbd className="text-[13px] font-mono px-1.5 py-0.5 rounded bg-tt-hover text-tt-secondary">
+              <kbd className="text-[13px] font-mono px-1.5 py-0.5 rounded bg-hover text-secondary">
                 /
               </kbd>
             </>
@@ -155,7 +155,7 @@ export function DesktopSidebar({
       </nav>
 
       {/* Footer Utilities */}
-      <div className="mt-auto border-t border-tt-border/60 py-2 space-y-0.5 px-2">
+      <div className="mt-auto border-t border-line/60 py-2 space-y-0.5 px-2">
         {!isSignedIn && onSignIn && (
           <button
             type="button"
@@ -164,8 +164,8 @@ export function DesktopSidebar({
             title={wide ? undefined : 'Sign in'}
             className={navBtn(false)}
           >
-            <LogIn className="w-5 h-5 shrink-0 text-tt-secondary" strokeWidth={1.9} />
-            {wide && <span className="flex-1 text-left truncate text-tt-secondary">Sign in</span>}
+            <LogIn className="w-5 h-5 shrink-0 text-secondary" strokeWidth={1.9} />
+            {wide && <span className="flex-1 text-left truncate text-secondary">Sign in</span>}
           </button>
         )}
 
@@ -176,11 +176,11 @@ export function DesktopSidebar({
           title={wide ? undefined : 'Keyboard shortcuts (?)'}
           className={navBtn(false)}
         >
-          <Keyboard className="w-5 h-5 shrink-0 text-tt-secondary" strokeWidth={1.9} />
+          <Keyboard className="w-5 h-5 shrink-0 text-secondary" strokeWidth={1.9} />
           {wide && (
             <>
-              <span className="flex-1 text-left truncate text-tt-secondary">Shortcuts</span>
-              <kbd className="text-[13px] font-mono px-1.5 py-0.5 rounded bg-tt-hover text-tt-secondary">
+              <span className="flex-1 text-left truncate text-secondary">Shortcuts</span>
+              <kbd className="text-[13px] font-mono px-1.5 py-0.5 rounded bg-hover text-secondary">
                 ?
               </kbd>
             </>
@@ -194,8 +194,8 @@ export function DesktopSidebar({
           title={wide ? undefined : 'Update App'}
           className={navBtn(false)}
         >
-          <Download className="w-5 h-5 shrink-0 text-tt-secondary" strokeWidth={1.9} />
-          {wide && <span className="flex-1 text-left truncate text-tt-secondary">Update App</span>}
+          <Download className="w-5 h-5 shrink-0 text-secondary" strokeWidth={1.9} />
+          {wide && <span className="flex-1 text-left truncate text-secondary">Update App</span>}
         </button>
 
         <button
@@ -206,17 +206,17 @@ export function DesktopSidebar({
           className={navBtn(false)}
         >
           <span className="relative shrink-0">
-            <Settings className="w-5 h-5 text-tt-secondary" strokeWidth={1.9} />
+            <Settings className="w-5 h-5 text-secondary" strokeWidth={1.9} />
             {syncAttention && (
               <span
                 aria-hidden="true"
-                className={`absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full ring-2 ring-tt-sidebar ${syncAttentionDotClass(
+                className={`absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full ring-2 ring-sidebar ${syncAttentionDotClass(
                   syncAttention
                 )}`}
               />
             )}
           </span>
-          {wide && <span className="flex-1 text-left truncate text-tt-secondary">Settings</span>}
+          {wide && <span className="flex-1 text-left truncate text-secondary">Settings</span>}
         </button>
       </div>
     </aside>

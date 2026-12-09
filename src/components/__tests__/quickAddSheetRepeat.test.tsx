@@ -73,8 +73,8 @@ describe('QuickAddSheet recurrence UI', () => {
 
     // Initially muted on surface without active highlight
     expect(repeatToolbarBtn!.getAttribute('aria-pressed')).toBe('false');
-    expect(repeatToolbarBtn!.className).toContain('bg-tt-surface');
-    expect(repeatToolbarBtn!.className).toContain('text-tt-secondary');
+    expect(repeatToolbarBtn!.className).toContain('bg-surface');
+    expect(repeatToolbarBtn!.className).toContain('text-secondary');
 
     // Tap Repeat toolbar button: opens RepeatChoiceMenu with On fixed interval / Approximately
     act(() => {
@@ -95,7 +95,7 @@ describe('QuickAddSheet recurrence UI', () => {
     });
 
     expect(repeatToolbarBtn!.getAttribute('aria-pressed')).toBe('true');
-    expect(repeatToolbarBtn!.className).toContain('bg-tt-blue');
+    expect(repeatToolbarBtn!.className).toContain('bg-accent');
     expect(repeatToolbarBtn!.className).toContain('text-white');
     expect(repeatToolbarBtn!.textContent?.trim()).toBe('Fixed');
 
@@ -151,7 +151,7 @@ describe('QuickAddSheet recurrence UI', () => {
     openRepeatChoice(view.container, 'No repeat');
 
     expect(repeatToolbarBtn!.getAttribute('aria-pressed')).toBe('false');
-    expect(repeatToolbarBtn!.className).toContain('bg-tt-surface');
+    expect(repeatToolbarBtn!.className).toContain('bg-surface');
     expect(view.container.querySelector('#repeat-interval-input')).toBeNull();
 
     view.unmount();

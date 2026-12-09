@@ -108,11 +108,10 @@ describe('SettingsPage Backup & Diagnostics', () => {
     document.body.replaceChildren();
   });
 
-  it('removes TickTick/CSV import, keeps JSON Backup on its own page, and places Clear and Sample tasks on Diagnostics', async () => {
+  it('keeps JSON Backup on its own page, and places Clear and Sample tasks on Diagnostics', async () => {
     const backupView = renderDataPage();
     const backupText = backupView.container.textContent ?? '';
 
-    expect(backupText).not.toMatch(/TickTick/i);
     expect(backupText).not.toMatch(/\bCSV\b/);
     expect(backupText).not.toContain('Copy Diagnostics Report');
     expect(backupText).not.toContain('Clear all current data');

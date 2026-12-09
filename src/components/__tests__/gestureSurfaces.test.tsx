@@ -206,7 +206,7 @@ describe('TaskCard swipe', () => {
 
     expect(row.classList.contains('opacity-60')).toBe(false);
     expect(row.classList.contains('opacity-50')).toBe(false);
-    expect(row.classList.contains('hover:bg-tt-hover')).toBe(false);
+    expect(row.classList.contains('hover:bg-hover')).toBe(false);
     const titleWrapper = view.container.querySelector('[data-testid="task-title"]')?.closest('.flex-1');
     expect(titleWrapper?.classList.contains('opacity-60')).toBe(true);
 

@@ -100,7 +100,7 @@ export function SwipeableMonthTitle({
       onClick={onClick}
       aria-expanded={expanded}
       title={title ?? (expanded ? 'Collapse to week view' : 'Expand to month view')}
-      className="block min-w-0 max-w-full overflow-hidden text-left text-[19px] sm:text-[25px] font-bold tracking-[-0.01em] text-tt-text rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tt-blue cursor-pointer hover:opacity-80 transition-opacity"
+      className="block min-w-0 max-w-full overflow-hidden text-left text-[19px] sm:text-[25px] font-bold tracking-[-0.01em] text-ink rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer hover:opacity-80 transition-opacity"
     >
       <span
         ref={trackRef}

@@ -158,8 +158,8 @@ export function RepeatPanel({
   }
 
   return (
-    <div className="px-4 pb-4 space-y-3.5 border-t border-tt-border/80 pt-3">
-      <div className="space-y-3.5 p-3.5 sm:p-4 rounded-2xl bg-tt-sidebar/60 border border-tt-border">
+    <div className="px-4 pb-4 space-y-3.5 border-t border-line/80 pt-3">
+      <div className="space-y-3.5 p-3.5 sm:p-4 rounded-2xl bg-sidebar/60 border border-line">
         {recurrenceType === 'fixed_interval' ? (
           <>
             {/* Repeat Every & Unit at the top */}
@@ -167,7 +167,7 @@ export function RepeatPanel({
               <div>
                 <label
                   htmlFor="repeat-interval-input"
-                  className="block text-base sm:text-[17px] font-bold text-tt-text mb-1"
+                  className="block text-base sm:text-[17px] font-bold text-ink mb-1"
                 >
                   Repeat Every
                 </label>
@@ -186,13 +186,13 @@ export function RepeatPanel({
                     }
                   }}
                   onBlur={() => setMinInput(String(intervalValue))}
-                  className="w-full h-11 sm:h-12 px-3.5 bg-tt-elevated border border-tt-border rounded-xl text-tt-text text-lg sm:text-xl font-bold outline-none focus:border-tt-blue focus:ring-1 focus:ring-tt-blue transition-colors"
+                  className="w-full h-11 sm:h-12 px-3.5 bg-elevated border border-line rounded-xl text-ink text-lg sm:text-xl font-bold outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors"
                 />
               </div>
               <div>
                 <label
                   htmlFor="repeat-unit-select"
-                  className="block text-base sm:text-[17px] font-bold text-tt-text mb-1"
+                  className="block text-base sm:text-[17px] font-bold text-ink mb-1"
                 >
                   Unit
                 </label>
@@ -205,7 +205,7 @@ export function RepeatPanel({
                     if (u !== 'weeks') setWeekdays([]);
                     if (u !== 'months') setUseMonthDay(false);
                   }}
-                  className="w-full h-11 sm:h-12 px-3.5 bg-tt-elevated border border-tt-border rounded-xl text-tt-text text-lg sm:text-xl font-bold outline-none focus:border-tt-blue focus:ring-1 focus:ring-tt-blue transition-colors cursor-pointer"
+                  className="w-full h-11 sm:h-12 px-3.5 bg-elevated border border-line rounded-xl text-ink text-lg sm:text-xl font-bold outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors cursor-pointer"
                 >
                   <option value="days">Days</option>
                   <option value="weeks">Weeks</option>
@@ -218,7 +218,7 @@ export function RepeatPanel({
             {/* Weekdays selection (for Weeks, or quick M/W/F pick when every 1 day) */}
             {(intervalUnit === 'weeks' || (intervalUnit === 'days' && intervalValue === 1)) && (
               <div>
-                <label className="block text-base sm:text-[17px] font-bold text-tt-text mb-1.5">
+                <label className="block text-base sm:text-[17px] font-bold text-ink mb-1.5">
                   On Weekdays (Optional)
                 </label>
                 <div className="grid grid-cols-7 gap-1.5">
@@ -232,8 +232,8 @@ export function RepeatPanel({
                         onClick={() => toggleWeekday(d)}
                         className={`h-10 sm:h-11 rounded-xl text-sm sm:text-base font-bold border transition-all flex items-center justify-center cursor-pointer ${
                           sel
-                            ? 'bg-tt-blue text-white border-tt-blue shadow-sm shadow-tt-blue/25 ring-1 ring-tt-blue'
-                            : 'bg-tt-elevated text-tt-text border-tt-border hover:bg-tt-hover active:scale-95'
+                            ? 'bg-accent text-white border-accent shadow-sm shadow-accent/25 ring-1 ring-accent'
+                            : 'bg-elevated text-ink border-line hover:bg-hover active:scale-95'
                         }`}
                       >
                         {WEEKDAY_LABELS[d]}
@@ -246,13 +246,13 @@ export function RepeatPanel({
 
             {/* Month Day selection */}
             {intervalUnit === 'months' && (
-              <div className="flex flex-wrap items-center gap-3 p-3 rounded-xl bg-tt-elevated border border-tt-border">
-                <label className="inline-flex items-center gap-2.5 text-base sm:text-[17px] font-semibold text-tt-text cursor-pointer">
+              <div className="flex flex-wrap items-center gap-3 p-3 rounded-xl bg-elevated border border-line">
+                <label className="inline-flex items-center gap-2.5 text-base sm:text-[17px] font-semibold text-ink cursor-pointer">
                   <input
                     type="checkbox"
                     checked={useMonthDay}
                     onChange={(e) => setUseMonthDay(e.target.checked)}
-                    className="w-5 h-5 rounded border-tt-border accent-tt-blue cursor-pointer"
+                    className="w-5 h-5 rounded border-line accent-accent cursor-pointer"
                   />
                   On Day of Month
                 </label>
@@ -283,9 +283,9 @@ export function RepeatPanel({
                         setMonthDay(clamped);
                         setMonthDayInput(String(clamped));
                       }}
-                      className="w-20 h-10 px-3 bg-tt-sidebar border border-tt-border rounded-xl text-tt-text text-base sm:text-lg font-bold outline-none focus:border-tt-blue focus:ring-1 focus:ring-tt-blue"
+                      className="w-20 h-10 px-3 bg-sidebar border border-line rounded-xl text-ink text-base sm:text-lg font-bold outline-none focus:border-accent focus:ring-1 focus:ring-accent"
                     />
-                    <span className="text-sm sm:text-base text-tt-text/90 font-medium">
+                    <span className="text-sm sm:text-base text-ink/90 font-medium">
                       of each month
                     </span>
                   </div>
@@ -294,10 +294,10 @@ export function RepeatPanel({
             )}
 
             {/* End Recurrence Selection */}
-            <div className="pt-2 border-t border-tt-border/80">
+            <div className="pt-2 border-t border-line/80">
               <label
                 htmlFor="end-mode-select"
-                className="block text-base sm:text-[17px] font-bold text-tt-text mb-1"
+                className="block text-base sm:text-[17px] font-bold text-ink mb-1"
               >
                 Ends
               </label>
@@ -313,7 +313,7 @@ export function RepeatPanel({
                       setEndAfterCount('');
                     }
                   }}
-                  className="w-full h-11 sm:h-12 px-3.5 bg-tt-elevated border border-tt-border rounded-xl text-tt-text text-base sm:text-[17px] font-semibold outline-none focus:border-tt-blue focus:ring-1 focus:ring-tt-blue transition-colors cursor-pointer"
+                  className="w-full h-11 sm:h-12 px-3.5 bg-elevated border border-line rounded-xl text-ink text-base sm:text-[17px] font-semibold outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors cursor-pointer"
                 >
                   <option value="never">Never (repeats indefinitely)</option>
                   <option value="on_date">On specific date</option>
@@ -327,7 +327,7 @@ export function RepeatPanel({
                     aria-label="End date"
                     value={endOnDate}
                     onChange={(e) => setEndOnDate(e.target.value)}
-                    className="w-full h-11 sm:h-12 px-3.5 bg-tt-elevated border border-tt-border rounded-xl text-tt-text text-base sm:text-[17px] font-semibold outline-none focus:border-tt-blue focus:ring-1 focus:ring-tt-blue"
+                    className="w-full h-11 sm:h-12 px-3.5 bg-elevated border border-line rounded-xl text-ink text-base sm:text-[17px] font-semibold outline-none focus:border-accent focus:ring-1 focus:ring-accent"
                   />
                 )}
 
@@ -341,9 +341,9 @@ export function RepeatPanel({
                       placeholder="e.g. 10"
                       value={endAfterCount}
                       onChange={(e) => setEndAfterCount(e.target.value)}
-                      className="w-28 h-11 sm:h-12 px-3.5 bg-tt-elevated border border-tt-border rounded-xl text-tt-text text-base sm:text-[17px] font-semibold outline-none focus:border-tt-blue focus:ring-1 focus:ring-tt-blue"
+                      className="w-28 h-11 sm:h-12 px-3.5 bg-elevated border border-line rounded-xl text-ink text-base sm:text-[17px] font-semibold outline-none focus:border-accent focus:ring-1 focus:ring-accent"
                     />
-                    <span className="text-sm sm:text-base font-semibold text-tt-text/80">
+                    <span className="text-sm sm:text-base font-semibold text-ink/80">
                       occurrences
                     </span>
                   </div>
@@ -352,8 +352,8 @@ export function RepeatPanel({
             </div>
 
             {initialTaskId && localSkippedDates && localSkippedDates.length > 0 && (
-              <div data-testid="skipped-dates-panel" className="pt-2 border-t border-tt-border/80 space-y-1.5">
-                <div className="text-xs font-semibold text-tt-secondary">
+              <div data-testid="skipped-dates-panel" className="pt-2 border-t border-line/80 space-y-1.5">
+                <div className="text-xs font-semibold text-secondary">
                   {`Skipped (${localSkippedDates.length})`}
                 </div>
                 <ul className="max-h-28 overflow-y-auto space-y-1 pr-1">
@@ -362,7 +362,7 @@ export function RepeatPanel({
                     .map((dStr) => (
                       <li
                         key={dStr}
-                        className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-tt-elevated border border-tt-border/70 text-sm text-tt-text"
+                        className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-elevated border border-line/70 text-sm text-ink"
                       >
                         <span>
                           {parseDate(dStr).toLocaleDateString(undefined, {
@@ -379,7 +379,7 @@ export function RepeatPanel({
                               setLocalSkippedDates?.((prev) => prev.filter((d) => d !== dStr));
                               void onUnskipOccurrence(initialTaskId, dStr);
                             }}
-                            className="px-2 py-0.5 text-xs font-semibold text-tt-blue hover:text-tt-blue-hover hover:bg-tt-blue-soft/60 rounded cursor-pointer"
+                            className="px-2 py-0.5 text-xs font-semibold text-accent hover:text-accent-hover hover:bg-accent-soft/60 rounded cursor-pointer"
                           >
                             Unskip
                           </button>
@@ -395,7 +395,7 @@ export function RepeatPanel({
             {recurrenceType === 'annual_window' ? (
               <>
                 <fieldset className="space-y-1.5">
-                  <legend className="block text-sm sm:text-base font-bold text-tt-text mb-1">
+                  <legend className="block text-sm sm:text-base font-bold text-ink mb-1">
                     Quick season
                   </legend>
                   <div className="grid grid-cols-4 gap-1.5">
@@ -414,8 +414,8 @@ export function RepeatPanel({
                           }}
                           className={`h-11 rounded-xl text-sm sm:text-base font-bold border transition-all flex items-center justify-center cursor-pointer ${
                             active
-                              ? 'bg-tt-blue text-white border-tt-blue shadow-sm shadow-tt-blue/25 ring-1 ring-tt-blue'
-                              : 'bg-tt-elevated text-tt-text border-tt-border hover:bg-tt-hover active:scale-95'
+                              ? 'bg-accent text-white border-accent shadow-sm shadow-accent/25 ring-1 ring-accent'
+                              : 'bg-elevated text-ink border-line hover:bg-hover active:scale-95'
                           }`}
                         >
                           {preset.label}
@@ -431,7 +431,7 @@ export function RepeatPanel({
                       <div>
                         <label
                           htmlFor="annual-start-month"
-                          className="block text-sm sm:text-base font-bold text-tt-text mb-1"
+                          className="block text-sm sm:text-base font-bold text-ink mb-1"
                         >
                           From month
                         </label>
@@ -454,7 +454,7 @@ export function RepeatPanel({
                               setAnnualStartDay(Math.min(annualStartDay, nextMax));
                             }
                           }}
-                          className="w-full h-11 sm:h-12 px-3 bg-tt-elevated border border-tt-border rounded-xl text-tt-text text-base sm:text-lg font-bold outline-none focus:border-tt-blue focus:ring-1 focus:ring-tt-blue transition-colors cursor-pointer"
+                          className="w-full h-11 sm:h-12 px-3 bg-elevated border border-line rounded-xl text-ink text-base sm:text-lg font-bold outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors cursor-pointer"
                         >
                           {ALL_MONTHS.map((m) => (
                             <option key={m} value={m}>
@@ -466,7 +466,7 @@ export function RepeatPanel({
                       <div>
                         <label
                           htmlFor="annual-start-day"
-                          className="block text-sm sm:text-base font-bold text-tt-text mb-1"
+                          className="block text-sm sm:text-base font-bold text-ink mb-1"
                         >
                           Day
                         </label>
@@ -474,7 +474,7 @@ export function RepeatPanel({
                           id="annual-start-day"
                           value={Math.min(annualStartDay, startMonthDays)}
                           onChange={(e) => setAnnualStartDay(parseInt(e.target.value, 10) || 1)}
-                          className="w-full h-11 sm:h-12 px-2.5 bg-tt-elevated border border-tt-border rounded-xl text-tt-text text-base sm:text-lg font-bold outline-none focus:border-tt-blue focus:ring-1 focus:ring-tt-blue transition-colors cursor-pointer tabular-nums"
+                          className="w-full h-11 sm:h-12 px-2.5 bg-elevated border border-line rounded-xl text-ink text-base sm:text-lg font-bold outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors cursor-pointer tabular-nums"
                         >
                           {Array.from({ length: startMonthDays }, (_, idx) => idx + 1).map((d) => (
                             <option key={d} value={d}>
@@ -491,7 +491,7 @@ export function RepeatPanel({
                       <div>
                         <label
                           htmlFor="annual-end-month"
-                          className="block text-sm sm:text-base font-bold text-tt-text mb-1"
+                          className="block text-sm sm:text-base font-bold text-ink mb-1"
                         >
                           To month
                         </label>
@@ -505,7 +505,7 @@ export function RepeatPanel({
                             setAnnualEndMonth(nextMonth);
                             setAnnualEndDay(wasEndOfMonth ? nextMax : Math.min(annualEndDay, nextMax));
                           }}
-                          className="w-full h-11 sm:h-12 px-3 bg-tt-elevated border border-tt-border rounded-xl text-tt-text text-base sm:text-lg font-bold outline-none focus:border-tt-blue focus:ring-1 focus:ring-tt-blue transition-colors cursor-pointer"
+                          className="w-full h-11 sm:h-12 px-3 bg-elevated border border-line rounded-xl text-ink text-base sm:text-lg font-bold outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors cursor-pointer"
                         >
                           {ALL_MONTHS.map((m) => (
                             <option key={m} value={m}>
@@ -517,7 +517,7 @@ export function RepeatPanel({
                       <div>
                         <label
                           htmlFor="annual-end-day"
-                          className="block text-sm sm:text-base font-bold text-tt-text mb-1"
+                          className="block text-sm sm:text-base font-bold text-ink mb-1"
                         >
                           Day
                         </label>
@@ -525,7 +525,7 @@ export function RepeatPanel({
                           id="annual-end-day"
                           value={Math.min(annualEndDay, endMonthDays)}
                           onChange={(e) => setAnnualEndDay(parseInt(e.target.value, 10) || 1)}
-                          className="w-full h-11 sm:h-12 px-2.5 bg-tt-elevated border border-tt-border rounded-xl text-tt-text text-base sm:text-lg font-bold outline-none focus:border-tt-blue focus:ring-1 focus:ring-tt-blue transition-colors cursor-pointer tabular-nums"
+                          className="w-full h-11 sm:h-12 px-2.5 bg-elevated border border-line rounded-xl text-ink text-base sm:text-lg font-bold outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors cursor-pointer tabular-nums"
                         >
                           {Array.from({ length: endMonthDays }, (_, idx) => idx + 1).map((d) => (
                             <option key={d} value={d}>
@@ -540,7 +540,7 @@ export function RepeatPanel({
 
                 <p
                   data-testid="annual-window-preview"
-                  className="text-xs sm:text-sm font-medium text-tt-secondary"
+                  className="text-xs sm:text-sm font-medium text-secondary"
                 >
                   {formatRecurrenceLabel({
                     type: 'annual_window',
@@ -558,7 +558,7 @@ export function RepeatPanel({
                   <div>
                     <label
                       htmlFor="repeat-min-input"
-                      className="block text-sm sm:text-base font-bold text-tt-text mb-1"
+                      className="block text-sm sm:text-base font-bold text-ink mb-1"
                     >
                       Min
                     </label>
@@ -593,13 +593,13 @@ export function RepeatPanel({
                           }
                         }
                       }}
-                      className="w-full h-11 sm:h-12 px-3 bg-tt-elevated border border-tt-border rounded-xl text-tt-text text-lg sm:text-xl font-bold outline-none focus:border-tt-blue focus:ring-1 focus:ring-tt-blue transition-colors"
+                      className="w-full h-11 sm:h-12 px-3 bg-elevated border border-line rounded-xl text-ink text-lg sm:text-xl font-bold outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="repeat-max-input"
-                      className="block text-sm sm:text-base font-bold text-tt-text mb-1"
+                      className="block text-sm sm:text-base font-bold text-ink mb-1"
                     >
                       Max
                     </label>
@@ -628,13 +628,13 @@ export function RepeatPanel({
                         setMaxIntervalValue(clamped);
                         setMaxInput(String(clamped));
                       }}
-                      className="w-full h-11 sm:h-12 px-3 bg-tt-elevated border border-tt-border rounded-xl text-tt-text text-lg sm:text-xl font-bold outline-none focus:border-tt-blue focus:ring-1 focus:ring-tt-blue transition-colors"
+                      className="w-full h-11 sm:h-12 px-3 bg-elevated border border-line rounded-xl text-ink text-lg sm:text-xl font-bold outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors"
                     />
                   </div>
                   <div>
                     <label
                       htmlFor="repeat-unit-select"
-                      className="block text-sm sm:text-base font-bold text-tt-text mb-1"
+                      className="block text-sm sm:text-base font-bold text-ink mb-1"
                     >
                       Unit
                     </label>
@@ -642,7 +642,7 @@ export function RepeatPanel({
                       id="repeat-unit-select"
                       value={intervalUnit}
                       onChange={(e) => setIntervalUnit(e.target.value as IntervalUnit)}
-                      className="w-full h-11 sm:h-12 px-2.5 bg-tt-elevated border border-tt-border rounded-xl text-tt-text text-base sm:text-lg font-bold outline-none focus:border-tt-blue focus:ring-1 focus:ring-tt-blue transition-colors cursor-pointer"
+                      className="w-full h-11 sm:h-12 px-2.5 bg-elevated border border-line rounded-xl text-ink text-base sm:text-lg font-bold outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors cursor-pointer"
                     >
                       <option value="days">Days</option>
                       <option value="weeks">Weeks</option>
@@ -655,10 +655,10 @@ export function RepeatPanel({
             )}
 
             {/* Ends (Never or On specific date) */}
-            <div className="pt-2 border-t border-tt-border/80">
+            <div className="pt-2 border-t border-line/80">
               <label
                 htmlFor="end-mode-select"
-                className="block text-base sm:text-[17px] font-bold text-tt-text mb-1"
+                className="block text-base sm:text-[17px] font-bold text-ink mb-1"
               >
                 Ends
               </label>
@@ -673,7 +673,7 @@ export function RepeatPanel({
                       setEndOnDate('');
                     }
                   }}
-                  className="w-full h-11 sm:h-12 px-3.5 bg-tt-elevated border border-tt-border rounded-xl text-tt-text text-base sm:text-[17px] font-semibold outline-none focus:border-tt-blue focus:ring-1 focus:ring-tt-blue transition-colors cursor-pointer"
+                  className="w-full h-11 sm:h-12 px-3.5 bg-elevated border border-line rounded-xl text-ink text-base sm:text-[17px] font-semibold outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors cursor-pointer"
                 >
                   <option value="never">Never (repeats indefinitely)</option>
                   <option value="on_date">On specific date</option>
@@ -686,7 +686,7 @@ export function RepeatPanel({
                     aria-label="End date"
                     value={endOnDate}
                     onChange={(e) => setEndOnDate(e.target.value)}
-                    className="w-full h-11 sm:h-12 px-3.5 bg-tt-elevated border border-tt-border rounded-xl text-tt-text text-base sm:text-[17px] font-semibold outline-none focus:border-tt-blue focus:ring-1 focus:ring-tt-blue"
+                    className="w-full h-11 sm:h-12 px-3.5 bg-elevated border border-line rounded-xl text-ink text-base sm:text-[17px] font-semibold outline-none focus:border-accent focus:ring-1 focus:ring-accent"
                   />
                 )}
               </div>
@@ -697,10 +697,10 @@ export function RepeatPanel({
               <div
                 ref={historySectionRef}
                 data-testid="completion-history-panel"
-                className="pt-2.5 border-t border-tt-border/80 space-y-2"
+                className="pt-2.5 border-t border-line/80 space-y-2"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <div className="text-xs sm:text-sm font-semibold text-tt-secondary">
+                  <div className="text-xs sm:text-sm font-semibold text-secondary">
                     {`Done ${count} ${count === 1 ? 'time' : 'times'}${avgText}`}
                   </div>
                   {onLogCompletionDate && (
@@ -708,7 +708,7 @@ export function RepeatPanel({
                       <button
                         type="button"
                         onClick={openLogDatePicker}
-                        className="inline-flex items-center gap-1 text-xs sm:text-sm font-semibold text-tt-blue hover:text-tt-blue-hover cursor-pointer px-2 py-1 rounded-lg hover:bg-tt-blue-soft/60"
+                        className="inline-flex items-center gap-1 text-xs sm:text-sm font-semibold text-accent hover:text-accent-hover cursor-pointer px-2 py-1 rounded-lg hover:bg-accent-soft/60"
                       >
                         + Log date
                       </button>
@@ -751,7 +751,7 @@ export function RepeatPanel({
                       return (
                         <li
                           key={ts}
-                          className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-tt-elevated border border-tt-border/70 text-sm text-tt-text"
+                          className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-elevated border border-line/70 text-sm text-ink"
                         >
                           <span>{label}</span>
                           {onRemoveCompletionTimestamp && (
@@ -762,7 +762,7 @@ export function RepeatPanel({
                                 setLocalHistory((prev) => prev.filter((p) => p !== ts));
                                 void onRemoveCompletionTimestamp(initialTaskId, ts);
                               }}
-                              className="p-1 text-tt-muted hover:text-red-500 rounded cursor-pointer"
+                              className="p-1 text-muted hover:text-red-500 rounded cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>

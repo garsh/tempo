@@ -44,11 +44,11 @@ export const DeleteConfirmDialog: FC<DeleteConfirmDialogProps> = ({
       onClose={onClose}
       ariaLabelledBy="delete-dialog-title"
       initialFocusRef={cancelBtnRef}
-      className="m-auto p-0 w-[min(calc(100dvw-2rem),32rem)] max-w-none max-h-[calc(100dvh-1.5rem)] overflow-y-auto bg-tt-elevated border border-tt-border rounded-3xl shadow-2xl text-tt-text"
+      className="m-auto p-0 w-[min(calc(100dvw-2rem),32rem)] max-w-none max-h-[calc(100dvh-1.5rem)] overflow-y-auto bg-elevated border border-line rounded-3xl shadow-2xl text-ink"
     >
       <div className="p-6 sm:p-8 compact-landscape:p-4 space-y-6 compact-landscape:space-y-3">
         {/* Header */}
-        <div className="flex items-center justify-between pb-4 border-b border-tt-border">
+        <div className="flex items-center justify-between pb-4 border-b border-line">
           <div className="flex items-center gap-3.5 min-w-0">
             <div
               className={`p-3 rounded-2xl shrink-0 ${
@@ -62,14 +62,14 @@ export const DeleteConfirmDialog: FC<DeleteConfirmDialogProps> = ({
               )}
             </div>
             <div className="min-w-0">
-              <h2 id="delete-dialog-title" className="text-xl sm:text-2xl font-bold text-tt-text truncate">
+              <h2 id="delete-dialog-title" className="text-xl sm:text-2xl font-bold text-ink truncate">
                 {canStopRepeating
                   ? 'Stop or Delete Routine?'
                   : recurring
                     ? 'Delete Recurring Task?'
                     : 'Delete Task?'}
               </h2>
-              <p className="text-base sm:text-lg text-tt-secondary font-medium truncate" title={task.title}>
+              <p className="text-base sm:text-lg text-secondary font-medium truncate" title={task.title}>
                 {task.title}
               </p>
             </div>
@@ -78,7 +78,7 @@ export const DeleteConfirmDialog: FC<DeleteConfirmDialogProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="p-2 rounded-xl text-tt-secondary hover:text-tt-text hover:bg-tt-hover transition-colors cursor-pointer"
+            className="p-2 rounded-xl text-secondary hover:text-ink hover:bg-hover transition-colors cursor-pointer"
           >
             <X className="w-6 h-6" />
           </button>
@@ -87,13 +87,13 @@ export const DeleteConfirmDialog: FC<DeleteConfirmDialogProps> = ({
         {/* Content */}
         {canStopRepeating ? (
           <div className="space-y-4">
-            <p className="text-[17px] sm:text-[18px] text-tt-text leading-relaxed">
-              <span className="font-bold text-tt-text">&ldquo;{task.title}&rdquo;</span> has{' '}
+            <p className="text-[17px] sm:text-[18px] text-ink leading-relaxed">
+              <span className="font-bold text-ink">&ldquo;{task.title}&rdquo;</span> has{' '}
               {task.completionHistory.length}{' '}
               {task.completionHistory.length === 1 ? 'past completion' : 'past completions'}.
             </p>
-            <div className="flex items-start gap-3 p-4 rounded-2xl bg-tt-blue-soft/60 border border-tt-blue/25 text-tt-text">
-              <PauseCircle className="w-6 h-6 text-tt-blue shrink-0 mt-0.5" />
+            <div className="flex items-start gap-3 p-4 rounded-2xl bg-accent-soft/60 border border-accent/25 text-ink">
+              <PauseCircle className="w-6 h-6 text-accent shrink-0 mt-0.5" />
               <p className="text-[15px] sm:text-[16px] leading-relaxed">
                 <strong>Stop Repeating</strong> ends future occurrences while keeping your completed dates on the Calendar.{' '}
                 <strong>Delete Everything</strong> removes the entire history permanently.
@@ -102,9 +102,9 @@ export const DeleteConfirmDialog: FC<DeleteConfirmDialogProps> = ({
           </div>
         ) : recurring ? (
           <div className="space-y-4">
-            <p className="text-[18px] sm:text-[19px] text-tt-text leading-relaxed">
+            <p className="text-[18px] sm:text-[19px] text-ink leading-relaxed">
               Are you sure you want to delete{' '}
-              <span className="font-bold text-tt-text">&ldquo;{task.title}&rdquo;</span>?
+              <span className="font-bold text-ink">&ldquo;{task.title}&rdquo;</span>?
             </p>
             <div className="flex items-start gap-3 p-4 rounded-2xl bg-red-500/10 border border-red-500/25 text-red-600 dark:text-red-400">
               <AlertTriangle className="w-6 h-6 shrink-0 mt-0.5" />
@@ -114,20 +114,20 @@ export const DeleteConfirmDialog: FC<DeleteConfirmDialogProps> = ({
             </div>
           </div>
         ) : (
-          <p className="text-[18px] sm:text-[19px] text-tt-text leading-relaxed">
+          <p className="text-[18px] sm:text-[19px] text-ink leading-relaxed">
             Are you sure you want to delete{' '}
-            <span className="font-bold text-tt-text">&ldquo;{task.title}&rdquo;</span>? This task will be removed from your list.
+            <span className="font-bold text-ink">&ldquo;{task.title}&rdquo;</span>? This task will be removed from your list.
           </p>
         )}
 
         {/* Actions */}
         {canStopRepeating ? (
-          <div className="flex flex-wrap items-center justify-end gap-2.5 pt-4 border-t border-tt-border">
+          <div className="flex flex-wrap items-center justify-end gap-2.5 pt-4 border-t border-line">
             <button
               ref={cancelBtnRef}
               type="button"
               onClick={onClose}
-              className="px-4 py-2.5 text-[15px] sm:text-[16px] font-semibold text-tt-secondary hover:text-tt-text hover:bg-tt-hover rounded-2xl transition-colors cursor-pointer"
+              className="px-4 py-2.5 text-[15px] sm:text-[16px] font-semibold text-secondary hover:text-ink hover:bg-hover rounded-2xl transition-colors cursor-pointer"
             >
               Cancel
             </button>
@@ -141,18 +141,18 @@ export const DeleteConfirmDialog: FC<DeleteConfirmDialogProps> = ({
             <button
               type="button"
               onClick={handleStop}
-              className="px-5 py-2.5 text-[15px] sm:text-[16px] font-bold bg-tt-blue hover:bg-tt-blue-hover text-white rounded-2xl shadow-lg transition-colors active:scale-95 cursor-pointer"
+              className="px-5 py-2.5 text-[15px] sm:text-[16px] font-bold bg-accent hover:bg-accent-hover text-white rounded-2xl shadow-lg transition-colors active:scale-95 cursor-pointer"
             >
               Stop Repeating (Keep History)
             </button>
           </div>
         ) : (
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-tt-border">
+          <div className="flex items-center justify-end gap-3 pt-4 border-t border-line">
             <button
               ref={cancelBtnRef}
               type="button"
               onClick={onClose}
-              className="px-6 py-3 text-[17px] sm:text-[18px] font-semibold text-tt-secondary hover:text-tt-text hover:bg-tt-hover rounded-2xl transition-colors cursor-pointer"
+              className="px-6 py-3 text-[17px] sm:text-[18px] font-semibold text-secondary hover:text-ink hover:bg-hover rounded-2xl transition-colors cursor-pointer"
             >
               Cancel
             </button>

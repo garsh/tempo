@@ -51,7 +51,7 @@ export function SyncReconnectPrompt({
   if (hidden || !bannerAllowed) return null;
 
   const containerClass =
-    'fixed bottom-20 desktop:bottom-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-2.5 rounded-xl bg-[var(--tt-elevated)] text-[var(--tt-text)] border border-[var(--tt-border)] shadow-[0_8px_24px_var(--tt-shadow)] max-w-[calc(100dvw-2rem)]';
+    'fixed bottom-20 desktop:bottom-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-2.5 rounded-xl bg-[var(--elevated)] text-[var(--ink)] border border-[var(--line)] shadow-[0_8px_24px_var(--shadow-color)] max-w-[calc(100dvw-2rem)]';
 
   const handleReconnect = () => {
     if (uiState === 'syncing') return;
@@ -114,7 +114,7 @@ export function SyncReconnectPrompt({
         style={{ marginBottom: 'env(safe-area-inset-bottom, 0px)' }}
       >
         {uiState === 'syncing' ? (
-          <RefreshCw className="w-4 h-4 shrink-0 text-[var(--tt-blue)] animate-spin" aria-hidden="true" />
+          <RefreshCw className="w-4 h-4 shrink-0 text-[var(--accent)] animate-spin" aria-hidden="true" />
         ) : uiState === 'synced' ? (
           <Check className="w-4 h-4 shrink-0 text-emerald-500" aria-hidden="true" />
         ) : (
@@ -132,7 +132,7 @@ export function SyncReconnectPrompt({
             type="button"
             onClick={handleDismissStatus}
             aria-label="Dismiss sync notification"
-            className="p-1 rounded-lg text-[var(--tt-secondary)] hover:bg-[var(--tt-hover)] transition-colors cursor-pointer"
+            className="p-1 rounded-lg text-[var(--secondary)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -173,13 +173,13 @@ export function SyncReconnectPrompt({
       {copy.isWarning ? (
         <AlertCircle className="w-4 h-4 shrink-0 text-amber-500" aria-hidden="true" />
       ) : (
-        <RefreshCw className="w-4 h-4 shrink-0 text-[var(--tt-blue)]" aria-hidden="true" />
+        <RefreshCw className="w-4 h-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
       )}
       <span className="text-sm font-medium leading-snug">{copy.message}</span>
       <button
         type="button"
         onClick={handleReconnect}
-        className="px-3 py-1 rounded-lg text-xs font-semibold bg-[var(--tt-blue)] hover:bg-[var(--tt-blue-hover)] text-white transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+        className="px-3 py-1 rounded-lg text-xs font-semibold bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white transition-colors cursor-pointer shrink-0 whitespace-nowrap"
       >
         {copy.action}
       </button>
@@ -187,7 +187,7 @@ export function SyncReconnectPrompt({
         type="button"
         onClick={onDismiss}
         aria-label="Dismiss sync notification"
-        className="p-1 rounded-lg text-[var(--tt-secondary)] hover:bg-[var(--tt-hover)] transition-colors cursor-pointer"
+        className="p-1 rounded-lg text-[var(--secondary)] hover:bg-[var(--hover)] transition-colors cursor-pointer"
       >
         <X className="w-4 h-4" aria-hidden="true" />
       </button>

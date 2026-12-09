@@ -70,10 +70,9 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
     document.body.replaceChildren();
   });
 
-  it('Item P & S: index.html allows user pinch-to-zoom and removes TickTick/board/reminders copy', () => {
+  it('index.html allows user pinch-to-zoom', () => {
     expect(indexHtml).not.toContain('user-scalable=no');
     expect(indexHtml).not.toContain('maximum-scale=1.0');
-    expect(indexHtml).not.toContain('TickTick');
     expect(indexHtml).toContain('width=device-width, initial-scale=1.0');
   });
 

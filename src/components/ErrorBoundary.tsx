@@ -55,30 +55,30 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     return (
       <div
         role="alert"
-        className="min-h-dvh flex items-center justify-center p-6 bg-tt-bg text-tt-text"
+        className="min-h-dvh flex items-center justify-center p-6 bg-canvas text-ink"
       >
-        <div className="w-full max-w-md rounded-2xl bg-tt-elevated border border-tt-border p-6 shadow-xl space-y-4">
+        <div className="w-full max-w-md rounded-2xl bg-elevated border border-line p-6 shadow-xl space-y-4">
           <div className="space-y-1.5">
-            <h1 className="text-xl font-bold text-tt-text">Something went wrong</h1>
-            <p className="text-sm text-tt-secondary leading-relaxed">
+            <h1 className="text-xl font-bold text-ink">Something went wrong</h1>
+            <p className="text-sm text-secondary leading-relaxed">
               Tempo hit an unexpected error. Your routines remain saved locally on this device.
             </p>
           </div>
-          <p className="text-xs font-mono text-tt-overdue bg-tt-overdue/10 px-3 py-2 rounded-lg break-words">
+          <p className="text-xs font-mono text-overdue bg-overdue/10 px-3 py-2 rounded-lg break-words">
             {this.state.error.message}
           </p>
           <div className="flex flex-wrap gap-2.5 pt-1">
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="px-4 py-2 rounded-xl text-sm font-semibold bg-tt-blue hover:bg-tt-blue-hover text-white cursor-pointer"
+              className="px-4 py-2 rounded-xl text-sm font-semibold bg-accent hover:bg-accent-hover text-white cursor-pointer"
             >
               Reload App
             </button>
             <button
               type="button"
               onClick={() => void this.handleCopyDiagnostics()}
-              className="px-4 py-2 rounded-xl text-sm font-semibold bg-tt-sidebar hover:bg-tt-hover border border-tt-border text-tt-text cursor-pointer"
+              className="px-4 py-2 rounded-xl text-sm font-semibold bg-sidebar hover:bg-hover border border-line text-ink cursor-pointer"
             >
               {this.state.copied ? 'Copied Diagnostics' : 'Copy Diagnostics'}
             </button>

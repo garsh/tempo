@@ -12,18 +12,18 @@ interface RadialProgressRingProps {
 export function ringColorForProgress(progress: WindowProgress): string {
   switch (progress.stage) {
     case 'before_min':
-      return 'var(--tt-ring-muted)';
+      return 'var(--progress-muted)';
     case 'not_done_yet':
-      return 'var(--tt-ring-amber)';
+      return 'var(--progress-amber)';
     case 'in_window':
-      return 'var(--tt-ring-green)';
+      return 'var(--progress-green)';
     case 'at_or_past_max':
-      if (progress.overdueIntensity >= 0.35) return 'var(--tt-ring-overdue)';
-      if (progress.overdueIntensity > 0) return 'var(--tt-ring-orange)';
-      return 'var(--tt-ring-amber)';
+      if (progress.overdueIntensity >= 0.35) return 'var(--progress-overdue)';
+      if (progress.overdueIntensity > 0) return 'var(--progress-orange)';
+      return 'var(--progress-amber)';
     case 'stopped':
     default:
-      return 'var(--tt-ring-muted)';
+      return 'var(--progress-muted)';
   }
 }
 
@@ -57,7 +57,7 @@ export function RadialProgressRing({ progress, size = 20, decorative = false }: 
         cy={size / 2}
         r={radius}
         fill="none"
-        stroke="var(--tt-ring-track)"
+        stroke="var(--progress-track)"
         strokeWidth={strokeWidth}
       />
       {clampedFill > 0 && (
@@ -301,7 +301,7 @@ export function RadialProgressRingWithTooltip({ progress, size = 20 }: RadialPro
         type="button"
         aria-label={progress.detailLabel}
         style={{ WebkitTouchCallout: 'none' }}
-        className="relative inline-flex items-center justify-center p-1 -m-1 rounded-full hover:bg-tt-sidebar/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tt-blue transition-colors cursor-help select-none after:absolute after:-inset-1.5 after:content-['']"
+        className="relative inline-flex items-center justify-center p-1 -m-1 rounded-full hover:bg-sidebar/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent transition-colors cursor-help select-none after:absolute after:-inset-1.5 after:content-['']"
         {...interestProps}
         onMouseEnter={() => {
           if (useNativeInterest || isRecentTouch()) return;
@@ -396,7 +396,7 @@ export function RadialProgressRingWithTooltip({ progress, size = 20 }: RadialPro
           role="tooltip"
           {...({ popover: 'hint' } as Record<string, unknown>)}
           data-testid="ring-progress-tooltip"
-          className="tt-ring-tooltip"
+          className="progress-tooltip"
           style={
             !supportsAnchorPos && tooltipPos
               ? {

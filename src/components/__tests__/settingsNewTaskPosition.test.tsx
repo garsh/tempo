@@ -225,7 +225,7 @@ describe('SettingsPage consolidated preferences', () => {
       b.textContent?.includes('Sign out on this device')
     )!;
     expect(signOutRow).toBeTruthy();
-    expect(signOutRow.innerHTML).not.toContain('text-tt-overdue');
+    expect(signOutRow.innerHTML).not.toContain('text-overdue');
 
     act(() => {
       signOutRow.click();
@@ -304,7 +304,7 @@ describe('SettingsPage consolidated preferences', () => {
     expect(signOutBtn.className).toContain('justify-center');
     expect(signOutBtn.className).toContain('text-[17px] desktop:text-[15px]');
     expect(signOutBtn.className).toContain('h-12 desktop:h-11');
-    expect(signOutBtn.innerHTML).not.toContain('text-tt-overdue');
+    expect(signOutBtn.innerHTML).not.toContain('text-overdue');
 
     const lastSyncedEl = Array.from(view.container.querySelectorAll('span')).find((s) =>
       s.textContent?.startsWith('Last synced: ')
@@ -344,7 +344,7 @@ describe('SettingsPage consolidated preferences', () => {
       p.textContent?.includes('backs up your tasks and preferences to a private file in your Google Drive')
     );
     expect(explanationPara).toBeTruthy();
-    expect(explanationPara!.parentElement?.className).toContain('text-tt-text');
+    expect(explanationPara!.parentElement?.className).toContain('text-ink');
 
     expect(view.container.textContent).toContain('Only you have access to this file');
     expect(view.container.textContent).toContain('Signing in is optional');

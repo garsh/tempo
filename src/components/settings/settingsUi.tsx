@@ -34,32 +34,32 @@ export function Avatar({ account, size }: { account: GoogleAccount | null; size:
   );
 }
 
-/** Page header: ← + bold title (TickTick settings). */
+/** Page header: ← + bold title. */
 export function SettingsHeader({ title, onBack, backLabel = 'Back' }: { title: string; onBack: () => void; backLabel?: string }) {
   return (
     <header className="shrink-0 flex items-center h-[72px] pt-[9px] pl-[14px] pr-4">
-      <button type="button" onClick={onBack} aria-label={backLabel} className="w-[44px] h-[44px] -ml-[4px] flex items-center justify-center text-tt-text cursor-pointer">
+      <button type="button" onClick={onBack} aria-label={backLabel} className="w-[44px] h-[44px] -ml-[4px] flex items-center justify-center text-ink cursor-pointer">
         <ArrowLeft className="w-6 h-6" strokeWidth={1.9} />
       </button>
-      <h1 className="ml-[16px] text-[21px] font-bold text-tt-text truncate">{title}</h1>
+      <h1 className="ml-[16px] text-[21px] font-bold text-ink truncate">{title}</h1>
     </header>
   );
 }
 
 export function SectionLabel({ children }: { children: ReactNode }) {
   return (
-    <div className="px-4 pt-1 pb-2 text-[17px] desktop:text-[15px] font-semibold text-tt-text">
+    <div className="px-4 pt-1 pb-2 text-[17px] desktop:text-[15px] font-semibold text-ink">
       {children}
     </div>
   );
 }
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <div className={`mx-4 mb-4 rounded-[12px] bg-tt-elevated overflow-hidden ${className}`}>{children}</div>;
+  return <div className={`mx-4 mb-4 rounded-[12px] bg-elevated overflow-hidden ${className}`}>{children}</div>;
 }
 
 export function Note({ children }: { children: ReactNode }) {
-  return <p className="px-8 -mt-2 mb-4 text-[12px] leading-relaxed text-tt-secondary">{children}</p>;
+  return <p className="px-8 -mt-2 mb-4 text-[12px] leading-relaxed text-secondary">{children}</p>;
 }
 
 const rowBase = 'w-full min-h-[50px] flex items-center pl-[16px] pr-[18px] gap-[12px] text-left';
@@ -83,20 +83,20 @@ export function NavRow({
   const inner = (
     <>
       {icon && <span className="w-5 h-5 shrink-0 flex items-center justify-center">{icon}</span>}
-      <span className="flex-1 min-w-0 truncate text-[18px] desktop:text-[15px] text-tt-text">{label}</span>
-      {value != null && <span className="shrink-0 text-[14px] desktop:text-[13px] text-tt-secondary truncate max-w-[45%]">{value}</span>}
-      {chevron && <ChevronRight className="w-4 h-4 shrink-0 text-tt-chevron -mr-[2px]" strokeWidth={2} />}
+      <span className="flex-1 min-w-0 truncate text-[18px] desktop:text-[15px] text-ink">{label}</span>
+      {value != null && <span className="shrink-0 text-[14px] desktop:text-[13px] text-secondary truncate max-w-[45%]">{value}</span>}
+      {chevron && <ChevronRight className="w-4 h-4 shrink-0 text-chevron -mr-[2px]" strokeWidth={2} />}
     </>
   );
   if (href) {
     return (
-      <a href={href} target="_blank" rel="noreferrer" className={`${rowBase} active:bg-tt-hover hover:bg-tt-hover`}>
+      <a href={href} target="_blank" rel="noreferrer" className={`${rowBase} active:bg-hover hover:bg-hover`}>
         {inner}
       </a>
     );
   }
   return (
-    <button type="button" onClick={onClick} className={`${rowBase} active:bg-tt-hover hover:bg-tt-hover cursor-pointer`}>
+    <button type="button" onClick={onClick} className={`${rowBase} active:bg-hover hover:bg-hover cursor-pointer`}>
       {inner}
     </button>
   );
@@ -108,8 +108,8 @@ export function ControlRow({ icon, label, sub, children }: { icon?: ReactNode; l
     <div className={rowBase}>
       {icon && <span className="w-5 h-5 shrink-0 flex items-center justify-center">{icon}</span>}
       <span className="flex-1 min-w-0 py-2">
-        <span className="block text-[17px] desktop:text-[15px] text-tt-text">{label}</span>
-        {sub && <span className="block text-[12px] text-tt-secondary leading-snug mt-0.5">{sub}</span>}
+        <span className="block text-[17px] desktop:text-[15px] text-ink">{label}</span>
+        {sub && <span className="block text-[12px] text-secondary leading-snug mt-0.5">{sub}</span>}
       </span>
       {children}
     </div>
@@ -137,11 +137,11 @@ export function SelectRow<T extends string>({
     <div className="w-full min-h-[56px] desktop:min-h-[52px] flex items-center justify-between px-4 py-2.5 gap-3 text-left">
       {icon && <span className="w-5 h-5 shrink-0 flex items-center justify-center">{icon}</span>}
       <div className="flex-1 min-w-0">
-        <label htmlFor={id} className="block text-[18px] desktop:text-[15px] leading-snug text-tt-text cursor-pointer">
+        <label htmlFor={id} className="block text-[18px] desktop:text-[15px] leading-snug text-ink cursor-pointer">
           {label}
         </label>
         {sub && (
-          <span id={subId} className="block text-[14px] desktop:text-[13px] text-tt-secondary leading-snug mt-0.5">
+          <span id={subId} className="block text-[14px] desktop:text-[13px] text-secondary leading-snug mt-0.5">
             {sub}
           </span>
         )}
@@ -153,7 +153,7 @@ export function SelectRow<T extends string>({
           value={value}
           aria-describedby={sub ? subId : undefined}
           onChange={(e) => onChange(e.target.value as T)}
-          className="appearance-none w-full min-h-[48px] desktop:min-h-[42px] pl-3.5 pr-9 py-2.5 desktop:py-2 rounded-xl bg-tt-bg hover:bg-tt-hover active:bg-tt-hover dark:bg-white/[0.06] dark:hover:bg-white/[0.1] border border-tt-border text-[17px] desktop:text-[15px] text-tt-text font-medium cursor-pointer focus-visible:outline-2 focus-visible:outline-tt-blue focus-visible:outline-offset-2 transition-colors"
+          className="appearance-none w-full min-h-[48px] desktop:min-h-[42px] pl-3.5 pr-9 py-2.5 desktop:py-2 rounded-xl bg-canvas hover:bg-hover active:bg-hover dark:bg-white/[0.06] dark:hover:bg-white/[0.1] border border-line text-[17px] desktop:text-[15px] text-ink font-medium cursor-pointer focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 transition-colors"
         >
           {options.map((opt) => (
             <option key={opt.value} value={opt.value}>
@@ -162,7 +162,7 @@ export function SelectRow<T extends string>({
           ))}
         </select>
         <ChevronDown
-          className="w-[18px] h-[18px] desktop:w-4 desktop:h-4 text-tt-secondary pointer-events-none absolute right-3 top-1/2 -translate-y-1/2"
+          className="w-[18px] h-[18px] desktop:w-4 desktop:h-4 text-secondary pointer-events-none absolute right-3 top-1/2 -translate-y-1/2"
           strokeWidth={2}
           aria-hidden="true"
         />

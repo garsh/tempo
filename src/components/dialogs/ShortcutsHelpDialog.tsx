@@ -31,12 +31,12 @@ export function ShortcutsHelpDialog({ open, onClose }: ShortcutsHelpDialogProps)
       onClose={onClose}
       ariaLabelledBy={headingId}
       initialFocusRef={closeBtnRef}
-      className="m-auto p-0 w-[min(calc(100dvw-2rem),28rem)] max-w-none max-h-[calc(100dvh-1.5rem)] overflow-y-auto bg-tt-elevated border border-tt-border rounded-3xl shadow-2xl text-tt-text"
+      className="m-auto p-0 w-[min(calc(100dvw-2rem),28rem)] max-w-none max-h-[calc(100dvh-1.5rem)] overflow-y-auto bg-elevated border border-line rounded-3xl shadow-2xl text-ink"
     >
       <div className="p-6 compact-landscape:p-4">
         <div className="flex items-center justify-between mb-4">
-          <h3 id={headingId} className="text-xl desktop:text-lg font-bold text-tt-text inline-flex items-center gap-2">
-            <Keyboard className="w-5 h-5 text-tt-blue" />
+          <h3 id={headingId} className="text-xl desktop:text-lg font-bold text-ink inline-flex items-center gap-2">
+            <Keyboard className="w-5 h-5 text-accent" />
             Shortcuts
           </h3>
           <button
@@ -44,16 +44,16 @@ export function ShortcutsHelpDialog({ open, onClose }: ShortcutsHelpDialogProps)
             type="button"
             onClick={onClose}
             aria-label="Close shortcuts"
-            className="p-1.5 rounded-lg text-tt-secondary hover:text-tt-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tt-blue cursor-pointer"
+            className="p-1.5 rounded-lg text-secondary hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
-        <ul className="divide-y divide-tt-border/50 text-[17px] desktop:text-[15px] text-tt-text">
+        <ul className="divide-y divide-line/50 text-[17px] desktop:text-[15px] text-ink">
           {KEYBOARD_SHORTCUTS.map(([key, desc]) => (
             <li key={key} className="py-2.5 flex items-center justify-between gap-4">
-              <span className="text-tt-text">{desc}</span>
-              <kbd className="shrink-0 px-2.5 py-1 rounded-lg bg-tt-sidebar text-tt-text font-mono text-[14px] desktop:text-[13px]">
+              <span className="text-ink">{desc}</span>
+              <kbd className="shrink-0 px-2.5 py-1 rounded-lg bg-sidebar text-ink font-mono text-[14px] desktop:text-[13px]">
                 {key}
               </kbd>
             </li>

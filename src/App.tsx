@@ -1054,8 +1054,8 @@ export function App() {
         title="Today (T)"
         className={`w-9 h-9 sm:w-10 sm:h-10 compact-landscape:w-8 compact-landscape:h-8 desktop:w-8 desktop:h-8 flex items-center justify-center rounded-lg transition-colors cursor-pointer ${
           isOnToday
-            ? 'text-tt-secondary hover:text-tt-text hover:bg-tt-sidebar'
-            : 'text-tt-blue hover:bg-tt-blue-soft'
+            ? 'text-secondary hover:text-ink hover:bg-sidebar'
+            : 'text-accent hover:bg-accent-soft'
         }`}
       >
         <TodayCalendarIcon day={todayDate.getDate()} />
@@ -1065,7 +1065,7 @@ export function App() {
         onClick={() => handleStepCalendar(-1)}
         aria-label={effectiveExpanded ? 'Previous month' : 'Previous week'}
         title={effectiveExpanded ? 'Previous month' : 'Previous week'}
-        className="w-9 h-9 sm:w-10 sm:h-10 compact-landscape:w-8 compact-landscape:h-8 desktop:w-8 desktop:h-8 flex items-center justify-center text-tt-secondary hover:text-tt-text hover:bg-tt-sidebar rounded-lg transition-colors cursor-pointer"
+        className="w-9 h-9 sm:w-10 sm:h-10 compact-landscape:w-8 compact-landscape:h-8 desktop:w-8 desktop:h-8 flex items-center justify-center text-secondary hover:text-ink hover:bg-sidebar rounded-lg transition-colors cursor-pointer"
       >
         <ChevronLeft className="w-5 h-5" strokeWidth={2} />
       </button>
@@ -1074,7 +1074,7 @@ export function App() {
         onClick={() => handleStepCalendar(1)}
         aria-label={effectiveExpanded ? 'Next month' : 'Next week'}
         title={effectiveExpanded ? 'Next month' : 'Next week'}
-        className="w-9 h-9 sm:w-10 sm:h-10 compact-landscape:w-8 compact-landscape:h-8 desktop:w-8 desktop:h-8 flex items-center justify-center text-tt-secondary hover:text-tt-text hover:bg-tt-sidebar rounded-lg transition-colors cursor-pointer"
+        className="w-9 h-9 sm:w-10 sm:h-10 compact-landscape:w-8 compact-landscape:h-8 desktop:w-8 desktop:h-8 flex items-center justify-center text-secondary hover:text-ink hover:bg-sidebar rounded-lg transition-colors cursor-pointer"
       >
         <ChevronRight className="w-5 h-5" strokeWidth={2} />
       </button>
@@ -1082,14 +1082,14 @@ export function App() {
         <button
           ref={moreButtonRef}
           type="button"
-          className="w-9 h-9 sm:w-10 sm:h-10 compact-landscape:w-8 compact-landscape:h-8 flex items-center justify-center text-tt-text hover:bg-tt-sidebar rounded-lg transition-colors cursor-pointer"
+          className="w-9 h-9 sm:w-10 sm:h-10 compact-landscape:w-8 compact-landscape:h-8 flex items-center justify-center text-ink hover:bg-sidebar rounded-lg transition-colors cursor-pointer"
           onClick={openOverflow}
           title="More options"
           aria-label="More options"
           aria-haspopup="menu"
           aria-expanded={!!overflowAnchor}
         >
-          <MoreVertical className="w-5 h-5 text-tt-secondary" strokeWidth={2} />
+          <MoreVertical className="w-5 h-5 text-secondary" strokeWidth={2} />
         </button>
       )}
     </>
@@ -1124,7 +1124,7 @@ export function App() {
         aria-label="Choose month and year"
         aria-expanded={isMonthYearPickerOpen}
         title="Choose month and year"
-        className="shrink-0 w-8 h-8 sm:w-9 sm:h-9 compact-landscape:w-7 compact-landscape:h-7 flex items-center justify-center rounded-lg text-tt-secondary hover:text-tt-text hover:bg-tt-sidebar transition-colors cursor-pointer"
+        className="shrink-0 w-8 h-8 sm:w-9 sm:h-9 compact-landscape:w-7 compact-landscape:h-7 flex items-center justify-center rounded-lg text-secondary hover:text-ink hover:bg-sidebar transition-colors cursor-pointer"
       >
         <ChevronDown
           className={`w-4 h-4 transition-transform duration-200 ${
@@ -1147,7 +1147,7 @@ export function App() {
       calOverdueTasks.length === 0 &&
       !hasInlineUndatedTasks
     ) {
-      return <p className="text-sm text-tt-muted px-4 py-6 text-center">No tasks this day</p>;
+      return <p className="text-sm text-muted px-4 py-6 text-center">No tasks this day</p>;
     }
     return (
       <>
@@ -1175,7 +1175,7 @@ export function App() {
               (displayedTasks.length > 0 ? (
                 renderTaskRows(displayedTasks, true)
               ) : (
-                <p className="flex items-start gap-3 desktop:gap-2.5 px-3 sm:px-4 py-1.5 text-sm text-tt-muted">
+                <p className="flex items-start gap-3 desktop:gap-2.5 px-3 sm:px-4 py-1.5 text-sm text-muted">
                   <span aria-hidden="true" className="shrink-0 w-[21px]" />
                   <span>
                     {selectedDate === todayKey ? 'No tasks scheduled for today' : 'No tasks this day'}
@@ -1187,7 +1187,7 @@ export function App() {
         {hasInlineUndatedTasks && (
           <div
             data-testid="calendar-inline-undated"
-            className="pt-2 mt-2 border-t border-tt-border/80 space-y-2"
+            className="pt-2 mt-2 border-t border-line/80 space-y-2"
           >
             <OffCalendarTaskSections
               periodicTasks={visiblePeriodicTasks}
@@ -1212,7 +1212,7 @@ export function App() {
           </div>
         )}
         {calCompletedTasks.length > 0 && (
-          <div className={hasInlineUndatedTasks ? 'pt-2 mt-2 border-t border-tt-border/80' : undefined}>
+          <div className={hasInlineUndatedTasks ? 'pt-2 mt-2 border-t border-line/80' : undefined}>
             <TaskGroupHeader
               label="Completed"
               collapsed={!!collapsedGroups['cal-completed']}
@@ -1230,9 +1230,9 @@ export function App() {
   const renderDesktopCalendarMonthPane = (className: string) => (
     <section
       aria-label="Calendar month"
-      className={`shrink-0 flex flex-col min-h-0 border-r border-tt-border bg-tt-surface ${className}`}
+      className={`shrink-0 flex flex-col min-h-0 border-r border-line bg-surface ${className}`}
     >
-      <div className="shrink-0 h-14 px-3.5 border-b border-tt-border flex items-center justify-between gap-1">
+      <div className="shrink-0 h-14 px-3.5 border-b border-line flex items-center justify-between gap-1">
         {renderMonthTitleSelector()}
         <div className="shrink-0 flex items-center gap-0.5">
           {renderCalendarNavButtons(false)}
@@ -1259,14 +1259,14 @@ export function App() {
         {calSelectedDate && (() => {
           const daySubtitle = formatSelectedDaySubtitle(calSelectedDate);
           return (
-            <div className="rounded-xl border border-tt-border bg-tt-sidebar/60 px-3.5 py-2.5 text-xs text-tt-secondary space-y-1">
-              <div className="font-semibold text-tt-text text-[13px]">
+            <div className="rounded-xl border border-line bg-sidebar/60 px-3.5 py-2.5 text-xs text-secondary space-y-1">
+              <div className="font-semibold text-ink text-[13px]">
                 {formatCalendarDayHeading(calSelectedDate)}
                 {daySubtitle ? ` · ${daySubtitle}` : ''}
               </div>
               <div className="tabular-nums">
                 {calOverdueTasks.length > 0 && (
-                  <span className="text-tt-overdue font-medium">{calOverdueTasks.length} overdue · </span>
+                  <span className="text-overdue font-medium">{calOverdueTasks.length} overdue · </span>
                 )}
                 <span>
                   {displayedTasks.length} {displayedTasks.length === 1 ? 'task' : 'tasks'} scheduled
@@ -1286,14 +1286,14 @@ export function App() {
     <button
       ref={moreButtonRef}
       type="button"
-      className="shrink-0 w-8 h-8 flex items-center justify-center text-tt-text hover:bg-tt-sidebar rounded-lg transition-colors cursor-pointer"
+      className="shrink-0 w-8 h-8 flex items-center justify-center text-ink hover:bg-sidebar rounded-lg transition-colors cursor-pointer"
       onClick={openOverflow}
       title="More options"
       aria-label="More options"
       aria-haspopup="menu"
       aria-expanded={!!overflowAnchor}
     >
-      <MoreVertical className="w-4 h-4 text-tt-secondary" strokeWidth={2} />
+      <MoreVertical className="w-4 h-4 text-secondary" strokeWidth={2} />
     </button>
   );
 
@@ -1301,14 +1301,14 @@ export function App() {
     <button
       ref={moreButtonRef}
       type="button"
-      className="w-9 h-9 sm:w-10 sm:h-10 compact-landscape:w-8 compact-landscape:h-8 flex items-center justify-center text-tt-text hover:bg-tt-sidebar rounded-lg transition-colors cursor-pointer"
+      className="w-9 h-9 sm:w-10 sm:h-10 compact-landscape:w-8 compact-landscape:h-8 flex items-center justify-center text-ink hover:bg-sidebar rounded-lg transition-colors cursor-pointer"
       onClick={openOverflow}
       title="More options"
       aria-label="More options"
       aria-haspopup="menu"
       aria-expanded={!!overflowAnchor}
     >
-      <MoreVertical className="w-5 h-5 text-tt-secondary" strokeWidth={2} />
+      <MoreVertical className="w-5 h-5 text-secondary" strokeWidth={2} />
     </button>
   );
 
@@ -1317,15 +1317,15 @@ export function App() {
     return (
     <section
       aria-label="Selected day tasks"
-      className={`flex-1 min-w-0 flex flex-col min-h-0 bg-tt-surface ${className}`}
+      className={`flex-1 min-w-0 flex flex-col min-h-0 bg-surface ${className}`}
     >
-      <div className="shrink-0 h-14 px-5 border-b border-tt-border flex items-center justify-between gap-2">
+      <div className="shrink-0 h-14 px-5 border-b border-line flex items-center justify-between gap-2">
         <div className="min-w-0 flex items-baseline gap-2">
-          <h1 className="text-[18px] font-bold tracking-tight text-tt-text truncate">
+          <h1 className="text-[18px] font-bold tracking-tight text-ink truncate">
             {calSelectedDate ? formatCalendarDayHeading(calSelectedDate) : 'Calendar'}
           </h1>
           {selectedSubtitle && (
-            <span className="text-[13px] text-tt-secondary truncate">
+            <span className="text-[13px] text-secondary truncate">
               {selectedSubtitle}
             </span>
           )}
@@ -1337,7 +1337,7 @@ export function App() {
         <div
           ref={calScrollRef}
           data-task-scroll-container="true"
-          className="flex-1 overflow-y-auto overscroll-y-contain tt-scroll-stable min-h-0 px-4 pt-2 pb-6"
+          className="flex-1 overflow-y-auto overscroll-y-contain scroll-stable min-h-0 px-4 pt-2 pb-6"
         >
           <div className={isThreePaneDashboard ? 'space-y-2' : 'max-w-3xl mx-auto w-full space-y-2'}>
             {renderSelectedDayListContent(calSelectedDate)}
@@ -1373,7 +1373,7 @@ export function App() {
   };
 
   return (
-    <div className="h-dvh bg-tt-bg desktop:bg-tt-surface text-tt-text flex flex-col desktop:flex-row overflow-hidden tt-safe-x">
+    <div className="h-dvh bg-canvas desktop:bg-surface text-ink flex flex-col desktop:flex-row overflow-hidden safe-x">
       {layout.isDesktop && (
         <DesktopSidebar
           wide={layout.isWideDesktop}
@@ -1447,7 +1447,7 @@ export function App() {
             <>
               {/* Non-Desktop Top Header (Portrait, Compact Landscape, Medium Split) */}
               {!layout.isDesktop && (
-                <header className="shrink-0 flex items-center justify-between gap-1 sm:gap-2 h-14 sm:h-16 compact-landscape:h-12 px-2.5 sm:px-5 bg-tt-bg border-b border-tt-border text-tt-text z-20">
+                <header className="shrink-0 flex items-center justify-between gap-1 sm:gap-2 h-14 sm:h-16 compact-landscape:h-12 px-2.5 sm:px-5 bg-canvas border-b border-line text-ink z-20">
                   <div className="flex items-center gap-1 sm:gap-2 min-w-0">
                     <NavMenuButton
                       buttonRef={navMenuButtonRef}
@@ -1459,7 +1459,7 @@ export function App() {
                     {prefs.showDated ? (
                       renderMonthTitleSelector()
                     ) : (
-                      <h1 className="px-1 text-[20px] sm:text-[22px] compact-landscape:text-[18px] font-bold tracking-tight text-tt-text">
+                      <h1 className="px-1 text-[20px] sm:text-[22px] compact-landscape:text-[18px] font-bold tracking-tight text-ink">
                         Tasks
                       </h1>
                     )}
@@ -1474,10 +1474,10 @@ export function App() {
 
               {/* Desktop Tasks Workspace Header (Undated-only mode) */}
               {layout.isDesktop && !prefs.showDated && (
-                <header className="shrink-0 h-14 px-5 border-b border-tt-border bg-tt-surface flex items-center justify-between gap-2 z-20">
+                <header className="shrink-0 h-14 px-5 border-b border-line bg-surface flex items-center justify-between gap-2 z-20">
                   <div className="flex items-baseline gap-2.5 min-w-0">
-                    <h1 className="text-[18px] font-bold tracking-tight text-tt-text">Tasks</h1>
-                    <span className="text-[13px] text-tt-secondary truncate">
+                    <h1 className="text-[18px] font-bold tracking-tight text-ink">Tasks</h1>
+                    <span className="text-[13px] text-secondary truncate">
                       Periodic routines &amp; undated tasks
                     </span>
                   </div>
@@ -1487,7 +1487,7 @@ export function App() {
 
               {/* Main Content Area */}
               <div className="flex-1 flex min-h-0 relative">
-                <main className="flex-1 min-w-0 flex flex-col min-h-0 bg-tt-bg desktop:bg-tt-surface">
+                <main className="flex-1 min-w-0 flex flex-col min-h-0 bg-canvas desktop:bg-surface">
                   {!prefs.showDated ? (
                     <TasksView
                       periodicTasks={visiblePeriodicTasks}
@@ -1515,16 +1515,16 @@ export function App() {
                       className="flex-1 flex min-w-0 min-h-0 overflow-hidden"
                     >
                       {renderDesktopCalendarMonthPane('w-[304px] min-[1440px]:w-[336px] 2xl:w-[360px]')}
-                      {renderDesktopSelectedDayPane('border-r border-tt-border')}
+                      {renderDesktopSelectedDayPane('border-r border-line')}
                       <section
                         aria-label="Undated tasks"
-                        className="flex-1 min-w-0 flex flex-col min-h-0 bg-tt-bg/50 dark:bg-tt-bg/60"
+                        className="flex-1 min-w-0 flex flex-col min-h-0 bg-canvas/50 dark:bg-canvas/60"
                       >
-                        <div className="shrink-0 h-14 px-4 border-b border-tt-border flex items-center justify-between gap-2">
+                        <div className="shrink-0 h-14 px-4 border-b border-line flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2 min-w-0">
-                            <h2 className="text-[16px] font-bold text-tt-text">Undated</h2>
+                            <h2 className="text-[16px] font-bold text-ink">Undated</h2>
                             {tasksCount > 0 && (
-                              <span className="text-[12px] text-tt-muted tabular-nums">
+                              <span className="text-[12px] text-muted tabular-nums">
                                 {tasksCount}
                               </span>
                             )}
@@ -1565,7 +1565,7 @@ export function App() {
                         </>
                       ) : (
                         <>
-                          <div className="min-h-0 overflow-y-auto overscroll-y-contain border-r border-tt-border px-2.5 sm:px-4 py-2">
+                          <div className="min-h-0 overflow-y-auto overscroll-y-contain border-r border-line px-2.5 sm:px-4 py-2">
                             <CalendarMonthView
                               ref={monthViewRef}
                               year={calYear}
@@ -1588,7 +1588,7 @@ export function App() {
                             <div
                               ref={calScrollRef}
                               data-task-scroll-container="true"
-                              className="min-h-0 overflow-y-auto overscroll-y-contain tt-scroll-stable px-3 sm:px-4 pt-2 pb-20 space-y-2"
+                              className="min-h-0 overflow-y-auto overscroll-y-contain scroll-stable px-3 sm:px-4 pt-2 pb-20 space-y-2"
                             >
                               {renderSelectedDayListContent(calSelectedDate)}
                             </div>
@@ -1630,7 +1630,7 @@ export function App() {
                           <div
                             ref={calScrollRef}
                             data-task-scroll-container="true"
-                            className="flex-1 overflow-y-auto overscroll-y-contain min-h-0 border-t border-tt-border px-3 sm:px-5 pt-2 pb-20 space-y-2"
+                            className="flex-1 overflow-y-auto overscroll-y-contain min-h-0 border-t border-line px-3 sm:px-5 pt-2 pb-20 space-y-2"
                           >
                             {renderSelectedDayListContent(calSelectedDate)}
                           </div>
@@ -1679,7 +1679,7 @@ export function App() {
         <button
           type="button"
           onClick={() => openCapture()}
-          className="fixed z-40 w-14 h-14 compact-landscape:w-12 compact-landscape:h-12 rounded-full bg-tt-blue hover:bg-tt-blue-hover text-white flex items-center justify-center shadow-[0_6px_18px_rgba(71,114,250,0.35)] cursor-pointer hover:scale-105 active:scale-95 transition-all"
+          className="fixed z-40 w-14 h-14 compact-landscape:w-12 compact-landscape:h-12 rounded-full bg-accent hover:bg-accent-hover text-white flex items-center justify-center shadow-[0_6px_18px_rgba(71,114,250,0.35)] cursor-pointer hover:scale-105 active:scale-95 transition-all"
           style={{
             bottom: 'calc(16px + env(safe-area-inset-bottom))',
             right: 'max(20px, env(safe-area-inset-right))',

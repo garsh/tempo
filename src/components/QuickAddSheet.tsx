@@ -683,8 +683,8 @@ export function QuickAddSheet({
       onClick={onClick}
       className={`h-10 min-w-10 px-2.5 flex items-center justify-center rounded-xl transition-all text-sm font-semibold cursor-pointer ${
         active
-          ? (customStyles?.active || 'text-tt-blue bg-tt-blue-soft dark:bg-tt-blue/20 dark:text-blue-300')
-          : (customStyles?.inactive || 'text-tt-secondary hover:text-tt-text hover:bg-tt-hover')
+          ? (customStyles?.active || 'text-accent bg-accent-soft dark:bg-accent/20 dark:text-blue-300')
+          : (customStyles?.inactive || 'text-secondary hover:text-ink hover:bg-hover')
       } ${extraClass}`}
     >
       {child}
@@ -771,9 +771,9 @@ export function QuickAddSheet({
     </span>,
     'shrink-0',
     {
-      active: 'bg-tt-blue text-white border border-tt-blue shadow-sm shadow-tt-blue/25',
+      active: 'bg-accent text-white border border-accent shadow-sm shadow-accent/25',
       inactive:
-        'bg-tt-surface text-tt-secondary border border-tt-border hover:text-tt-text shadow-xs',
+        'bg-surface text-secondary border border-line hover:text-ink shadow-xs',
     },
     { expanded: repeatMenuOpen, controlsId: 'repeat-choice-menu', buttonRef: repeatButtonRef },
   );
@@ -913,12 +913,12 @@ export function QuickAddSheet({
           aria-label={isEditMode ? 'Edit routine' : 'Add routine'}
           className={`${
             overlayDrawer
-              ? 'absolute inset-y-0 right-0 z-40 shadow-[-8px_0_28px_var(--tt-shadow)] min-[1680px]:static min-[1680px]:shadow-none'
+              ? 'absolute inset-y-0 right-0 z-40 shadow-[-8px_0_28px_var(--shadow-color)] min-[1680px]:static min-[1680px]:shadow-none'
               : 'relative z-20 shrink-0'
-          } w-[380px] xl:w-[420px] max-w-[calc(100%-24px)] h-full bg-tt-elevated border-l border-tt-border flex flex-col overflow-hidden`}
+          } w-[380px] xl:w-[420px] max-w-[calc(100%-24px)] h-full bg-elevated border-l border-line flex flex-col overflow-hidden`}
         >
-          <div className="shrink-0 h-14 px-5 border-b border-tt-border flex items-center justify-between gap-2">
-            <span className="text-[14px] font-bold uppercase tracking-wider text-tt-secondary">
+          <div className="shrink-0 h-14 px-5 border-b border-line flex items-center justify-between gap-2">
+            <span className="text-[14px] font-bold uppercase tracking-wider text-secondary">
               {isEditMode ? 'Edit Routine' : 'New Routine'}
             </span>
             <button
@@ -926,18 +926,18 @@ export function QuickAddSheet({
               onClick={onClose}
               aria-label="Close"
               title="Close (Esc)"
-              className="w-8 h-8 flex items-center justify-center rounded-lg text-tt-secondary hover:text-tt-text hover:bg-tt-hover transition-colors cursor-pointer"
+              className="w-8 h-8 flex items-center justify-center rounded-lg text-secondary hover:text-ink hover:bg-hover transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
 
-          <div className="flex-1 min-h-0 overflow-y-auto tt-scroll-stable">
+          <div className="flex-1 min-h-0 overflow-y-auto scroll-stable">
             <div className="px-5 pt-4">
               <div
-                className="tt-autogrow-field w-full py-1.5 text-[20px] font-semibold leading-snug text-tt-text"
+                className="autogrow-field w-full py-1.5 text-[20px] font-semibold leading-snug text-ink"
                 data-replicated-value={title || (isEditMode ? 'Routine title' : 'What would you like to do?')}
-                style={{ '--tt-autogrow-min': '1lh', '--tt-autogrow-max': '8lh' } as React.CSSProperties}
+                style={{ '--autogrow-min': '1lh', '--autogrow-max': '8lh' } as React.CSSProperties}
               >
                 <textarea
                   ref={titleRef}
@@ -951,13 +951,13 @@ export function QuickAddSheet({
                   autoComplete="off"
                   placeholder={isEditMode ? 'Routine title' : 'What would you like to do?'}
                   aria-label="Routine title"
-                  className="w-full bg-transparent text-tt-text placeholder:text-tt-muted outline-none resize-none wrap-break-word"
+                  className="w-full bg-transparent text-ink placeholder:text-muted outline-none resize-none wrap-break-word"
                 />
               </div>
               <div
-                className="tt-autogrow-field w-full py-1.5 text-[15px] leading-relaxed text-tt-text"
+                className="autogrow-field w-full py-1.5 text-[15px] leading-relaxed text-ink"
                 data-replicated-value={notes || 'Description (optional)'}
-                style={{ '--tt-autogrow-min': '4lh' } as React.CSSProperties}
+                style={{ '--autogrow-min': '4lh' } as React.CSSProperties}
               >
                 <textarea
                   value={notes}
@@ -967,7 +967,7 @@ export function QuickAddSheet({
                   placeholder="Description (optional)"
                   aria-label="Description"
                   rows={4}
-                  className="w-full bg-transparent text-tt-text placeholder:text-tt-muted/70 outline-none resize-none wrap-break-word"
+                  className="w-full bg-transparent text-ink placeholder:text-muted/70 outline-none resize-none wrap-break-word"
                 />
               </div>
             </div>
@@ -980,24 +980,24 @@ export function QuickAddSheet({
             {repeatPanelEl}
           </div>
 
-          <div className="shrink-0 px-5 py-3 border-t border-tt-border bg-tt-elevated flex items-center justify-between gap-2">
+          <div className="shrink-0 px-5 py-3 border-t border-line bg-elevated flex items-center justify-between gap-2">
             {isEditMode && initialTask && onRequestDelete ? (
               <button
                 type="button"
                 onClick={() => onRequestDelete(initialTask)}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[13px] font-semibold text-tt-overdue hover:bg-red-500/10 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[13px] font-semibold text-overdue hover:bg-red-500/10 transition-colors cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Delete</span>
               </button>
             ) : (
-              <span className="text-[12px] text-tt-muted">Ctrl+Enter to save</span>
+              <span className="text-[12px] text-muted">Ctrl+Enter to save</span>
             )}
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-3.5 py-2 rounded-xl text-[14px] font-semibold text-tt-secondary hover:text-tt-text hover:bg-tt-hover transition-colors cursor-pointer"
+                className="px-3.5 py-2 rounded-xl text-[14px] font-semibold text-secondary hover:text-ink hover:bg-hover transition-colors cursor-pointer"
               >
                 Cancel
               </button>
@@ -1008,7 +1008,7 @@ export function QuickAddSheet({
                 onClick={() => void handleSubmit()}
                 className={`inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-[14px] font-bold tracking-wide transition-all ${
                   canSubmit && !isSubmitting
-                    ? 'bg-tt-blue hover:bg-tt-blue-hover active:scale-95 text-white shadow-sm shadow-tt-blue/25 cursor-pointer'
+                    ? 'bg-accent hover:bg-accent-hover active:scale-95 text-white shadow-sm shadow-accent/25 cursor-pointer'
                     : 'bg-zinc-200 dark:bg-zinc-700 text-zinc-400 dark:text-zinc-500 cursor-not-allowed'
                 }`}
               >
@@ -1030,8 +1030,8 @@ export function QuickAddSheet({
   const expanded = descriptionExpandsDialog(notes);
 
   const shellClass = expanded
-    ? 'fixed inset-0 z-[60] flex flex-col bg-tt-elevated overflow-y-auto pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]'
-    : 'relative w-full max-w-xl sm:max-w-2xl flex flex-col bg-tt-elevated rounded-2xl sm:rounded-3xl border border-tt-border/80 shadow-2xl overflow-y-auto';
+    ? 'fixed inset-0 z-[60] flex flex-col bg-elevated overflow-y-auto pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]'
+    : 'relative w-full max-w-xl sm:max-w-2xl flex flex-col bg-elevated rounded-2xl sm:rounded-3xl border border-line/80 shadow-2xl overflow-y-auto';
 
   const dialogStyle: React.CSSProperties | undefined = expanded
     ? undefined
@@ -1070,16 +1070,16 @@ export function QuickAddSheet({
       >
 
         {expanded && (
-          <div className="flex items-center h-14 px-3 border-b border-tt-border">
+          <div className="flex items-center h-14 px-3 border-b border-line">
             <button
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="w-10 h-10 flex items-center justify-center text-tt-secondary hover:text-tt-text cursor-pointer"
+              className="w-10 h-10 flex items-center justify-center text-secondary hover:text-ink cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
-            <span className="flex-1 text-[17px] font-bold text-tt-text">
+            <span className="flex-1 text-[17px] font-bold text-ink">
               {isEditMode ? 'Edit Routine' : 'New Routine'}
             </span>
             {isEditMode && initialTask && onRequestDelete && (
@@ -1087,7 +1087,7 @@ export function QuickAddSheet({
                 type="button"
                 onClick={() => onRequestDelete(initialTask)}
                 aria-label="Delete routine"
-                className="w-10 h-10 flex items-center justify-center rounded-lg text-tt-overdue hover:bg-red-500/10 transition-colors cursor-pointer"
+                className="w-10 h-10 flex items-center justify-center rounded-lg text-overdue hover:bg-red-500/10 transition-colors cursor-pointer"
               >
                 <Trash2 className="w-4 h-4" />
               </button>
@@ -1097,7 +1097,7 @@ export function QuickAddSheet({
 
         {!expanded && (
           <div className="flex items-center justify-between px-4 sm:px-5 pt-1.5 pb-0.5">
-            <span className="text-xs font-bold uppercase tracking-wider text-tt-secondary">
+            <span className="text-xs font-bold uppercase tracking-wider text-secondary">
               {isEditMode ? 'Edit Routine' : 'New Routine'}
             </span>
             <div className="flex items-center gap-0.5">
@@ -1106,7 +1106,7 @@ export function QuickAddSheet({
                   type="button"
                   onClick={() => onRequestDelete(initialTask)}
                   aria-label="Delete routine"
-                  className="w-9 h-9 flex items-center justify-center text-tt-overdue hover:bg-red-500/10 rounded-lg transition-colors cursor-pointer"
+                  className="w-9 h-9 flex items-center justify-center text-overdue hover:bg-red-500/10 rounded-lg transition-colors cursor-pointer"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -1115,7 +1115,7 @@ export function QuickAddSheet({
                 type="button"
                 onClick={onClose}
                 aria-label="Close"
-                className="w-9 h-9 -mr-1.5 flex items-center justify-center text-tt-secondary hover:text-tt-text hover:bg-tt-hover rounded-lg transition-colors cursor-pointer"
+                className="w-9 h-9 -mr-1.5 flex items-center justify-center text-secondary hover:text-ink hover:bg-hover rounded-lg transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1125,9 +1125,9 @@ export function QuickAddSheet({
 
         <div className={`px-4 sm:px-5 ${expanded ? 'pt-4 flex-1' : 'pt-2'}`}>
           <div
-            className="tt-autogrow-field w-full py-1.5 text-[20px] sm:text-[22px] font-semibold leading-snug text-tt-text"
+            className="autogrow-field w-full py-1.5 text-[20px] sm:text-[22px] font-semibold leading-snug text-ink"
             data-replicated-value={title || (isEditMode ? 'Routine title' : 'What would you like to do?')}
-            style={{ '--tt-autogrow-min': '1lh', '--tt-autogrow-max': '8lh' } as React.CSSProperties}
+            style={{ '--autogrow-min': '1lh', '--autogrow-max': '8lh' } as React.CSSProperties}
           >
             <textarea
               ref={titleRef}
@@ -1141,13 +1141,13 @@ export function QuickAddSheet({
               autoComplete="off"
               placeholder={isEditMode ? 'Routine title' : 'What would you like to do?'}
               aria-label="Routine title"
-              className="w-full bg-transparent text-tt-text placeholder:text-tt-muted outline-none resize-none wrap-break-word"
+              className="w-full bg-transparent text-ink placeholder:text-muted outline-none resize-none wrap-break-word"
             />
           </div>
           <div
-            className="tt-autogrow-field w-full py-1 text-[15px] sm:text-[16px] leading-relaxed text-tt-text"
+            className="autogrow-field w-full py-1 text-[15px] sm:text-[16px] leading-relaxed text-ink"
             data-replicated-value={notes || 'Description (optional)'}
-            style={{ '--tt-autogrow-min': expanded ? '6lh' : '1lh' } as React.CSSProperties}
+            style={{ '--autogrow-min': expanded ? '6lh' : '1lh' } as React.CSSProperties}
           >
             <textarea
               value={notes}
@@ -1157,7 +1157,7 @@ export function QuickAddSheet({
               placeholder="Description (optional)"
               aria-label="Description"
               rows={expanded ? 6 : 1}
-              className="w-full bg-transparent text-tt-text placeholder:text-tt-muted/70 outline-none resize-none wrap-break-word"
+              className="w-full bg-transparent text-ink placeholder:text-muted/70 outline-none resize-none wrap-break-word"
             />
           </div>
         </div>
@@ -1175,7 +1175,7 @@ export function QuickAddSheet({
             onClick={() => void handleSubmit()}
             className={`shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-[14px] sm:text-[15px] font-bold tracking-wide transition-all ${
               canSubmit && !isSubmitting
-                ? 'bg-tt-blue hover:bg-tt-blue-hover active:scale-95 text-white shadow-md shadow-tt-blue/25 cursor-pointer'
+                ? 'bg-accent hover:bg-accent-hover active:scale-95 text-white shadow-md shadow-accent/25 cursor-pointer'
                 : 'bg-zinc-200 dark:bg-zinc-700 text-zinc-400 dark:text-zinc-500 cursor-not-allowed'
             }`}
           >

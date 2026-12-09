@@ -141,8 +141,8 @@ export function RecurringTasksView({
             onClick={() => setFilter(opt.id)}
             className={`shrink-0 whitespace-nowrap px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
               active
-                ? 'bg-tt-blue-soft text-tt-blue dark:text-blue-300'
-                : 'text-tt-secondary hover:text-tt-text hover:bg-tt-hover'
+                ? 'bg-accent-soft text-accent dark:text-blue-300'
+                : 'text-secondary hover:text-ink hover:bg-hover'
             }`}
           >
             {opt.label}
@@ -154,7 +154,7 @@ export function RecurringTasksView({
 
   return (
     <>
-      <header className="shrink-0 flex items-center justify-between gap-2 h-14 sm:h-16 compact-landscape:h-12 desktop:h-14 px-2.5 sm:px-5 bg-tt-bg desktop:bg-tt-surface border-b border-tt-border text-tt-text z-20">
+      <header className="shrink-0 flex items-center justify-between gap-2 h-14 sm:h-16 compact-landscape:h-12 desktop:h-14 px-2.5 sm:px-5 bg-canvas desktop:bg-surface border-b border-line text-ink z-20">
         <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
           {headerLeft ??
             (!embedded && onClose ? (
@@ -163,16 +163,16 @@ export function RecurringTasksView({
                 onClick={onClose}
                 aria-label="Back"
                 title="Back"
-                className="shrink-0 w-9 h-9 sm:w-10 sm:h-10 compact-landscape:w-8 compact-landscape:h-8 flex items-center justify-center rounded-lg text-tt-secondary hover:text-tt-text hover:bg-tt-sidebar transition-colors cursor-pointer"
+                className="shrink-0 w-9 h-9 sm:w-10 sm:h-10 compact-landscape:w-8 compact-landscape:h-8 flex items-center justify-center rounded-lg text-secondary hover:text-ink hover:bg-sidebar transition-colors cursor-pointer"
               >
                 <ArrowLeft className="w-5 h-5" strokeWidth={2} />
               </button>
             ) : null)}
-          <h1 className="text-[20px] sm:text-[22px] compact-landscape:text-[18px] desktop:text-[18px] font-bold tracking-tight text-tt-text truncate">
+          <h1 className="text-[20px] sm:text-[22px] compact-landscape:text-[18px] desktop:text-[18px] font-bold tracking-tight text-ink truncate">
             Recurring
           </h1>
           {entries.length > 0 && (
-            <span className="text-xs font-medium text-tt-muted tabular-nums shrink-0">
+            <span className="text-xs font-medium text-muted tabular-nums shrink-0">
               {filteredEntries.length}
             </span>
           )}
@@ -187,22 +187,22 @@ export function RecurringTasksView({
       </header>
 
       {compactHeader && entries.length > 0 && (
-        <div className="shrink-0 px-2.5 sm:px-5 py-1.5 bg-tt-bg border-b border-tt-border">
+        <div className="shrink-0 px-2.5 sm:px-5 py-1.5 bg-canvas border-b border-line">
           {renderFilterPills()}
         </div>
       )}
 
       <div className="flex-1 flex min-h-0 relative">
-        <main className="flex-1 min-w-0 flex flex-col min-h-0 bg-tt-bg desktop:bg-tt-surface">
+        <main className="flex-1 min-w-0 flex flex-col min-h-0 bg-canvas desktop:bg-surface">
           <div
             data-task-scroll-container="true"
-            className="flex-1 overflow-y-auto overscroll-y-contain tt-scroll-stable min-h-0 px-3 sm:px-5 pt-2 pb-20 desktop:pb-6"
+            className="flex-1 overflow-y-auto overscroll-y-contain scroll-stable min-h-0 px-3 sm:px-5 pt-2 pb-20 desktop:pb-6"
           >
             <div className="max-w-3xl mx-auto w-full" data-testid="recurring-tasks-view">
               {entries.length === 0 ? (
-                <p className="text-sm text-tt-muted px-4 py-12 text-center">No active recurring tasks</p>
+                <p className="text-sm text-muted px-4 py-12 text-center">No active recurring tasks</p>
               ) : filteredEntries.length === 0 ? (
-                <p className="text-sm text-tt-muted px-4 py-12 text-center">
+                <p className="text-sm text-muted px-4 py-12 text-center">
                   No matching recurring tasks
                 </p>
               ) : (

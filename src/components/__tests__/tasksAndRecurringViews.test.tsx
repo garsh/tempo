@@ -134,7 +134,7 @@ describe('Tasks, Recurring, Progress Ring, Delete Dialog & QuickAddSheet History
         now
       )!;
       expect(earlyInWindow.stage).toBe('in_window');
-      expect(ringColorForProgress(earlyInWindow)).toBe('var(--tt-ring-green)');
+      expect(ringColorForProgress(earlyInWindow)).toBe('var(--progress-green)');
 
       const lateInWindow = getWindowProgress(
         makeTask('g-late', 'Late green', {
@@ -144,7 +144,7 @@ describe('Tasks, Recurring, Progress Ring, Delete Dialog & QuickAddSheet History
         now
       )!;
       expect(lateInWindow.stage).toBe('in_window');
-      expect(ringColorForProgress(lateInWindow)).toBe('var(--tt-ring-green)');
+      expect(ringColorForProgress(lateInWindow)).toBe('var(--progress-green)');
 
       const atMax = getWindowProgress(
         makeTask('max-amber', 'At max', {
@@ -153,7 +153,7 @@ describe('Tasks, Recurring, Progress Ring, Delete Dialog & QuickAddSheet History
         }),
         now
       )!;
-      expect(ringColorForProgress(atMax)).toBe('var(--tt-ring-amber)');
+      expect(ringColorForProgress(atMax)).toBe('var(--progress-amber)');
 
       const slightlyPastMax = getWindowProgress(
         makeTask('past-orange', 'Past max 2d', {
@@ -162,7 +162,7 @@ describe('Tasks, Recurring, Progress Ring, Delete Dialog & QuickAddSheet History
         }),
         now
       )!;
-      expect(ringColorForProgress(slightlyPastMax)).toBe('var(--tt-ring-orange)');
+      expect(ringColorForProgress(slightlyPastMax)).toBe('var(--progress-orange)');
 
       const overduePastMax = getWindowProgress(
         makeTask('past-red', 'Overdue 5d', {
@@ -171,7 +171,7 @@ describe('Tasks, Recurring, Progress Ring, Delete Dialog & QuickAddSheet History
         }),
         now
       )!;
-      expect(ringColorForProgress(overduePastMax)).toBe('var(--tt-ring-overdue)');
+      expect(ringColorForProgress(overduePastMax)).toBe('var(--progress-overdue)');
     });
 
     it('shows expanded status tooltip on desktop hover, stays open when hovering tooltip, and closes on Escape', () => {
@@ -804,12 +804,12 @@ describe('Tasks, Recurring, Progress Ring, Delete Dialog & QuickAddSheet History
       const todayNumeral = todayBtn!.querySelector('span');
       const selectedNumeral = selectedBtn!.querySelector('span');
 
-      expect(todayNumeral!.className).toContain('bg-tt-blue-soft');
+      expect(todayNumeral!.className).toContain('bg-accent-soft');
       expect(todayNumeral!.className).toContain('ring-1');
-      expect(todayNumeral!.className).toContain('text-tt-blue');
-      expect(todayNumeral!.className).not.toContain('bg-tt-blue text-white');
+      expect(todayNumeral!.className).toContain('text-accent');
+      expect(todayNumeral!.className).not.toContain('bg-accent text-white');
 
-      expect(selectedNumeral!.className).toContain('bg-tt-blue');
+      expect(selectedNumeral!.className).toContain('bg-accent');
       expect(selectedNumeral!.className).toContain('text-white');
 
       view.unmount();

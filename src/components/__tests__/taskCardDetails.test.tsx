@@ -202,7 +202,7 @@ describe('TaskCard showDetails wrapping', () => {
     expect(titleClasses).toContain('wrap-break-word');
     expect(titleClasses).toContain('text-pretty');
 
-    const titleMarks = Array.from(title!.querySelectorAll('mark.tt-search-mark')).map(
+    const titleMarks = Array.from(title!.querySelectorAll('mark.search-mark')).map(
       (m) => m.textContent
     );
     expect(titleMarks).toEqual(['HVAC', 'filter']);
@@ -213,7 +213,7 @@ describe('TaskCard showDetails wrapping', () => {
     expect(previewClasses).not.toContain('truncate');
     expect(previewClasses).toContain('whitespace-pre-wrap');
     expect(previewClasses).toContain('wrap-break-word');
-    expect(previews[0].querySelectorAll('mark.tt-search-mark').length).toBe(1);
+    expect(previews[0].querySelectorAll('mark.search-mark').length).toBe(1);
 
     view.unmount();
   });

@@ -386,12 +386,12 @@ describe('ChangeDatePicker', () => {
       />,
     );
 
-    const overdueSpan = completedCard.container.querySelector('.text-tt-overdue');
+    const overdueSpan = completedCard.container.querySelector('.text-overdue');
     expect(overdueSpan).toBeNull();
     const dateSpan = Array.from(completedCard.container.querySelectorAll('span')).find((el) =>
       el.className.includes('tabular-nums'),
     );
-    expect(dateSpan?.className).toContain('text-tt-secondary');
+    expect(dateSpan?.className).toContain('text-secondary');
     completedCard.unmount();
 
     const onChangeDate = vi.fn();

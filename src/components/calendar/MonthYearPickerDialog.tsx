@@ -147,19 +147,19 @@ export function MonthYearPickerDialog({
       ref={dialogRef}
       aria-labelledby={headingId}
       {...({ closedby: 'any' } as Record<string, string>)}
-      className="m-auto p-0 w-[min(calc(100dvw-2rem),340px)] split:w-[min(calc(100dvw-2rem),520px)] max-w-none max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-3xl bg-tt-elevated border border-tt-border shadow-2xl text-tt-text"
+      className="m-auto p-0 w-[min(calc(100dvw-2rem),340px)] split:w-[min(calc(100dvw-2rem),520px)] max-w-none max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-3xl bg-elevated border border-line shadow-2xl text-ink"
     >
       <div className="flex flex-col">
         {/* Header */}
-        <div className="flex items-center justify-between px-5 pt-4 pb-3 compact-landscape:pt-2.5 compact-landscape:pb-2 border-b border-tt-border">
-          <h2 id={headingId} className="text-lg font-bold text-tt-text">
+        <div className="flex items-center justify-between px-5 pt-4 pb-3 compact-landscape:pt-2.5 compact-landscape:pb-2 border-b border-line">
+          <h2 id={headingId} className="text-lg font-bold text-ink">
             {calendarHeaderTitle(draftYear, draftMonth)}
           </h2>
           <button
             type="button"
             onClick={handleCancel}
             aria-label="Close"
-            className="w-8 h-8 flex items-center justify-center rounded-lg text-tt-secondary hover:text-tt-text hover:bg-tt-hover transition-colors cursor-pointer"
+            className="w-8 h-8 flex items-center justify-center rounded-lg text-secondary hover:text-ink hover:bg-hover transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -169,13 +169,13 @@ export function MonthYearPickerDialog({
         <div className="px-5 py-4 space-y-4 split:space-y-0 split:grid split:grid-cols-2 split:gap-4 compact-landscape:py-2.5">
           {/* Year grid */}
           <div>
-            <div className="text-xs font-semibold uppercase tracking-wider text-tt-secondary mb-2">
+            <div className="text-xs font-semibold uppercase tracking-wider text-secondary mb-2">
               Year
             </div>
             <div
               ref={yearListRef}
               data-testid="month-year-picker-years"
-              className="max-h-[148px] overflow-y-auto overscroll-contain rounded-xl bg-tt-bg/60 p-1.5 grid grid-cols-4 gap-1.5"
+              className="max-h-[148px] overflow-y-auto overscroll-contain rounded-xl bg-canvas/60 p-1.5 grid grid-cols-4 gap-1.5"
             >
               {years.map((y) => {
                 const isSelected = y === draftYear;
@@ -194,10 +194,10 @@ export function MonthYearPickerDialog({
                     }
                     className={`h-9 rounded-lg text-sm transition-colors cursor-pointer ${
                       isSelected
-                        ? 'bg-tt-blue text-white font-semibold'
+                        ? 'bg-accent text-white font-semibold'
                         : isCurrent
-                          ? 'ring-1 ring-inset ring-tt-blue text-tt-blue font-semibold hover:bg-tt-blue-soft'
-                          : 'text-tt-text hover:bg-tt-hover'
+                          ? 'ring-1 ring-inset ring-accent text-accent font-semibold hover:bg-accent-soft'
+                          : 'text-ink hover:bg-hover'
                     }`}
                   >
                     {y}
@@ -209,7 +209,7 @@ export function MonthYearPickerDialog({
 
           {/* Month grid */}
           <div>
-            <div className="text-xs font-semibold uppercase tracking-wider text-tt-secondary mb-2">
+            <div className="text-xs font-semibold uppercase tracking-wider text-secondary mb-2">
               Month
             </div>
             <div data-testid="month-year-picker-months" className="grid grid-cols-4 gap-1.5">
@@ -230,10 +230,10 @@ export function MonthYearPickerDialog({
                     }
                     className={`h-9 rounded-lg text-sm transition-colors cursor-pointer ${
                       isSelected
-                        ? 'bg-tt-blue text-white font-semibold'
+                        ? 'bg-accent text-white font-semibold'
                         : isCurrent
-                          ? 'ring-1 ring-inset ring-tt-blue text-tt-blue font-semibold hover:bg-tt-blue-soft'
-                          : 'text-tt-text hover:bg-tt-hover'
+                          ? 'ring-1 ring-inset ring-accent text-accent font-semibold hover:bg-accent-soft'
+                          : 'text-ink hover:bg-hover'
                     }`}
                   >
                     {label}
@@ -245,11 +245,11 @@ export function MonthYearPickerDialog({
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3.5 border-t border-tt-border flex items-center justify-between gap-2">
+        <div className="px-5 py-3.5 border-t border-line flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={handleToday}
-            className="px-3 py-1.5 rounded-xl text-sm font-semibold text-tt-blue hover:bg-tt-blue-soft transition-colors cursor-pointer"
+            className="px-3 py-1.5 rounded-xl text-sm font-semibold text-accent hover:bg-accent-soft transition-colors cursor-pointer"
           >
             Today
           </button>
@@ -257,14 +257,14 @@ export function MonthYearPickerDialog({
             <button
               type="button"
               onClick={handleCancel}
-              className="px-3.5 py-1.5 rounded-xl text-sm font-medium text-tt-secondary hover:text-tt-text hover:bg-tt-hover transition-colors cursor-pointer"
+              className="px-3.5 py-1.5 rounded-xl text-sm font-medium text-secondary hover:text-ink hover:bg-hover transition-colors cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="button"
               onClick={handleDone}
-              className="px-4 py-1.5 rounded-xl text-sm font-semibold bg-tt-blue hover:bg-tt-blue-hover text-white transition-colors cursor-pointer"
+              className="px-4 py-1.5 rounded-xl text-sm font-semibold bg-accent hover:bg-accent-hover text-white transition-colors cursor-pointer"
             >
               Done
             </button>

@@ -48,7 +48,7 @@ interface CalendarMonthViewProps {
 }
 
 /**
- * TickTick-style collapsible calendar with 3-page carousel swiping:
+ * Collapsible calendar with 3-page carousel swiping:
  * Smoothly follows the user's finger between complete months (or weeks),
  * then snaps slowly and smoothly to the closest complete month/week.
  */
@@ -583,19 +583,19 @@ export function CalendarMonthView({
                   onMonthChange(cell.date.getFullYear(), cell.date.getMonth());
                 }
               }}
-              className="flex flex-col items-center justify-center rounded-xl hover:bg-tt-sidebar/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-tt-blue transition-colors cursor-pointer"
+              className="flex flex-col items-center justify-center rounded-xl hover:bg-sidebar/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent transition-colors cursor-pointer"
             >
               <span
                 className={`${
                   rowHeight >= 40 ? 'w-8 h-8 text-[14px]' : 'w-7 h-7 text-[15px]'
                 } inline-flex items-center justify-center rounded-full leading-none font-semibold ${
                   selected
-                    ? 'bg-tt-blue text-white'
+                    ? 'bg-accent text-white'
                     : isToday
-                      ? 'bg-tt-blue-soft text-tt-blue dark:text-blue-300 ring-1 ring-inset ring-tt-blue/80 font-bold'
+                      ? 'bg-accent-soft text-accent dark:text-blue-300 ring-1 ring-inset ring-accent/80 font-bold'
                       : muted
-                        ? 'text-tt-muted'
-                        : 'text-tt-text'
+                        ? 'text-muted'
+                        : 'text-ink'
                 }`}
               >
                 {cell.date.getDate()}
@@ -606,11 +606,11 @@ export function CalendarMonthView({
                   hasTasks
                     ? isOverduePast
                       ? muted
-                        ? 'bg-tt-overdue/40'
-                        : 'bg-tt-overdue'
+                        ? 'bg-overdue/40'
+                        : 'bg-overdue'
                       : muted
-                        ? 'bg-tt-muted'
-                        : 'bg-tt-blue'
+                        ? 'bg-muted'
+                        : 'bg-accent'
                     : 'opacity-0'
                 }`}
               />
@@ -628,7 +628,7 @@ export function CalendarMonthView({
       style={{ touchAction: 'pan-y' }}
       onPointerDown={onPointerDown}
     >
-      <div className="grid grid-cols-7 text-[13px] font-medium text-tt-muted">
+      <div className="grid grid-cols-7 text-[13px] font-medium text-muted">
         {dow.map((d) => (
           <div key={d} className="text-center py-1">
             {d}
@@ -689,7 +689,7 @@ export function CalendarMonthView({
           aria-label={effectiveExpanded ? 'Collapse calendar' : 'Expand calendar'}
           className="w-full flex justify-center pt-1.5 pb-1 cursor-pointer group"
         >
-          <span className="w-9 h-1 rounded-full bg-tt-border group-hover:bg-tt-muted transition-colors" />
+          <span className="w-9 h-1 rounded-full bg-line group-hover:bg-muted transition-colors" />
         </button>
       )}
     </div>

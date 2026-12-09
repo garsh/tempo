@@ -238,7 +238,7 @@ export function TasksView({
   if (useTwoColumns) {
     return (
       <div
-        className="flex-1 min-h-0 overflow-hidden grid grid-cols-2 divide-x divide-tt-border max-w-6xl mx-auto w-full"
+        className="flex-1 min-h-0 overflow-hidden grid grid-cols-2 divide-x divide-line max-w-6xl mx-auto w-full"
         data-testid="tasks-view"
         data-layout="two-column"
       >
@@ -254,7 +254,7 @@ export function TasksView({
           </div>
           <div
             data-task-scroll-container="true"
-            className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain tt-scroll-stable px-3 sm:px-4 pb-20 desktop:pb-6"
+            className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain scroll-stable px-3 sm:px-4 pb-20 desktop:pb-6"
           >
             {!collapsedGroups['tasks-periodic'] &&
               renderPeriodicTasks({
@@ -284,7 +284,7 @@ export function TasksView({
           </div>
           <div
             data-task-scroll-container="true"
-            className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain tt-scroll-stable px-3 sm:px-4 pb-20 desktop:pb-6"
+            className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain scroll-stable px-3 sm:px-4 pb-20 desktop:pb-6"
           >
             {!collapsedGroups['tasks-onetime'] &&
               renderOneTimeTasks({
@@ -310,12 +310,12 @@ export function TasksView({
   return (
     <div
       data-task-scroll-container="true"
-      className="flex-1 overflow-y-auto overscroll-y-contain tt-scroll-stable min-h-0 px-3 sm:px-4 pt-2 pb-20 desktop:pb-6 space-y-2"
+      className="flex-1 overflow-y-auto overscroll-y-contain scroll-stable min-h-0 px-3 sm:px-4 pt-2 pb-20 desktop:pb-6 space-y-2"
       data-testid="tasks-view"
       data-layout="stacked"
     >
       {isEmpty ? (
-        <p className="text-sm text-tt-muted px-4 py-12 text-center">No undated or periodic tasks due</p>
+        <p className="text-sm text-muted px-4 py-12 text-center">No undated or periodic tasks due</p>
       ) : (
         <div className={layoutMode === 'two-column' ? 'max-w-3xl mx-auto w-full space-y-2' : 'space-y-2'}>
           <OffCalendarTaskSections
