@@ -92,6 +92,25 @@
   --progress-amber: light-dark(#d97706, #f59e0b);
   --progress-orange: light-dark(#ea580c, #fb923c);
   --progress-overdue: light-dark(#d42626, #f87171);
+
+  /* Keyboard keycap tokens */
+  --kbd-bg-top: light-dark(#ffffff, #45454f);
+  --kbd-bg-bottom: light-dark(#f3f4f8, #373740);
+  --kbd-top-border: light-dark(rgb(255 255 255 / 0.92), rgb(255 255 255 / 0.14));
+  --kbd-ridge: light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.38));
+  --kbd-side: light-dark(#dcdfe8, #2c2c34);
+  --kbd-front: light-dark(#bfc5d4, #1e1e24);
+  --kbd-border: light-dark(#aeb4c4, #43434e);
+  --kbd-shadow: light-dark(rgb(0 0 0 / 0.14), rgb(0 0 0 / 0.5));
+  --kbd-text: light-dark(#3f4048, #ececf2);
+
+  --kbd-active-bg-top: light-dark(#ffffff, #364c8a);
+  --kbd-active-bg-bottom: light-dark(#eef3ff, #2b3e73);
+  --kbd-active-top-border: light-dark(rgb(255 255 255 / 0.92), rgb(147 197 253 / 0.28));
+  --kbd-active-side: light-dark(#cedbff, #243463);
+  --kbd-active-front: light-dark(#a8c0fc, #152040);
+  --kbd-active-border: light-dark(#8faefa, #3f589c);
+  --kbd-active-text: light-dark(#365de0, #bfdbfe);
 }
 
 :root[data-theme="dark"] {
@@ -308,6 +327,91 @@ dialog::backdrop {
 .safe-x {
   padding-left: env(safe-area-inset-left, 0px);
   padding-right: env(safe-area-inset-right, 0px);
+}
+
+@layer components {
+  .kbd-key {
+    position: relative;
+    isolation: isolate;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    user-select: none;
+    font-family: var(--font-mono);
+    font-weight: 500;
+    line-height: 1;
+    padding-block: 1px 4px;
+    color: var(--kbd-text);
+  }
+
+  .kbd-key::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    border-radius: 5px;
+    border: 1px solid var(--kbd-border);
+    background: linear-gradient(to bottom, var(--kbd-side) 0%, var(--kbd-side) 55%, var(--kbd-front) 100%);
+    box-shadow: 0 1px 2px var(--kbd-shadow);
+    transform-origin: 50% 100%;
+    transform: perspective(56px) rotateX(18deg) scaleY(1.16);
+    pointer-events: none;
+  }
+
+  .kbd-key::after {
+    content: "";
+    position: absolute;
+    inset: 1px 2.5px 4.5px 2.5px;
+    z-index: -1;
+    border-radius: 3.5px;
+    border: 1px solid var(--kbd-top-border);
+    background: linear-gradient(to bottom, var(--kbd-bg-top), var(--kbd-bg-bottom));
+    box-shadow: 0 1px 0 var(--kbd-ridge);
+    transform-origin: 50% calc(100% + 4.5px);
+    transform: perspective(56px) rotateX(18deg) scaleY(1.16);
+    pointer-events: none;
+  }
+
+  .kbd-key-active {
+    color: var(--kbd-active-text);
+  }
+
+  .kbd-key-active::before {
+    border-color: var(--kbd-active-border);
+    background: linear-gradient(
+      to bottom,
+      var(--kbd-active-side) 0%,
+      var(--kbd-active-side) 55%,
+      var(--kbd-active-front) 100%
+    );
+  }
+
+  .kbd-key-active::after {
+    border-color: var(--kbd-active-top-border);
+    background: linear-gradient(to bottom, var(--kbd-active-bg-top), var(--kbd-active-bg-bottom));
+  }
+
+  .kbd-key-accent {
+    color: #ffffff;
+  }
+
+  .kbd-key-accent::before {
+    border-color: rgb(255 255 255 / 0.34);
+    background: linear-gradient(
+      to bottom,
+      rgb(255 255 255 / 0.14) 0%,
+      rgb(25 45 120 / 0.28) 60%,
+      rgb(18 35 100 / 0.46) 100%
+    );
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
+  }
+
+  .kbd-key-accent::after {
+    border-color: rgb(255 255 255 / 0.4);
+    background: linear-gradient(to bottom, rgb(255 255 255 / 0.3), rgb(255 255 255 / 0.16));
+    box-shadow: 0 1px 0 rgb(15 28 85 / 0.35);
+  }
 }
 
 

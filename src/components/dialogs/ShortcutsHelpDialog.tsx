@@ -55,7 +55,7 @@ export function ShortcutsHelpDialog({ open, onClose }: ShortcutsHelpDialogProps)
           {KEYBOARD_SHORTCUTS.map(([key, desc]) => (
             <li key={key} className="py-2.5 flex items-center justify-between gap-4">
               <span className="text-ink">{desc}</span>
-              <kbd className="shrink-0 px-2.5 py-1 rounded-lg bg-sidebar text-ink font-mono text-[14px] desktop:text-[13px]">
+              <kbd className="kbd-key min-w-[30px] h-[30px] px-2.5 text-[14px] desktop:text-[13px]">
                 {key}
               </kbd>
             </li>

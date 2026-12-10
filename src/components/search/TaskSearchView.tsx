@@ -300,9 +300,9 @@ export function TaskSearchView({
           </search>
           {embedded && (
             <span className="hidden desktop:inline-flex items-center gap-1.5 text-[11px] text-muted shrink-0 select-none">
-              <kbd className="px-1.5 py-0.5 rounded bg-sidebar border border-line font-mono">↑↓</kbd>
-              <kbd className="px-1.5 py-0.5 rounded bg-sidebar border border-line font-mono">↵</kbd>
-              <kbd className="px-1.5 py-0.5 rounded bg-sidebar border border-line font-mono">Esc</kbd>
+              <kbd className="kbd-key min-w-[24px] h-[23px] px-2 text-[11px]">↑↓</kbd>
+              <kbd className="kbd-key min-w-[24px] h-[23px] px-2 text-[11px]">↵</kbd>
+              <kbd className="kbd-key min-w-[24px] h-[23px] px-2 text-[11px]">Esc</kbd>
             </span>
           )}
         </div>

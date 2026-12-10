@@ -624,7 +624,7 @@ function ShortcutsPage() {
       <p className="px-4 py-3.5 text-[18px] desktop:text-[15px] leading-relaxed text-secondary">
         Shortcuts work while viewing your tasks (when no dialog or Settings is open and you aren&apos;t typing in a
         field). Press{' '}
-        <kbd className="px-1.5 py-0.5 rounded bg-sidebar text-ink font-mono text-[14px] desktop:text-[12px]">
+        <kbd className="kbd-key min-w-[24px] h-[24px] px-2 mx-0.5 align-middle text-[13px] desktop:text-[12px]">
           ?
         </kbd>{' '}
         to open this list anytime.
@@ -633,7 +633,7 @@ function ShortcutsPage() {
         {KEYBOARD_SHORTCUTS.map(([keys, description]) => (
           <li key={keys} className="min-h-[50px] flex items-center justify-between gap-3 pl-4 pr-[18px]">
             <span className="text-[17px] desktop:text-[15px] text-ink">{description}</span>
-            <kbd className="shrink-0 px-2 py-1 rounded-lg bg-sidebar text-ink font-mono text-[12px]">
+            <kbd className="kbd-key min-w-[30px] h-[28px] px-2.5 text-[13px] desktop:text-[12px]">
               {keys}
             </kbd>
           </li>

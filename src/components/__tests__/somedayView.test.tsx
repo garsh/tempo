@@ -389,7 +389,7 @@ describe('SomedayTasksView, TaskCard Someday actions & App integration', () => {
     const navButtons = Array.from(sidebar.querySelectorAll('nav button')).map((b) =>
       b.textContent?.trim()
     );
-    expect(navButtons).toEqual(['Calendar', 'Soon', 'Someday', 'Recurring', 'Search/']);
+    expect(navButtons).toEqual(['Calendar1', 'Soon2', 'Someday3', 'Recurring4', 'Search/']);
 
     // Shortcut 2 -> Soon
     act(() => {

@@ -426,9 +426,16 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
     );
     expect(sidebarCalendarBtn?.className).toContain('text-[16px]');
     const sidebarKbds = Array.from(sidebarView.container.querySelectorAll('kbd'));
-    expect(sidebarKbds.length).toBe(3);
+    expect(sidebarKbds.map((k) => k.textContent?.trim())).toEqual(['N', '1', '2', '3', '4', '/', '?']);
     for (const kbd of sidebarKbds) {
       expect(kbd.className).toContain('text-[13px]');
+      expect(kbd.className).toContain('kbd-key');
+      expect(kbd.getAttribute('aria-hidden')).toBe('true');
+    }
+    expect(sidebarKbds[0].className).toContain('kbd-key-accent');
+    expect(sidebarKbds[1].className).toContain('kbd-key-active');
+    for (const inactiveKbd of sidebarKbds.slice(2)) {
+      expect(inactiveKbd.className).not.toContain('kbd-key-active');
     }
 
     const drawerView = mount(

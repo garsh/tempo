@@ -70,6 +70,8 @@ export function DesktopSidebar({
         ? 'bg-accent-soft text-accent dark:text-blue-300 font-semibold'
         : 'text-ink hover:bg-hover font-medium'
     }`;
+  const keycapClass = (active: boolean) =>
+    `kbd-key ${active ? 'kbd-key-active ' : ''}min-w-[26px] h-[25px] px-2 text-[13px]`;
 
   return (
     <aside
@@ -99,6 +101,7 @@ export function DesktopSidebar({
           type="button"
           onClick={onNewTask}
           aria-label="New task"
+          aria-keyshortcuts="n"
           title="New task (N)"
           className={`flex items-center justify-center rounded-xl bg-accent hover:bg-accent-hover active:scale-[0.98] text-white font-semibold shadow-sm shadow-accent/25 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar cursor-pointer ${
             wide ? 'w-full h-11 px-3 gap-2 text-[16px]' : 'w-10 h-10'
@@ -108,7 +111,7 @@ export function DesktopSidebar({
           {wide && (
             <>
               <span className="flex-1 text-left">New Task</span>
-              <kbd className="text-[13px] font-mono px-1.5 py-0.5 rounded bg-white/15 text-white/90">
+              <kbd aria-hidden="true" className="kbd-key kbd-key-accent min-w-[26px] h-[25px] px-2 text-[13px]">
                 N
               </kbd>
             </>
@@ -126,11 +129,19 @@ export function DesktopSidebar({
           onClick={onSelectCalendar}
           aria-label={wide ? undefined : 'Calendar'}
           aria-current={activeNav === 'calendar' ? 'page' : undefined}
+          aria-keyshortcuts="1"
           title={wide ? undefined : 'Calendar (1)'}
           className={navBtn(activeNav === 'calendar')}
         >
           <Calendar className="w-5 h-5 shrink-0" strokeWidth={2} />
-          {wide && <span className="flex-1 text-left truncate">Calendar</span>}
+          {wide && (
+            <>
+              <span className="flex-1 text-left truncate">Calendar</span>
+              <kbd aria-hidden="true" className={keycapClass(activeNav === 'calendar')}>
+                1
+              </kbd>
+            </>
+          )}
         </button>
 
         <button
@@ -138,11 +149,19 @@ export function DesktopSidebar({
           onClick={onSelectSoon}
           aria-label={wide ? undefined : 'Soon'}
           aria-current={activeNav === 'soon' ? 'page' : undefined}
+          aria-keyshortcuts="2"
           title={wide ? undefined : 'Soon (2)'}
           className={navBtn(activeNav === 'soon')}
         >
           <ListChecks className="w-5 h-5 shrink-0" strokeWidth={2} />
-          {wide && <span className="flex-1 text-left truncate">Soon</span>}
+          {wide && (
+            <>
+              <span className="flex-1 text-left truncate">Soon</span>
+              <kbd aria-hidden="true" className={keycapClass(activeNav === 'soon')}>
+                2
+              </kbd>
+            </>
+          )}
         </button>
 
         <button
@@ -150,11 +169,19 @@ export function DesktopSidebar({
           onClick={onSelectSomeday}
           aria-label={wide ? undefined : 'Someday'}
           aria-current={activeNav === 'someday' ? 'page' : undefined}
+          aria-keyshortcuts="3"
           title={wide ? undefined : 'Someday (3)'}
           className={navBtn(activeNav === 'someday')}
         >
           <Cloud className="w-5 h-5 shrink-0" strokeWidth={2} />
-          {wide && <span className="flex-1 text-left truncate">Someday</span>}
+          {wide && (
+            <>
+              <span className="flex-1 text-left truncate">Someday</span>
+              <kbd aria-hidden="true" className={keycapClass(activeNav === 'someday')}>
+                3
+              </kbd>
+            </>
+          )}
         </button>
 
         <button
@@ -162,11 +189,19 @@ export function DesktopSidebar({
           onClick={onSelectRecurring}
           aria-label={wide ? undefined : 'Recurring'}
           aria-current={activeNav === 'recurring' ? 'page' : undefined}
+          aria-keyshortcuts="4"
           title={wide ? undefined : 'Recurring (4)'}
           className={navBtn(activeNav === 'recurring')}
         >
           <RefreshCw className="w-5 h-5 shrink-0" strokeWidth={2} />
-          {wide && <span className="flex-1 text-left truncate">Recurring</span>}
+          {wide && (
+            <>
+              <span className="flex-1 text-left truncate">Recurring</span>
+              <kbd aria-hidden="true" className={keycapClass(activeNav === 'recurring')}>
+                4
+              </kbd>
+            </>
+          )}
         </button>
 
         <div className="my-2 mx-1 h-px bg-line/60" role="separator" />
@@ -176,6 +211,7 @@ export function DesktopSidebar({
           onClick={onSelectSearch}
           aria-label={wide ? undefined : 'Search'}
           aria-current={activeNav === 'search' ? 'page' : undefined}
+          aria-keyshortcuts="/"
           title={wide ? undefined : 'Search (/)'}
           className={navBtn(activeNav === 'search')}
         >
@@ -183,7 +219,7 @@ export function DesktopSidebar({
           {wide && (
             <>
               <span className="flex-1 text-left truncate">Search</span>
-              <kbd className="text-[13px] font-mono px-1.5 py-0.5 rounded bg-hover text-secondary">
+              <kbd aria-hidden="true" className={keycapClass(activeNav === 'search')}>
                 /
               </kbd>
             </>
@@ -210,6 +246,7 @@ export function DesktopSidebar({
           type="button"
           onClick={onOpenShortcuts}
           aria-label={wide ? undefined : 'Shortcuts'}
+          aria-keyshortcuts="?"
           title={wide ? undefined : 'Keyboard shortcuts (?)'}
           className={navBtn(false)}
         >
@@ -217,7 +254,7 @@ export function DesktopSidebar({
           {wide && (
             <>
               <span className="flex-1 text-left truncate text-secondary">Shortcuts</span>
-              <kbd className="text-[13px] font-mono px-1.5 py-0.5 rounded bg-hover text-secondary">
+              <kbd aria-hidden="true" className={keycapClass(false)}>
                 ?
               </kbd>
             </>
