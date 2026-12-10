@@ -1474,6 +1474,10 @@ export function App() {
     setActiveView('recurring');
   };
 
+  const handleSyncNow = () => {
+    void syncNow(true);
+  };
+
   return (
     <div className="h-dvh bg-canvas desktop:bg-surface text-ink flex flex-col desktop:flex-row overflow-hidden safe-x">
       {layout.isDesktop && (
@@ -1491,6 +1495,7 @@ export function App() {
           onNewTask={() => openCapture()}
           onSignIn={() => openSettings('account')}
           onOpenShortcuts={() => setShowShortcutsHelp(true)}
+          onSyncNow={handleSyncNow}
           onUpdateApp={triggerAppUpdate}
           onOpenSettings={() => openSettings('root')}
         />
@@ -1872,6 +1877,7 @@ export function App() {
           onSelectRecurring={selectRecurringView}
           onSelectSearch={openSearch}
           onSignIn={() => openSettings('account')}
+          onSyncNow={handleSyncNow}
           onUpdateApp={triggerAppUpdate}
           onOpenSettings={() => openSettings('root')}
         />

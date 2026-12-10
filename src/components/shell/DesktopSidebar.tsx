@@ -1,6 +1,7 @@
 import {
   Calendar,
   Cloud,
+  CloudSync,
   Download,
   Keyboard,
   ListChecks,
@@ -29,6 +30,7 @@ interface DesktopSidebarProps {
   onNewTask: () => void;
   onSignIn?: () => void;
   onOpenShortcuts: () => void;
+  onSyncNow?: () => void;
   onUpdateApp: () => void;
   onOpenSettings: () => void;
 }
@@ -51,10 +53,15 @@ export function DesktopSidebar({
   onNewTask,
   onSignIn,
   onOpenShortcuts,
+  onSyncNow,
   onUpdateApp,
   onOpenSettings,
 }: DesktopSidebarProps) {
   const syncAttention = getSyncAttention(syncPhase, syncNeedsAuth);
+  const showSyncNow = isSignedIn && Boolean(onSyncNow);
+  const isSyncing = syncAttention === 'syncing';
+  const showSyncNowDot = showSyncNow && isSyncing;
+  const settingsSyncAttention = showSyncNowDot ? null : syncAttention;
   const navBtn = (active: boolean) =>
     `relative w-full flex items-center ${
       wide ? 'justify-start px-2.5 gap-2.5 h-11' : 'justify-center px-0 h-11'
@@ -217,6 +224,32 @@ export function DesktopSidebar({
           )}
         </button>
 
+        {isSignedIn && onSyncNow && (
+          <button
+            type="button"
+            disabled={isSyncing}
+            aria-busy={isSyncing || undefined}
+            onClick={onSyncNow}
+            aria-label={wide ? undefined : 'Sync Now'}
+            title={wide ? undefined : isSyncing ? 'Syncing…' : 'Sync Now'}
+            className={`${navBtn(false)} disabled:cursor-default disabled:hover:bg-transparent`}
+          >
+            <span className="relative shrink-0">
+              <CloudSync className="w-5 h-5 text-secondary" strokeWidth={1.9} />
+              {showSyncNowDot && (
+                <span
+                  data-testid="sync-now-dot"
+                  aria-hidden="true"
+                  className={`absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full ring-2 ring-sidebar ${syncAttentionDotClass(
+                    'syncing'
+                  )}`}
+                />
+              )}
+            </span>
+            {wide && <span className="flex-1 text-left truncate text-secondary">Sync Now</span>}
+          </button>
+        )}
+
         <button
           type="button"
           onClick={onUpdateApp}
@@ -237,11 +270,12 @@ export function DesktopSidebar({
         >
           <span className="relative shrink-0">
             <Settings className="w-5 h-5 text-secondary" strokeWidth={1.9} />
-            {syncAttention && (
+            {settingsSyncAttention && (
               <span
+                data-testid="settings-sync-dot"
                 aria-hidden="true"
                 className={`absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full ring-2 ring-sidebar ${syncAttentionDotClass(
-                  syncAttention
+                  settingsSyncAttention
                 )}`}
               />
             )}
