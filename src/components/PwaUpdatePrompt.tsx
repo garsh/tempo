@@ -5,7 +5,9 @@ import { useBottomBannerSlot } from '../domain/bottomBannerCoordinator';
 
 const MIN_CHECK_INTERVAL_MS = 15_000;
 const POLL_INTERVAL_MS = 60 * 1000;
-const APPLY_FALLBACK_TIMEOUT_MS = 2_000;
+const APPLY_FALLBACK_TIMEOUT_MS = 8_000;
+const SKIP_WAITING_RETRY_MS = 2_500;
+const PRE_APPLY_UPDATE_TIMEOUT_MS = 1_500;
 const INSTALL_TIMEOUT_MS = 15_000;
 const FORCE_UPDATE_WAIT_MS = 2_500;
 const STATUS_DISMISS_MS = 2_500;
@@ -123,6 +125,51 @@ export function PwaUpdatePrompt({
     [clearPendingAction]
   );
 
+  const checkLatestBeforeApply = useCallback(
+    (reg: ServiceWorkerRegistration): Promise<boolean> => {
+      if (!navigator.onLine) {
+        return Promise.resolve(true);
+      }
+
+      return new Promise<boolean>((resolve) => {
+        let settled = false;
+        let timeoutId: ReturnType<typeof setTimeout> | null = null;
+
+        const finish = (proceed: boolean) => {
+          if (settled) return;
+          settled = true;
+          if (timeoutId !== null) {
+            clearTimeout(timeoutId);
+            timeoutId = null;
+          }
+          if (pendingCleanupRef.current === cancel) {
+            pendingCleanupRef.current = () => {};
+          }
+          resolve(proceed);
+        };
+
+        const cancel = () => {
+          finish(false);
+        };
+
+        pendingCleanupRef.current = cancel;
+        timeoutId = setTimeout(() => {
+          finish(true);
+        }, PRE_APPLY_UPDATE_TIMEOUT_MS);
+
+        try {
+          void reg.update().then(
+            () => finish(true),
+            () => finish(true)
+          );
+        } catch {
+          finish(true);
+        }
+      });
+    },
+    []
+  );
+
   const applyWorker = useCallback(
     (initialWorker: ServiceWorker, reg?: ServiceWorkerRegistration | null) => {
       const run = (worker: ServiceWorker) => {
@@ -148,6 +195,9 @@ export function PwaUpdatePrompt({
         }
 
         let active = true;
+        let retryTimer: ReturnType<typeof setTimeout> | null = null;
+        let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+
         const cleanup = () => {
           if (!active) return;
           active = false;
@@ -155,7 +205,14 @@ export function PwaUpdatePrompt({
           if ('serviceWorker' in navigator) {
             navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
           }
-          clearTimeout(fallbackTimer);
+          if (retryTimer !== null) {
+            clearTimeout(retryTimer);
+            retryTimer = null;
+          }
+          if (fallbackTimer !== null) {
+            clearTimeout(fallbackTimer);
+            fallbackTimer = null;
+          }
         };
 
         const onControllerChange = () => {
@@ -178,8 +235,37 @@ export function PwaUpdatePrompt({
           }
         };
 
-        const fallbackTimer = setTimeout(() => {
+        retryTimer = setTimeout(() => {
+          retryTimer = null;
+          if (!active) return;
+          if (reg?.waiting && reg.waiting !== worker) {
+            cleanup();
+            run(reg.waiting);
+            return;
+          }
+          if (worker.state === 'activated') {
+            cleanup();
+            reloadOnce();
+            return;
+          }
+          if (worker.state === 'installed') {
+            try {
+              worker.postMessage({ type: 'SKIP_WAITING' });
+            } catch {
+              cleanup();
+              reloadOnce();
+            }
+          }
+        }, SKIP_WAITING_RETRY_MS);
+
+        fallbackTimer = setTimeout(() => {
+          fallbackTimer = null;
+          if (!active) return;
           cleanup();
+          if (reg?.waiting && reg.waiting !== worker) {
+            run(reg.waiting);
+            return;
+          }
           reloadOnce();
         }, APPLY_FALLBACK_TIMEOUT_MS);
 
@@ -295,38 +381,44 @@ export function PwaUpdatePrompt({
       return;
     }
 
-    if (registration?.waiting) {
-      applyWorker(registration.waiting, registration);
-      return;
-    }
-
-    if (registration?.installing) {
-      watchInstallingWorker(registration.installing, registration, true);
-      return;
-    }
-
-    try {
-      const reg = (await navigator.serviceWorker.getRegistration()) ?? registration;
-      if (!mountedRef.current) return;
-
-      if (reg?.waiting) {
-        applyWorker(reg.waiting, reg);
+    let reg = registration;
+    if (!reg || (!reg.installing && !reg.waiting)) {
+      try {
+        reg = (await navigator.serviceWorker.getRegistration()) ?? reg;
+      } catch {
+        if (mountedRef.current) {
+          reloadOnce();
+        }
         return;
       }
+      if (!mountedRef.current || reloadingRef.current) return;
+    }
 
-      if (reg?.installing) {
+    if (reg?.installing) {
+      watchInstallingWorker(reg.installing, reg, true);
+      return;
+    }
+
+    if (reg?.waiting) {
+      const proceed = await checkLatestBeforeApply(reg);
+      if (!proceed || !mountedRef.current || reloadingRef.current) return;
+
+      if (reg.installing) {
         watchInstallingWorker(reg.installing, reg, true);
         return;
       }
-
-      reloadOnce();
-    } catch {
-      if (mountedRef.current) {
-        reloadOnce();
+      if (reg.waiting) {
+        applyWorker(reg.waiting, reg);
+        return;
       }
+      reloadOnce();
+      return;
     }
+
+    reloadOnce();
   }, [
     applyWorker,
+    checkLatestBeforeApply,
     clearPendingAction,
     isDev,
     registration,
@@ -409,7 +501,6 @@ export function PwaUpdatePrompt({
       if (!navigator.onLine) return;
       if (registration.waiting) {
         maybePromptForWaiting(registration.waiting);
-        return;
       }
       if (registration.installing) return;
       const now = Date.now();
@@ -505,13 +596,33 @@ export function PwaUpdatePrompt({
           return;
         }
 
-        if (reg.waiting) {
-          applyWorker(reg.waiting, reg);
+        if (reg.installing) {
+          watchInstallingWorker(reg.installing, reg, false);
           return;
         }
 
-        if (reg.installing) {
-          watchInstallingWorker(reg.installing, reg, false);
+        if (reg.waiting) {
+          const proceed = await checkLatestBeforeApply(reg);
+          if (
+            !proceed ||
+            !mountedRef.current ||
+            applyingUpdateRef.current ||
+            reloadingRef.current
+          ) {
+            return;
+          }
+          if (reg.installing) {
+            watchInstallingWorker(reg.installing, reg, false);
+            return;
+          }
+          if (reg.waiting) {
+            applyWorker(reg.waiting, reg);
+            return;
+          }
+          applyingUpdateRef.current = true;
+          setNeedRefresh(false);
+          setStatus({ type: 'applying', message: 'Reloading app...' });
+          reloadOnce();
           return;
         }
 
@@ -530,12 +641,12 @@ export function PwaUpdatePrompt({
 
         const onUpdateFound = () => {
           if (settled) return;
-          if (reg.waiting) {
-            cleanupWait();
-            applyWorker(reg.waiting, reg);
-          } else if (reg.installing) {
+          if (reg.installing) {
             cleanupWait();
             watchInstallingWorker(reg.installing, reg, false);
+          } else if (reg.waiting) {
+            cleanupWait();
+            applyWorker(reg.waiting, reg);
           }
         };
 
@@ -545,25 +656,25 @@ export function PwaUpdatePrompt({
         await reg.update();
         if (!mountedRef.current || settled || applyingUpdateRef.current) return;
 
-        if (reg.waiting) {
-          cleanupWait();
-          applyWorker(reg.waiting, reg);
-          return;
-        }
-
         if (reg.installing) {
           cleanupWait();
           watchInstallingWorker(reg.installing, reg, false);
           return;
         }
 
+        if (reg.waiting) {
+          cleanupWait();
+          applyWorker(reg.waiting, reg);
+          return;
+        }
+
         waitTimer = setTimeout(() => {
           if (settled || !mountedRef.current) return;
           cleanupWait();
-          if (reg.waiting) {
-            applyWorker(reg.waiting, reg);
-          } else if (reg.installing) {
+          if (reg.installing) {
             watchInstallingWorker(reg.installing, reg, false);
+          } else if (reg.waiting) {
+            applyWorker(reg.waiting, reg);
           } else {
             setStatus({ type: 'up-to-date', message: 'App is up to date' });
             statusTimerRef.current = setTimeout(() => {
@@ -587,6 +698,7 @@ export function PwaUpdatePrompt({
     };
   }, [
     applyWorker,
+    checkLatestBeforeApply,
     clearPendingAction,
     isDev,
     registration,

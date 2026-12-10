@@ -134,6 +134,12 @@ function findButton(container: HTMLElement, label: string): HTMLButtonElement | 
   );
 }
 
+async function flushMicrotasks() {
+  await Promise.resolve();
+  await Promise.resolve();
+  await Promise.resolve();
+}
+
 describe('PwaUpdatePrompt', () => {
   let originalSwDesc: PropertyDescriptor | undefined;
   let originalOnLineDesc: PropertyDescriptor | undefined;
@@ -209,7 +215,7 @@ describe('PwaUpdatePrompt', () => {
 
     await act(async () => {
       refreshBtn.click();
-      await Promise.resolve();
+      await flushMicrotasks();
     });
 
     expect(view.container.textContent).toContain('Applying update...');
@@ -268,7 +274,7 @@ describe('PwaUpdatePrompt', () => {
 
     await act(async () => {
       findButton(view.container, 'Refresh')!.click();
-      await Promise.resolve();
+      await flushMicrotasks();
     });
 
     expect(nextSw.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' });
@@ -296,7 +302,7 @@ describe('PwaUpdatePrompt', () => {
 
     await act(async () => {
       findButton(viewA.container, 'Refresh')!.click();
-      await Promise.resolve();
+      await flushMicrotasks();
     });
     expect(waitingSw.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' });
 
@@ -341,7 +347,7 @@ describe('PwaUpdatePrompt', () => {
 
     await act(async () => {
       findButton(view.container, 'Refresh')!.click();
-      await Promise.resolve();
+      await flushMicrotasks();
     });
 
     expect(swContainer.getRegistration).toHaveBeenCalledTimes(1);
@@ -366,7 +372,7 @@ describe('PwaUpdatePrompt', () => {
 
     await act(async () => {
       findButton(view.container, 'Refresh')!.click();
-      await Promise.resolve();
+      await flushMicrotasks();
     });
 
     expect(view.container.textContent).toContain('Downloading update...');
@@ -404,7 +410,7 @@ describe('PwaUpdatePrompt', () => {
 
     await act(async () => {
       findButton(viewA.container, 'Refresh')!.click();
-      await Promise.resolve();
+      await flushMicrotasks();
     });
 
     act(() => {
@@ -413,7 +419,7 @@ describe('PwaUpdatePrompt', () => {
     expect(onReloadA).toHaveBeenCalledTimes(1);
     viewA.unmount();
 
-    // Subcase B: fallback timer reloads after 2000ms if neither controllerchange nor statechange fires
+    // Subcase B: retries SKIP_WAITING at 2500ms and falls back to reloading at 8000ms
     const waitingSwB = new FakeServiceWorker('installed');
     reg.waiting = waitingSwB;
 
@@ -422,11 +428,24 @@ describe('PwaUpdatePrompt', () => {
 
     await act(async () => {
       findButton(viewB.container, 'Refresh')!.click();
-      await Promise.resolve();
+      await flushMicrotasks();
     });
+    expect(waitingSwB.postMessage).toHaveBeenCalledTimes(1);
 
     act(() => {
-      vi.advanceTimersByTime(1999);
+      vi.advanceTimersByTime(2499);
+    });
+    expect(waitingSwB.postMessage).toHaveBeenCalledTimes(1);
+    expect(onReloadB).not.toHaveBeenCalled();
+
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(waitingSwB.postMessage).toHaveBeenCalledTimes(2);
+    expect(onReloadB).not.toHaveBeenCalled();
+
+    act(() => {
+      vi.advanceTimersByTime(5499);
     });
     expect(onReloadB).not.toHaveBeenCalled();
 
@@ -449,7 +468,7 @@ describe('PwaUpdatePrompt', () => {
 
     await act(async () => {
       findButton(view.container, 'Refresh')!.click();
-      await Promise.resolve();
+      await flushMicrotasks();
     });
 
     act(() => {
@@ -517,7 +536,7 @@ describe('PwaUpdatePrompt', () => {
 
     await act(async () => {
       triggerAppUpdate();
-      await Promise.resolve();
+      await flushMicrotasks();
     });
 
     expect(view1.container.textContent).toContain('Applying update...');
@@ -622,5 +641,290 @@ describe('PwaUpdatePrompt', () => {
     expect(statusMessage?.className).toContain('text-[17px]');
     expect(statusMessage?.className).toContain('desktop:text-[16px]');
     statusView.unmount();
+  });
+
+  it('continues background update checks while a waiting worker is present or dismissed', () => {
+    const activeSw = new FakeServiceWorker('activated');
+    const worker1 = new FakeServiceWorker('installed');
+    swContainer.controller = activeSw;
+    reg.active = activeSw;
+    reg.waiting = worker1;
+
+    const view = mount(<PwaUpdatePrompt onReload={vi.fn()} isDev={false} />);
+    expect(reg.update).toHaveBeenCalledTimes(1);
+    expect(view.container.textContent).toContain('Update available');
+
+    act(() => {
+      vi.advanceTimersByTime(15_000);
+      window.dispatchEvent(new Event('focus'));
+    });
+    expect(reg.update).toHaveBeenCalledTimes(2);
+
+    const dismissBtn = view.container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Dismiss update notification"]'
+    )!;
+    act(() => {
+      dismissBtn.click();
+    });
+    expect(view.container.textContent).toBe('');
+
+    act(() => {
+      vi.advanceTimersByTime(15_000);
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(reg.update).toHaveBeenCalledTimes(3);
+    expect(view.container.textContent).toBe('');
+
+    view.unmount();
+  });
+
+  it('checks for a newer build on Refresh before activating a stale waiting worker', async () => {
+    // Subcase A: reg.update() discovers a newer installing worker
+    const activeSw = new FakeServiceWorker('activated');
+    const staleSw = new FakeServiceWorker('installed');
+    const newerSw = new FakeServiceWorker('installing');
+    swContainer.controller = activeSw;
+    reg.active = activeSw;
+    reg.waiting = staleSw;
+
+    const onReloadA = vi.fn();
+    const viewA = mount(<PwaUpdatePrompt onReload={onReloadA} isDev={false} />);
+    reg.update.mockClear();
+
+    reg.update.mockImplementationOnce(async () => {
+      reg.installing = newerSw;
+      reg.dispatchEvent(new Event('updatefound'));
+    });
+
+    await act(async () => {
+      findButton(viewA.container, 'Refresh')!.click();
+      await flushMicrotasks();
+    });
+
+    expect(reg.update).toHaveBeenCalledTimes(1);
+    expect(staleSw.postMessage).not.toHaveBeenCalled();
+    expect(viewA.container.textContent).toContain('Downloading update...');
+
+    act(() => {
+      reg.installing = null;
+      reg.waiting = newerSw;
+      newerSw.setState('installed');
+    });
+
+    expect(viewA.container.textContent).toContain('Applying update...');
+    expect(newerSw.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' });
+
+    act(() => {
+      reg.waiting = null;
+      reg.active = newerSw;
+      swContainer.dispatchControllerChange(newerSw);
+    });
+    expect(onReloadA).toHaveBeenCalledTimes(1);
+    viewA.unmount();
+
+    // Subcase B: hanging reg.update() times out after 1500ms and activates staleSw
+    const staleSwB = new FakeServiceWorker('installed');
+    reg.waiting = staleSwB;
+    reg.installing = null;
+    reg.active = activeSw;
+
+    const onReloadB = vi.fn();
+    const viewB = mount(<PwaUpdatePrompt onReload={onReloadB} isDev={false} />);
+    reg.update.mockImplementationOnce(() => new Promise<void>(() => {}));
+
+    await act(async () => {
+      findButton(viewB.container, 'Refresh')!.click();
+      await flushMicrotasks();
+    });
+    expect(staleSwB.postMessage).not.toHaveBeenCalled();
+
+    await act(async () => {
+      vi.advanceTimersByTime(1499);
+      await flushMicrotasks();
+    });
+    expect(staleSwB.postMessage).not.toHaveBeenCalled();
+
+    await act(async () => {
+      vi.advanceTimersByTime(1);
+      await flushMicrotasks();
+    });
+    expect(staleSwB.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' });
+
+    act(() => {
+      swContainer.dispatchControllerChange(staleSwB);
+    });
+    expect(onReloadB).toHaveBeenCalledTimes(1);
+    viewB.unmount();
+
+    // Subcase C: rejected reg.update() still activates staleSw
+    const staleSwC = new FakeServiceWorker('installed');
+    reg.waiting = staleSwC;
+    reg.installing = null;
+
+    const onReloadC = vi.fn();
+    const viewC = mount(<PwaUpdatePrompt onReload={onReloadC} isDev={false} />);
+    reg.update.mockRejectedValueOnce(new Error('network error'));
+
+    await act(async () => {
+      findButton(viewC.container, 'Refresh')!.click();
+      await flushMicrotasks();
+    });
+    expect(staleSwC.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' });
+
+    act(() => {
+      swContainer.dispatchControllerChange(staleSwC);
+    });
+    expect(onReloadC).toHaveBeenCalledTimes(1);
+    viewC.unmount();
+
+    // Subcase D: offline skips reg.update() and activates staleSw immediately
+    const staleSwD = new FakeServiceWorker('installed');
+    reg.waiting = staleSwD;
+    reg.installing = null;
+
+    const onReloadD = vi.fn();
+    const viewD = mount(<PwaUpdatePrompt onReload={onReloadD} isDev={false} />);
+    reg.update.mockClear();
+
+    Object.defineProperty(navigator, 'onLine', { value: false, configurable: true });
+    await act(async () => {
+      findButton(viewD.container, 'Refresh')!.click();
+      await flushMicrotasks();
+    });
+    expect(reg.update).not.toHaveBeenCalled();
+    expect(staleSwD.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' });
+
+    act(() => {
+      swContainer.dispatchControllerChange(staleSwD);
+    });
+    expect(onReloadD).toHaveBeenCalledTimes(1);
+    viewD.unmount();
+  });
+
+  it('checks for a newer build on triggerAppUpdate() while waiting and cancels cleanly if dismissed', async () => {
+    const activeSw = new FakeServiceWorker('activated');
+    const staleSw = new FakeServiceWorker('installed');
+    const newerSw = new FakeServiceWorker('installing');
+    swContainer.controller = activeSw;
+    reg.active = activeSw;
+    reg.waiting = staleSw;
+
+    // 1) triggerAppUpdate() finds newerSw while staleSw is waiting
+    const onReload1 = vi.fn();
+    const view1 = mount(<PwaUpdatePrompt onReload={onReload1} isDev={false} />);
+    reg.update.mockImplementationOnce(async () => {
+      reg.installing = newerSw;
+      reg.dispatchEvent(new Event('updatefound'));
+    });
+
+    await act(async () => {
+      triggerAppUpdate();
+      await flushMicrotasks();
+    });
+
+    expect(staleSw.postMessage).not.toHaveBeenCalled();
+    expect(view1.container.textContent).toContain('Downloading update...');
+
+    act(() => {
+      reg.installing = null;
+      reg.waiting = newerSw;
+      newerSw.setState('installed');
+    });
+
+    expect(newerSw.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' });
+    act(() => {
+      reg.waiting = null;
+      reg.active = newerSw;
+      swContainer.dispatchControllerChange(newerSw);
+    });
+    expect(onReload1).toHaveBeenCalledTimes(1);
+    view1.unmount();
+
+    // 2) Dismissing 'Checking for updates...' while reg.update() is pending cancels cleanly
+    const staleSw2 = new FakeServiceWorker('installed');
+    reg.waiting = staleSw2;
+    reg.installing = null;
+
+    let resolvePendingUpdate!: () => void;
+    const pendingUpdate = new Promise<void>((resolve) => {
+      resolvePendingUpdate = resolve;
+    });
+
+    const onReload2 = vi.fn();
+    const view2 = mount(<PwaUpdatePrompt onReload={onReload2} isDev={false} />);
+    reg.update.mockImplementationOnce(() => pendingUpdate);
+
+    await act(async () => {
+      triggerAppUpdate();
+      await Promise.resolve();
+    });
+    expect(view2.container.textContent).toContain('Checking for updates...');
+
+    const dismissStatusBtn = view2.container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Dismiss notification"]'
+    )!;
+    expect(dismissStatusBtn).toBeTruthy();
+
+    act(() => {
+      dismissStatusBtn.click();
+    });
+    expect(view2.container.textContent).toContain('Update available');
+
+    await act(async () => {
+      resolvePendingUpdate();
+      await flushMicrotasks();
+      vi.advanceTimersByTime(2500);
+    });
+
+    expect(staleSw2.postMessage).not.toHaveBeenCalled();
+    expect(onReload2).not.toHaveBeenCalled();
+    expect(view2.container.textContent).toContain('Update available');
+    view2.unmount();
+  });
+
+  it('does not reload prematurely during slow activation (>2s, <8s) and retries SKIP_WAITING', async () => {
+    const activeSw = new FakeServiceWorker('activated');
+    const waitingSw = new FakeServiceWorker('installed');
+    swContainer.controller = activeSw;
+    reg.active = activeSw;
+    reg.waiting = waitingSw;
+
+    const onReload = vi.fn();
+    const view = mount(<PwaUpdatePrompt onReload={onReload} isDev={false} />);
+
+    await act(async () => {
+      findButton(view.container, 'Refresh')!.click();
+      await flushMicrotasks();
+    });
+    expect(waitingSw.postMessage).toHaveBeenCalledTimes(1);
+    expect(onReload).not.toHaveBeenCalled();
+
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(onReload).not.toHaveBeenCalled();
+    expect(waitingSw.postMessage).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(waitingSw.postMessage).toHaveBeenCalledTimes(2);
+    expect(onReload).not.toHaveBeenCalled();
+
+    act(() => {
+      vi.advanceTimersByTime(500);
+      waitingSw.setState('activating');
+    });
+    expect(onReload).not.toHaveBeenCalled();
+
+    act(() => {
+      vi.advanceTimersByTime(500);
+      reg.waiting = null;
+      reg.active = waitingSw;
+      waitingSw.setState('activated');
+      swContainer.dispatchControllerChange(waitingSw);
+    });
+    expect(onReload).toHaveBeenCalledTimes(1);
+    view.unmount();
   });
 });
