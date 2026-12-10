@@ -501,6 +501,9 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
     expect(kbdTexts).toContain('1');
     expect(kbdTexts).toContain('2');
     expect(kbdTexts).not.toContain('1 / 2');
+    expect(kbdTexts).toContain('[');
+    expect(kbdTexts).toContain(']');
+    expect(kbdTexts).not.toContain('[ / ]');
     expect(view.container.textContent).not.toContain('Tasks / Recurring');
     expect(view.container.querySelector('[aria-label="Close shortcuts"]')).toBeNull();
   });

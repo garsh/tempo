@@ -7,17 +7,17 @@ interface ShortcutsHelpDialogProps {
   onClose: () => void;
 }
 
-export const KEYBOARD_SHORTCUTS: readonly [string, string][] = [
-  ['n', 'New task'],
-  ['/', 'Search tasks'],
-  ['1', 'Calendar'],
-  ['2', 'Soon'],
-  ['3', 'Someday'],
-  ['4', 'Recurring'],
-  ['t', 'Jump to Today'],
-  ['[ / ]', 'Previous / Next period'],
-  ['Esc', 'Close modals'],
-  ['?', 'This help'],
+export const KEYBOARD_SHORTCUTS: readonly [readonly string[], string][] = [
+  [['n'], 'New task'],
+  [['/'], 'Search tasks'],
+  [['1'], 'Calendar'],
+  [['2'], 'Soon'],
+  [['3'], 'Someday'],
+  [['4'], 'Recurring'],
+  [['t'], 'Jump to Today'],
+  [['[', ']'], 'Previous / Next period'],
+  [['Esc'], 'Close modals'],
+  [['?'], 'This help'],
 ];
 
 /**
@@ -52,12 +52,16 @@ export function ShortcutsHelpDialog({ open, onClose }: ShortcutsHelpDialogProps)
           </button>
         </div>
         <ul className="divide-y divide-line/50 text-[17px] desktop:text-[15px] text-ink">
-          {KEYBOARD_SHORTCUTS.map(([key, desc]) => (
-            <li key={key} className="py-2.5 flex items-center justify-between gap-4">
+          {KEYBOARD_SHORTCUTS.map(([keys, desc]) => (
+            <li key={desc} className="py-2.5 flex items-center justify-between gap-4">
               <span className="text-ink">{desc}</span>
-              <kbd className="kbd-key min-w-[30px] h-[30px] px-2.5 text-[14px] desktop:text-[13px]">
-                {key}
-              </kbd>
+              <span className="shrink-0 inline-flex items-center gap-1.5">
+                {keys.map((key) => (
+                  <kbd key={key} className="kbd-key min-w-[30px] h-[30px] px-2.5 text-[14px] desktop:text-[13px]">
+                    {key}
+                  </kbd>
+                ))}
+              </span>
             </li>
           ))}
         </ul>

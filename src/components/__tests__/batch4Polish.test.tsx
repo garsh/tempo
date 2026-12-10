@@ -132,6 +132,12 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
     const helpDialog = helpView.container.querySelector<HTMLDialogElement>('dialog')!;
     expect(helpDialog.open).toBe(true);
     expect(document.activeElement?.getAttribute('aria-label')).toBe('Close shortcuts');
+    const prevNextRow = Array.from(helpDialog.querySelectorAll('li')).find((li) =>
+      li.textContent?.includes('Previous / Next period')
+    )!;
+    const prevNextKbds = Array.from(prevNextRow.querySelectorAll('kbd'));
+    expect(prevNextKbds.map((k) => k.textContent?.trim())).toEqual(['[', ']']);
+    expect(prevNextKbds[0].parentElement?.textContent).toBe('[]');
     act(() => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     });

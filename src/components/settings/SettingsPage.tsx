@@ -631,11 +631,15 @@ function ShortcutsPage() {
       </p>
       <ul className="divide-y divide-line/50">
         {KEYBOARD_SHORTCUTS.map(([keys, description]) => (
-          <li key={keys} className="min-h-[50px] flex items-center justify-between gap-3 pl-4 pr-[18px]">
+          <li key={description} className="min-h-[50px] flex items-center justify-between gap-3 pl-4 pr-[18px]">
             <span className="text-[17px] desktop:text-[15px] text-ink">{description}</span>
-            <kbd className="kbd-key min-w-[30px] h-[28px] px-2.5 text-[13px] desktop:text-[12px]">
-              {keys}
-            </kbd>
+            <span className="shrink-0 inline-flex items-center gap-1.5">
+              {keys.map((key) => (
+                <kbd key={key} className="kbd-key min-w-[30px] h-[28px] px-2.5 text-[13px] desktop:text-[12px]">
+                  {key}
+                </kbd>
+              ))}
+            </span>
           </li>
         ))}
       </ul>
