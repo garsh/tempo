@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  BellOff,
   Calendar,
   Check,
   Clock,
   Cloud,
+  Moon,
   Plus,
   RefreshCw,
   Trash2,
@@ -23,8 +25,10 @@ import {
   completionTimestampForDate,
   daysInAnnualMonth,
   formatDate,
+  formatShortSnoozeDate,
   getDueDatePart,
   getLatestCompletionMs,
+  getMinimumSnoozeDate,
   getWindowBounds,
   isAnnualWindow,
   isSomedayTask,
@@ -36,6 +40,7 @@ import { dueAtForSelectedDay } from '../domain/calendarUi';
 import { useTodayKey } from '../hooks/useTodayKey';
 import { DateChoiceMenu, type DatePreset } from './menu/DateChoiceMenu';
 import { RepeatChoiceMenu } from './menu/RepeatChoiceMenu';
+import { SnoozeChoiceMenu } from './menu/SnoozeChoiceMenu';
 import { RepeatPanel, type EndMode } from './quickAdd/RepeatPanel';
 
 export interface QuickAddSheetProps {
@@ -129,10 +134,12 @@ export function QuickAddSheet({
   const [alreadyDoneMenu, setAlreadyDoneMenu] = useState(false);
   const [localHistory, setLocalHistory] = useState<number[]>([]);
   const [localSkippedDates, setLocalSkippedDates] = useState<string[]>([]);
+  const [snoozedUntil, setSnoozedUntil] = useState<string | null>(null);
+  const [snoozeAnchorRect, setSnoozeAnchorRect] = useState<DOMRect | null>(null);
 
   const todayStr = useTodayKey();
-  const yesterdayStr = useMemo(() => formatDate(addDays(parseDate(todayStr), -1)), [todayStr]);
-  const tomorrowStr = useMemo(() => formatDate(addDays(parseDate(todayStr), 1)), [todayStr]);
+  const yesterdayStr = formatDate(addDays(parseDate(todayStr), -1));
+  const tomorrowStr = formatDate(addDays(parseDate(todayStr), 1));
 
   // Visual viewport tracking for virtual keyboard
   useEffect(() => {
@@ -214,6 +221,8 @@ export function QuickAddSheet({
     setAlreadyDoneMenu(false);
     setLocalHistory([]);
     setLocalSkippedDates([]);
+    setSnoozedUntil(null);
+    setSnoozeAnchorRect(null);
     setPanel('none');
     setDateMenuOpen(false);
     setRepeatMenuOpen(false);
@@ -239,6 +248,8 @@ export function QuickAddSheet({
       setIsRecurring(hasRecurrence);
       setLocalHistory([...(initialTask.completionHistory || [])]);
       setLocalSkippedDates([...(initialTask.skippedDates || [])]);
+      setSnoozedUntil(initialTask.snoozedUntil ?? null);
+      setSnoozeAnchorRect(null);
       setInitialLastDoneDate(null);
       setFirstOpenDate(initialTask.firstOpenDate ?? null);
       setAlreadyDoneMenu(false);
@@ -534,6 +545,7 @@ export function QuickAddSheet({
 
   const handleClearRepeat = () => {
     setIsRecurring(false);
+    setSnoozedUntil(null);
     setPanel('none');
   };
 
@@ -618,6 +630,33 @@ export function QuickAddSheet({
           : dueAt || null;
       const submittedSomeday = !recurrence && !submittedDueAt && isSomeday;
 
+      const activeSnoozedUntil =
+        recurrence && snoozedUntil && snoozedUntil > todayStr ? snoozedUntil : null;
+      const snoozeUntilPatch = recurrence
+        ? activeSnoozedUntil
+          ? { snoozedUntil: activeSnoozedUntil }
+          : initialTask?.snoozedUntil != null
+            ? { snoozedUntil: null }
+            : {}
+        : initialTask?.snoozedUntil != null
+          ? { snoozedUntil: null }
+          : {};
+      const isFixedTarget = recurrence?.type === 'fixed_interval' && !(recurrence.maxIntervalValue != null && recurrence.maxIntervalValue >= recurrence.intervalValue);
+      const keepEarlierSnoozeFrom =
+        initialTask?.snoozedFrom &&
+        initialTask?.snoozedUntil &&
+        todayStr <= initialTask.snoozedUntil &&
+        initialTask.snoozedFrom < todayStr;
+      const snoozeFromPatch = isFixedTarget
+        ? activeSnoozedUntil
+          ? { snoozedFrom: keepEarlierSnoozeFrom ? initialTask!.snoozedFrom : todayStr }
+          : initialTask?.snoozedFrom != null
+            ? { snoozedFrom: null }
+            : {}
+        : initialTask?.snoozedFrom != null
+          ? { snoozedFrom: null }
+          : {};
+
       const saved = await onSave({
         id: initialTask?.id,
         title: title.trim(),
@@ -630,6 +669,8 @@ export function QuickAddSheet({
           : initialTask?.firstOpenDate != null
             ? { firstOpenDate: null }
             : {}),
+        ...snoozeUntilPatch,
+        ...snoozeFromPatch,
         ...(seededHistory ? { completionHistory: seededHistory } : {}),
       });
 
@@ -840,7 +881,53 @@ export function QuickAddSheet({
       localSkippedDates={localSkippedDates}
       setLocalSkippedDates={setLocalSkippedDates}
       onUnskipOccurrence={onUnskipOccurrence}
+      snoozedUntil={snoozedUntil}
+      onOpenSnoozeMenu={(rect) => setSnoozeAnchorRect(rect)}
+      onClearSnooze={() => setSnoozedUntil(null)}
     />
+  );
+
+  const snoozeBannerEl =
+    isRecurring && !isEditingCompletedDate && snoozedUntil && snoozedUntil > todayStr ? (
+      <div
+        data-testid="quick-add-snooze-banner"
+        className="mx-4 mb-1.5 px-3 py-1.5 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-between gap-2 text-xs sm:text-sm"
+      >
+        <span className="inline-flex items-center gap-1.5 font-medium text-ink truncate">
+          <Moon className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+          <span className="truncate">
+            Snoozed until {formatShortSnoozeDate(snoozedUntil, parseDate(todayStr))}
+          </span>
+        </span>
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={(e) => setSnoozeAnchorRect(e.currentTarget.getBoundingClientRect())}
+            className="px-2 py-0.5 rounded-md font-semibold text-indigo-600 dark:text-indigo-300 hover:bg-indigo-500/15 transition-colors cursor-pointer"
+          >
+            Change
+          </button>
+          <button
+            type="button"
+            onClick={() => setSnoozedUntil(null)}
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-semibold text-secondary hover:text-ink hover:bg-hover transition-colors cursor-pointer"
+          >
+            <BellOff className="w-3 h-3" />
+            <span>Unsnooze</span>
+          </button>
+        </div>
+      </div>
+    ) : null;
+
+  const snoozeMinDate = getMinimumSnoozeDate(
+    initialTask
+      ? {
+          ...initialTask,
+          firstOpenDate,
+          completionHistory: localHistory,
+        }
+      : null,
+    parseDate(todayStr)
   );
 
   const choiceMenusEl = (
@@ -935,6 +1022,16 @@ export function QuickAddSheet({
         onSelectAnnualWindow={handleSelectAnnualWindow}
         onClearRepeat={handleClearRepeat}
       />
+      <SnoozeChoiceMenu
+        open={!!snoozeAnchorRect}
+        anchorRect={snoozeAnchorRect}
+        todayStr={todayStr}
+        minDate={snoozeMinDate}
+        currentSnoozedUntil={snoozedUntil}
+        onClose={() => setSnoozeAnchorRect(null)}
+        onSelectDate={(dateStr) => setSnoozedUntil(dateStr)}
+        onUnsnooze={() => setSnoozedUntil(null)}
+      />
     </>
   );
 
@@ -1006,6 +1103,8 @@ export function QuickAddSheet({
                 />
               </div>
             </div>
+
+            {snoozeBannerEl}
 
             <div className="flex items-center gap-2 px-4 pt-2 pb-3 flex-wrap">
               {dateChipControl}
@@ -1196,6 +1295,8 @@ export function QuickAddSheet({
             />
           </div>
         </div>
+
+        {snoozeBannerEl}
 
         {/* Toolbar */}
         <div className="flex items-center gap-1.5 px-3 pt-1 pb-2 flex-nowrap min-w-0">

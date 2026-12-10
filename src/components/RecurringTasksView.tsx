@@ -1,13 +1,15 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, BellOff, Moon } from 'lucide-react';
 import type { Task } from '../types/task';
 import {
+  formatFixedSnoozedSubtitle,
   formatRecurrenceLabel,
   formatRecurringDueSubtitle,
   getNextUncompletedOccurrenceDate,
   getWindowProgress,
   isAnnualWindow,
   isFixedRecurring,
+  isFixedTaskActivelySnoozed,
   isRecurrenceFinished,
   isWindowPeriodic,
   isWindowStopped,
@@ -17,10 +19,11 @@ import {
 import { sortRecurringByDueProximity, type RecurringSortEntry } from '../domain/sorting';
 import { useTodayKey } from '../hooks/useTodayKey';
 import { TaskCard } from './TaskCard';
+import { SnoozeChoiceMenu } from './menu/SnoozeChoiceMenu';
 
-type RecurringFilter = 'all' | 'fixed' | 'approx' | 'annual';
+type RecurringFilter = 'all' | 'fixed' | 'approx' | 'annual' | 'snoozed';
 
-const FILTER_OPTIONS: ReadonlyArray<{ id: RecurringFilter; label: string }> = [
+const BASE_FILTER_OPTIONS: ReadonlyArray<{ id: Exclude<RecurringFilter, 'snoozed'>; label: string }> = [
   { id: 'all', label: 'All' },
   { id: 'fixed', label: 'Fixed' },
   { id: 'approx', label: 'Approx' },
@@ -42,8 +45,11 @@ interface RecurringTasksViewProps {
   onDelete: (id: string) => void;
   onRequestChangeDate?: (task: Task, anchorRect?: DOMRect) => void;
   onRequestLogDate?: (task: Task, anchorRect?: DOMRect) => void;
+  onRequestSnooze?: (task: Task, anchorRect?: DOMRect) => void;
   onRequestSkipOccurrence?: (task: Task) => void;
   onRequestDelete?: (task: Task) => void;
+  onSnoozeAllRecurring?: (dateStr: string) => void;
+  onUnsnoozeAll?: () => void;
 }
 
 /**
@@ -66,15 +72,20 @@ export function RecurringTasksView({
   onDelete,
   onRequestChangeDate,
   onRequestLogDate,
+  onRequestSnooze,
   onRequestSkipOccurrence,
   onRequestDelete,
+  onSnoozeAllRecurring,
+  onUnsnoozeAll,
 }: RecurringTasksViewProps) {
   const [filter, setFilter] = useState<RecurringFilter>('all');
+  const [snoozeAllAnchor, setSnoozeAllAnchor] = useState<DOMRect | null>(null);
   const todayKey = useTodayKey();
 
-  const entries = useMemo(() => {
+  const { entries, snoozedIds } = useMemo(() => {
     const now = parseDate(todayKey);
     const items: RecurringSortEntry[] = [];
+    const snoozedSet = new Set<string>();
 
     for (const t of tasks) {
       if (t.deletedAt || !t.recurrence) continue;
@@ -82,6 +93,9 @@ export function RecurringTasksView({
         if (isWindowStopped(t, now)) continue;
         const progress = getWindowProgress(t, now);
         if (!progress || progress.stage === 'stopped') continue;
+        if (progress.stage === 'snoozed') {
+          snoozedSet.add(t.id);
+        }
         items.push({
           kind: 'window',
           raw: t,
@@ -93,18 +107,31 @@ export function RecurringTasksView({
       if (isFixedRecurring(t) && !isRecurrenceFinished(t, now)) {
         const nextDate = getNextUncompletedOccurrenceDate(t, now);
         const projected = nextDate ? projectTaskForDate(t, nextDate) : { ...t, completedAt: null };
+        const fixedSnoozed = isFixedTaskActivelySnoozed(t, todayKey);
+        if (fixedSnoozed) {
+          snoozedSet.add(t.id);
+        }
         items.push({
           kind: 'fixed',
           raw: t,
           projected,
           nextDate,
-          subtitle: formatRecurrenceLabel(t.recurrence),
+          subtitle: fixedSnoozed
+            ? formatFixedSnoozedSubtitle(t, now)
+            : formatRecurrenceLabel(t.recurrence),
         });
       }
     }
 
-    return sortRecurringByDueProximity(items, now);
+    return {
+      entries: sortRecurringByDueProximity(items, now),
+      snoozedIds: snoozedSet,
+    };
   }, [tasks, todayKey]);
+
+  const snoozedCount = snoozedIds.size;
+  const effectiveFilter: RecurringFilter =
+    filter === 'snoozed' && snoozedCount === 0 ? 'all' : filter;
 
   const rawByIdRef = useRef<Map<string, Task>>(new Map());
   rawByIdRef.current = new Map(entries.map((entry) => [entry.raw.id, entry.raw]));
@@ -117,38 +144,61 @@ export function RecurringTasksView({
   );
 
   const filteredEntries = useMemo(() => {
-    if (filter === 'all') return entries;
+    if (effectiveFilter === 'all') return entries;
     return entries.filter((entry) => {
-      if (filter === 'fixed') return entry.kind === 'fixed';
-      if (filter === 'annual') return entry.kind === 'window' && isAnnualWindow(entry.raw);
+      if (effectiveFilter === 'snoozed') return snoozedIds.has(entry.raw.id);
+      if (effectiveFilter === 'fixed') return entry.kind === 'fixed';
+      if (effectiveFilter === 'annual') return entry.kind === 'window' && isAnnualWindow(entry.raw);
       return entry.kind === 'window' && !isAnnualWindow(entry.raw);
     });
-  }, [entries, filter]);
+  }, [entries, effectiveFilter, snoozedIds]);
+
+  const filterOptions: ReadonlyArray<{ id: RecurringFilter; label: string }> = useMemo(() => {
+    if (snoozedCount === 0) return BASE_FILTER_OPTIONS;
+    return [
+      ...BASE_FILTER_OPTIONS,
+      { id: 'snoozed', label: `Snoozed (${snoozedCount})` },
+    ];
+  }, [snoozedCount]);
 
   const renderFilterPills = () => (
-    <div
-      role="group"
-      aria-label="Filter recurring tasks"
-      className="flex items-center gap-1 overflow-x-auto min-w-0"
-    >
-      {FILTER_OPTIONS.map((opt) => {
-        const active = filter === opt.id;
-        return (
-          <button
-            key={opt.id}
-            type="button"
-            aria-pressed={active}
-            onClick={() => setFilter(opt.id)}
-            className={`shrink-0 whitespace-nowrap px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-              active
-                ? 'bg-accent-soft text-accent dark:text-blue-300'
-                : 'text-secondary hover:text-ink hover:bg-hover'
-            }`}
-          >
-            {opt.label}
-          </button>
-        );
-      })}
+    <div className="flex items-center gap-1.5 min-w-0">
+      <div
+        role="group"
+        aria-label="Filter recurring tasks"
+        className="flex items-center gap-1 overflow-x-auto min-w-0"
+      >
+        {filterOptions.map((opt) => {
+          const active = effectiveFilter === opt.id;
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              aria-pressed={active}
+              onClick={() => setFilter(opt.id)}
+              className={`shrink-0 whitespace-nowrap px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                active
+                  ? 'bg-accent-soft text-accent dark:text-blue-300'
+                  : 'text-secondary hover:text-ink hover:bg-hover'
+              }`}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
+      </div>
+      {onSnoozeAllRecurring && entries.length > 0 && (
+        <button
+          type="button"
+          data-testid="snooze-all-recurring-btn"
+          onClick={(e) => setSnoozeAllAnchor(e.currentTarget.getBoundingClientRect())}
+          className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-indigo-600 dark:text-indigo-300 bg-indigo-500/10 hover:bg-indigo-500/20 transition-colors cursor-pointer whitespace-nowrap"
+          title="Snooze all recurring tasks"
+        >
+          <Moon className="w-3.5 h-3.5" strokeWidth={2.2} />
+          <span>Snooze all</span>
+        </button>
+      )}
     </div>
   );
 
@@ -194,6 +244,27 @@ export function RecurringTasksView({
             className="flex-1 overflow-y-auto overscroll-y-contain scroll-stable min-h-0 px-3 sm:px-5 pt-2 pb-20 desktop:pb-6"
           >
             <div className="max-w-3xl mx-auto w-full" data-testid="recurring-tasks-view">
+              {snoozedCount > 0 && onUnsnoozeAll && (
+                <div
+                  data-testid="recurring-snoozed-banner"
+                  className="mb-2 px-3 py-2 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-between gap-2 text-xs sm:text-sm"
+                >
+                  <span className="inline-flex items-center gap-1.5 font-medium text-ink">
+                    <Moon className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                    <span>
+                      {snoozedCount} {snoozedCount === 1 ? 'routine' : 'routines'} snoozed
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={onUnsnoozeAll}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-semibold text-indigo-600 dark:text-indigo-300 hover:bg-indigo-500/15 transition-colors cursor-pointer shrink-0"
+                  >
+                    <BellOff className="w-3.5 h-3.5" />
+                    <span>Unsnooze all</span>
+                  </button>
+                </div>
+              )}
               {entries.length === 0 ? (
                 <p className="text-sm text-muted px-4 py-12 text-center">No active recurring tasks</p>
               ) : filteredEntries.length === 0 ? (
@@ -215,6 +286,7 @@ export function RecurringTasksView({
                       onEdit={onEdit}
                       onDelete={onDelete}
                       onRequestLogDate={onRequestLogDate}
+                      onRequestSnooze={onRequestSnooze}
                       onRequestDelete={onRequestDelete ? handleDeleteRaw : undefined}
                     />
                   ) : (
@@ -231,6 +303,7 @@ export function RecurringTasksView({
                       onEdit={onEdit}
                       onDelete={onDelete}
                       onRequestChangeDate={onRequestChangeDate}
+                      onRequestSnooze={onRequestSnooze}
                       onRequestSkipOccurrence={onRequestSkipOccurrence}
                       onRequestDelete={onRequestDelete ? handleDeleteRaw : undefined}
                     />
@@ -241,6 +314,14 @@ export function RecurringTasksView({
           </div>
         </main>
       </div>
+      <SnoozeChoiceMenu
+        open={!!snoozeAllAnchor}
+        anchorRect={snoozeAllAnchor}
+        todayStr={todayKey}
+        headerLabel={`Snooze ${entries.length} ${entries.length === 1 ? 'routine' : 'routines'} until`}
+        onClose={() => setSnoozeAllAnchor(null)}
+        onSelectDate={(dateStr) => onSnoozeAllRecurring?.(dateStr)}
+      />
     </>
   );
 }

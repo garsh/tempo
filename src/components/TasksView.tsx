@@ -22,6 +22,7 @@ export interface OffCalendarTaskSectionsProps {
   onDelete: (id: string) => void;
   onRequestChangeDate?: (task: Task, anchorRect?: DOMRect) => void;
   onRequestLogDate?: (task: Task, anchorRect?: DOMRect) => void;
+  onRequestSnooze?: (task: Task, anchorRect?: DOMRect) => void;
   onRequestDelete?: (task: Task) => void;
 }
 
@@ -39,6 +40,7 @@ function renderPeriodicTasks({
   onEdit,
   onDelete,
   onRequestLogDate,
+  onRequestSnooze,
   onRequestDelete,
 }: Pick<
   OffCalendarTaskSectionsProps,
@@ -51,6 +53,7 @@ function renderPeriodicTasks({
   | 'onEdit'
   | 'onDelete'
   | 'onRequestLogDate'
+  | 'onRequestSnooze'
   | 'onRequestDelete'
 >) {
   return periodicTasks.map((t) => (
@@ -65,6 +68,7 @@ function renderPeriodicTasks({
       onEdit={onEdit}
       onDelete={onDelete}
       onRequestLogDate={onRequestLogDate}
+      onRequestSnooze={onRequestSnooze}
       onRequestDelete={onRequestDelete}
     />
   ));
@@ -147,6 +151,7 @@ export function OffCalendarTaskSections({
   onDelete,
   onRequestChangeDate,
   onRequestLogDate,
+  onRequestSnooze,
   onRequestDelete,
 }: OffCalendarTaskSectionsProps) {
   return (
@@ -171,6 +176,7 @@ export function OffCalendarTaskSections({
               onEdit,
               onDelete,
               onRequestLogDate,
+              onRequestSnooze,
               onRequestDelete,
             })}
         </section>
@@ -229,6 +235,7 @@ export function TasksView({
   onDelete,
   onRequestChangeDate,
   onRequestLogDate,
+  onRequestSnooze,
   onRequestDelete,
 }: TasksViewProps) {
   const isEmpty = periodicTasks.length === 0 && oneTimeTasks.length === 0;
@@ -267,6 +274,7 @@ export function TasksView({
                 onEdit,
                 onDelete,
                 onRequestLogDate,
+                onRequestSnooze,
                 onRequestDelete,
               })}
           </div>
@@ -335,6 +343,7 @@ export function TasksView({
             onDelete={onDelete}
             onRequestChangeDate={onRequestChangeDate}
             onRequestLogDate={onRequestLogDate}
+            onRequestSnooze={onRequestSnooze}
             onRequestDelete={onRequestDelete}
           />
         </div>

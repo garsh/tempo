@@ -11,6 +11,7 @@ export interface ShowUndoMeta {
   taskId: string;
   title: string;
   baselineUpdatedAt: number;
+  bulkBaselines?: ReadonlyArray<{ taskId: string; title: string; baselineUpdatedAt: number }>;
 }
 
 export interface PendingUndo extends ShowUndoMeta {

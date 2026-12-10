@@ -487,6 +487,7 @@ describe('Batch 3 interactions (Items L, M, O, T)', () => {
       daysUntilOpen: 0,
       daysUntilMax: 2,
       nextOpenDateStr: null,
+      snoozedUntil: null,
     };
 
     const docBubbleEscSpy = vi.fn();

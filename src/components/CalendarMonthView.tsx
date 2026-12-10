@@ -10,6 +10,7 @@ import {
   getEffectiveEndOnDate,
   isCompleted,
   isCompletedOnDate,
+  isFixedOccurrenceSnoozed,
   isFixedRecurring,
   isSkippedOnDate,
   parseDate,
@@ -200,6 +201,7 @@ export function CalendarMonthView({
             if (
               !isCompletedOnDate(t, dateStr) &&
               !isSkippedOnDate(t, dateStr) &&
+              !isFixedOccurrenceSnoozed(t, dateStr) &&
               taskOccursOnDate(t, dateStr)
             ) {
               set.add(dateStr);

@@ -124,6 +124,14 @@ export function normalizeFirstOpenDate(value: unknown): string | null | undefine
   return null;
 }
 
+/** Keep a YYYY-MM-DD snooze boundary date, an explicit clear, or "not present" (undefined). */
+export function normalizeSnoozedDate(value: unknown): string | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  if (typeof value === 'string' && DATE_ONLY_RE.test(value)) return value;
+  return null;
+}
+
 export function formatDate(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -430,7 +438,15 @@ export function isRecurrenceFinished(
     Partial<
       Pick<
         Task,
-        'completedAt' | 'startDate' | 'createdAt' | 'deletedAt' | 'skippedDates' | 'rescheduledDates' | 'scheduleHistory'
+        | 'completedAt'
+        | 'startDate'
+        | 'createdAt'
+        | 'deletedAt'
+        | 'skippedDates'
+        | 'rescheduledDates'
+        | 'scheduleHistory'
+        | 'snoozedFrom'
+        | 'snoozedUntil'
       >
     >,
   referenceDate: Date = new Date()
@@ -464,6 +480,8 @@ export function isRecurrenceFinished(
       skippedDates: task.skippedDates,
       rescheduledDates: task.rescheduledDates,
       scheduleHistory: task.scheduleHistory,
+      snoozedFrom: task.snoozedFrom,
+      snoozedUntil: task.snoozedUntil,
     };
     if (getNextUncompletedOccurrenceDate(synthetic, referenceDate) === null) {
       return true;
@@ -662,6 +680,7 @@ export function isWindowStopped(
 
 export type WindowStage =
   | 'before_min'
+  | 'snoozed'
   | 'in_window'
   | 'not_done_yet'
   | 'at_or_past_max'
@@ -681,12 +700,14 @@ export interface WindowProgress {
   lastDoneMs: number | null;
   doneToday: boolean;
   detailLabel: string;
-  /** Days until the window opens (> 0 when before_min, 0 when open/active/overdue, null when not_done_yet or stopped). */
+  /** Days until the window opens (> 0 when before_min/snoozed, 0 when open/active/overdue, null when not_done_yet or stopped). */
   daysUntilOpen: number | null;
   /** Days remaining before overdue (> 0 while before_min/in_window, 0 on max/last day, < 0 when overdue, null when not_done_yet or stopped). */
   daysUntilMax: number | null;
-  /** Local YYYY-MM-DD when a waiting window next opens (annual seasons and approximate first-open dates). */
+  /** Local YYYY-MM-DD when a waiting window next opens (annual seasons, approximate first-open dates, and snooze dates). */
   nextOpenDateStr: string | null;
+  /** Active snooze boundary (YYYY-MM-DD) when stage === 'snoozed', otherwise null. */
+  snoozedUntil: string | null;
 }
 
 const UNIT_SINGULAR: Record<IntervalUnit, string> = {
@@ -825,6 +846,7 @@ function resolveAnnualProgress(
       daysUntilOpen: null,
       daysUntilMax: null,
       nextOpenDateStr: null,
+      snoozedUntil: null,
     };
   }
 
@@ -878,6 +900,7 @@ function resolveAnnualProgress(
         daysUntilOpen: 0,
         daysUntilMax: daysLeft,
         nextOpenDateStr: null,
+        snoozedUntil: null,
       };
     }
 
@@ -897,6 +920,7 @@ function resolveAnnualProgress(
         daysUntilOpen: 0,
         daysUntilMax: 0,
         nextOpenDateStr: null,
+        snoozedUntil: null,
       };
     }
 
@@ -917,6 +941,7 @@ function resolveAnnualProgress(
       daysUntilOpen: 0,
       daysUntilMax: -daysOverdue,
       nextOpenDateStr: null,
+      snoozedUntil: null,
     };
   }
 
@@ -945,6 +970,7 @@ function resolveAnnualProgress(
       daysUntilOpen: null,
       daysUntilMax: null,
       nextOpenDateStr: null,
+      snoozedUntil: null,
     };
   }
 
@@ -987,6 +1013,7 @@ function resolveAnnualProgress(
     daysUntilOpen,
     daysUntilMax,
     nextOpenDateStr: next.startStr,
+    snoozedUntil: null,
   };
 }
 
@@ -1030,6 +1057,7 @@ function progressFromFirstOpen(
       daysUntilOpen,
       daysUntilMax,
       nextOpenDateStr: openStr,
+      snoozedUntil: null,
     };
   }
 
@@ -1052,6 +1080,7 @@ function progressFromFirstOpen(
       daysUntilOpen: 0,
       daysUntilMax: daysLeft,
       nextOpenDateStr: null,
+      snoozedUntil: null,
     };
   }
 
@@ -1077,6 +1106,41 @@ function progressFromFirstOpen(
     daysUntilOpen: 0,
     daysUntilMax: daysOver === 0 ? 0 : -daysOver,
     nextOpenDateStr: null,
+    snoozedUntil: null,
+  };
+}
+
+function applyWindowSnooze(
+  base: WindowProgress,
+  snoozedUntilRaw: string | null | undefined,
+  today: Date
+): WindowProgress {
+  if (base.stage === 'stopped') {
+    return { ...base, snoozedUntil: null };
+  }
+  const snoozedUntil = normalizeSnoozedDate(snoozedUntilRaw);
+  const todayStr = formatDate(today);
+  if (!snoozedUntil || snoozedUntil <= todayStr) {
+    return { ...base, snoozedUntil: null };
+  }
+  const snoozeDate = parseDate(snoozedUntil);
+  const daysUntilSnooze = localDaysBetween(today, snoozeDate);
+  if (base.stage === 'before_min' && base.daysUntilOpen != null && daysUntilSnooze <= base.daysUntilOpen) {
+    return { ...base, snoozedUntil: null };
+  }
+  const snoozeLabel = formatAnnualNextStart(snoozeDate, today.getFullYear());
+  return {
+    ...base,
+    stage: 'snoozed',
+    visibleInTasks: false,
+    sortScore: -1,
+    ringFill: base.ringFill,
+    overdueIntensity: 0,
+    daysUntilOpen: daysUntilSnooze,
+    daysUntilMax: base.daysUntilMax,
+    nextOpenDateStr: snoozedUntil,
+    snoozedUntil,
+    detailLabel: `Snoozed until ${snoozeLabel} · ${base.detailLabel}`,
   };
 }
 
@@ -1087,17 +1151,17 @@ function progressFromFirstOpen(
  */
 export function getWindowProgress(
   task: Pick<Task, 'recurrence' | 'completionHistory'> &
-    Partial<Pick<Task, 'completedAt' | 'dueAt' | 'createdAt' | 'firstOpenDate'>>,
+    Partial<Pick<Task, 'completedAt' | 'dueAt' | 'createdAt' | 'firstOpenDate' | 'snoozedUntil'>>,
   now: Date = new Date()
 ): WindowProgress | null {
   if (!isWindowPeriodic(task) || !task.recurrence) return null;
+  const today = startOfDay(now);
   if (isAnnualWindow(task)) {
-    return resolveAnnualProgress(task, now);
+    return applyWindowSnooze(resolveAnnualProgress(task, now), task.snoozedUntil, today);
   }
 
   const { min, max, unit } = getWindowBounds(task.recurrence);
   const periodExpanded = formatExpandedPeriod(min, max, unit);
-  const today = startOfDay(now);
   const todayStr = formatDate(today);
   const lastDoneMs = getLatestCompletionMs(task);
   const doneToday = isCompletedOnDate(task, todayStr);
@@ -1118,32 +1182,42 @@ export function getWindowProgress(
       daysUntilOpen: null,
       daysUntilMax: null,
       nextOpenDateStr: null,
+      snoozedUntil: null,
     };
   }
 
   if (lastDoneMs == null) {
     const firstOpen = normalizeFirstOpenDate(task.firstOpenDate);
     if (firstOpen) {
-      return progressFromFirstOpen(firstOpen, min, max, unit, today, periodExpanded, doneToday);
+      return applyWindowSnooze(
+        progressFromFirstOpen(firstOpen, min, max, unit, today, periodExpanded, doneToday),
+        task.snoozedUntil,
+        today
+      );
     }
     const minDays = Math.max(1, localDaysBetween(today, addInterval(today, min, unit)));
     const maxDays = Math.max(minDays, localDaysBetween(today, addInterval(today, max, unit)));
-    return {
-      stage: 'not_done_yet',
-      visibleInTasks: true,
-      sortScore: 1.0,
-      ringFill: 1.0,
-      overdueIntensity: 0,
-      elapsedDays: null,
-      minDays,
-      maxDays,
-      lastDoneMs: null,
-      doneToday: false,
-      detailLabel: `Not done yet · ${periodExpanded}`,
-      daysUntilOpen: null,
-      daysUntilMax: null,
-      nextOpenDateStr: null,
-    };
+    return applyWindowSnooze(
+      {
+        stage: 'not_done_yet',
+        visibleInTasks: true,
+        sortScore: 1.0,
+        ringFill: 1.0,
+        overdueIntensity: 0,
+        elapsedDays: null,
+        minDays,
+        maxDays,
+        lastDoneMs: null,
+        doneToday: false,
+        detailLabel: `Not done yet · ${periodExpanded}`,
+        daysUntilOpen: null,
+        daysUntilMax: null,
+        nextOpenDateStr: null,
+        snoozedUntil: null,
+      },
+      task.snoozedUntil,
+      today
+    );
   }
 
   const anchor = startOfDay(new Date(lastDoneMs));
@@ -1155,61 +1229,80 @@ export function getWindowProgress(
   const elapsedExpanded = formatExpandedElapsed(elapsedDays);
 
   if (elapsedDays < minDays) {
-    return {
-      stage: 'before_min',
-      visibleInTasks: false,
-      sortScore: -1 + elapsedDays / minDays,
-      ringFill: elapsedDays / minDays,
-      overdueIntensity: 0,
-      elapsedDays,
-      minDays,
-      maxDays,
-      lastDoneMs,
-      doneToday,
-      detailLabel: `${elapsedExpanded} · ${periodExpanded}`,
-      daysUntilOpen: minDays - elapsedDays,
-      daysUntilMax: maxDays - elapsedDays,
-      nextOpenDateStr: null,
-    };
+    return applyWindowSnooze(
+      {
+        stage: 'before_min',
+        visibleInTasks: false,
+        sortScore: -1 + elapsedDays / minDays,
+        ringFill: elapsedDays / minDays,
+        overdueIntensity: 0,
+        elapsedDays,
+        minDays,
+        maxDays,
+        lastDoneMs,
+        doneToday,
+        detailLabel: `${elapsedExpanded} · ${periodExpanded}`,
+        daysUntilOpen: minDays - elapsedDays,
+        daysUntilMax: maxDays - elapsedDays,
+        nextOpenDateStr: null,
+        snoozedUntil: null,
+      },
+      task.snoozedUntil,
+      today
+    );
   }
 
   if (elapsedDays < maxDays) {
     const w = (elapsedDays - minDays) / Math.max(1, maxDays - minDays);
-    return {
-      stage: 'in_window',
+    return applyWindowSnooze(
+      {
+        stage: 'in_window',
+        visibleInTasks: true,
+        sortScore: w,
+        ringFill: Math.max(0.08, w),
+        overdueIntensity: 0,
+        elapsedDays,
+        minDays,
+        maxDays,
+        lastDoneMs,
+        doneToday,
+        detailLabel: `${elapsedExpanded} · ${periodExpanded}`,
+        daysUntilOpen: 0,
+        daysUntilMax: maxDays - elapsedDays,
+        nextOpenDateStr: null,
+        snoozedUntil: null,
+      },
+      task.snoozedUntil,
+      today
+    );
+  }
+
+  const extra = (elapsedDays - maxDays) / Math.max(1, maxDays);
+  return applyWindowSnooze(
+    {
+      stage: 'at_or_past_max',
       visibleInTasks: true,
-      sortScore: w,
-      ringFill: Math.max(0.08, w),
-      overdueIntensity: 0,
+      sortScore: 1.01 + extra,
+      ringFill: 1.0,
+      overdueIntensity: Math.min(1, extra),
       elapsedDays,
       minDays,
       maxDays,
       lastDoneMs,
       doneToday,
-      detailLabel: `${elapsedExpanded} · ${periodExpanded}`,
+      detailLabel: `${elapsedExpanded} · ${periodExpanded}${extra > 0 ? ' (overdue)' : ''}`,
       daysUntilOpen: 0,
       daysUntilMax: maxDays - elapsedDays,
       nextOpenDateStr: null,
-    };
-  }
+      snoozedUntil: null,
+    },
+    task.snoozedUntil,
+    today
+  );
+}
 
-  const extra = (elapsedDays - maxDays) / Math.max(1, maxDays);
-  return {
-    stage: 'at_or_past_max',
-    visibleInTasks: true,
-    sortScore: 1.01 + extra,
-    ringFill: 1.0,
-    overdueIntensity: Math.min(1, extra),
-    elapsedDays,
-    minDays,
-    maxDays,
-    lastDoneMs,
-    doneToday,
-    detailLabel: `${elapsedExpanded} · ${periodExpanded}${extra > 0 ? ' (overdue)' : ''}`,
-    daysUntilOpen: 0,
-    daysUntilMax: maxDays - elapsedDays,
-    nextOpenDateStr: null,
-  };
+export function formatShortSnoozeDate(dateStr: string, now: Date = new Date()): string {
+  return formatAnnualNextStart(parseDate(dateStr), startOfDay(now).getFullYear());
 }
 
 /**
@@ -1227,6 +1320,15 @@ export function formatRecurringDueSubtitle(
     switch (progress.stage) {
       case 'stopped':
         return `Stopped · ${scheduleLabel}`;
+      case 'snoozed': {
+        const until = Math.max(1, progress.daysUntilOpen ?? 1);
+        const label = progress.snoozedUntil
+          ? formatShortSnoozeDate(progress.snoozedUntil, now)
+          : '';
+        return label
+          ? `Snoozed until ${label} (in ${formatDurationSpan(until)}) · ${scheduleLabel}`
+          : `Snoozed · ${scheduleLabel}`;
+      }
       case 'at_or_past_max': {
         if ((progress.daysUntilMax ?? 0) < 0) {
           const overdue = -progress.daysUntilMax!;
@@ -1262,6 +1364,15 @@ export function formatRecurringDueSubtitle(
     switch (progress.stage) {
       case 'stopped':
         return `Stopped · ${period}`;
+      case 'snoozed': {
+        const until = Math.max(1, progress.daysUntilOpen ?? 1);
+        const label = progress.snoozedUntil
+          ? formatShortSnoozeDate(progress.snoozedUntil, now)
+          : '';
+        return label
+          ? `Snoozed until ${label} (in ${formatDurationSpan(until)}) · ${period}`
+          : `Snoozed · ${period}`;
+      }
       case 'not_done_yet':
         return `Not done yet · ${period}`;
       case 'at_or_past_max': {
@@ -1290,6 +1401,73 @@ export function formatRecurringDueSubtitle(
   }
 
   return formatRecurrenceLabel(task.recurrence);
+}
+
+/** Whether a fixed recurring task is currently inside an active snooze period (`todayStr < snoozedUntil`). */
+export function isFixedTaskActivelySnoozed(
+  task: Pick<Task, 'recurrence' | 'snoozedUntil' | 'deletedAt'>,
+  todayStr: string
+): boolean {
+  if (task.deletedAt || !isFixedRecurring(task)) return false;
+  const snoozedUntil = normalizeSnoozedDate(task.snoozedUntil);
+  return Boolean(snoozedUntil && todayStr < snoozedUntil);
+}
+
+/**
+ * Whether a specific calendar date on a fixed recurring task is suppressed by a pause range `[snoozedFrom, snoozedUntil)`.
+ * Completed dates remain visible.
+ */
+export function isFixedOccurrenceSnoozed(
+  task: Pick<Task, 'recurrence' | 'snoozedFrom' | 'snoozedUntil' | 'completionHistory' | 'deletedAt'>,
+  dateStr: string
+): boolean {
+  if (task.deletedAt || !isFixedRecurring(task)) return false;
+  const snoozedFrom = normalizeSnoozedDate(task.snoozedFrom);
+  const snoozedUntil = normalizeSnoozedDate(task.snoozedUntil);
+  if (!snoozedFrom || !snoozedUntil || snoozedFrom >= snoozedUntil) return false;
+  if (dateStr < snoozedFrom || dateStr >= snoozedUntil) return false;
+  return !isCompletedOnDate(task, dateStr);
+}
+
+/** Concise countdown + cadence subtitle for an actively snoozed fixed recurring task in Recurring view. */
+export function formatFixedSnoozedSubtitle(
+  task: Pick<Task, 'recurrence' | 'snoozedUntil'>,
+  now: Date = new Date()
+): string {
+  if (!task.recurrence) return '';
+  const cadence = formatRecurrenceLabel(task.recurrence);
+  const snoozedUntil = normalizeSnoozedDate(task.snoozedUntil);
+  if (!snoozedUntil) return cadence;
+  const today = startOfDay(now);
+  const until = Math.max(1, localDaysBetween(today, parseDate(snoozedUntil)));
+  const label = formatShortSnoozeDate(snoozedUntil, now);
+  return `Snoozed until ${label} (in ${formatDurationSpan(until)}) · ${cadence}`;
+}
+
+/** Whether any recurring task (window-periodic or fixed) is actively snoozed as of `now`. */
+export function isTaskActivelySnoozed(task: Task, now: Date = new Date()): boolean {
+  if (task.deletedAt || !task.recurrence) return false;
+  if (isWindowPeriodic(task)) {
+    if (isWindowStopped(task, now)) return false;
+    return getWindowProgress(task, now)?.stage === 'snoozed';
+  }
+  if (isFixedRecurring(task)) {
+    if (isRecurrenceFinished(task, now)) return false;
+    return isFixedTaskActivelySnoozed(task, formatDate(startOfDay(now)));
+  }
+  return false;
+}
+
+/** Earliest valid snooze date (`YYYY-MM-DD`) for `task`, respecting natural `before_min` open dates. */
+export function getMinimumSnoozeDate(task: Task | null, today: Date = new Date()): string {
+  const start = startOfDay(today);
+  const tomorrowStr = formatDate(addDays(start, 1));
+  if (!task || !isWindowPeriodic(task)) return tomorrowStr;
+  const baseProgress = getWindowProgress({ ...task, snoozedUntil: null }, start);
+  if (baseProgress?.stage === 'before_min' && baseProgress.daysUntilOpen != null && baseProgress.daysUntilOpen > 0) {
+    return formatDate(addDays(start, baseProgress.daysUntilOpen + 1));
+  }
+  return tomorrowStr;
 }
 
 const INTERVAL_UNIT_DAYS: Record<IntervalUnit, number> = {
@@ -2085,6 +2263,7 @@ function findNextUncompletedForward(
       if (
         !isCompletedOnDate(task, target) &&
         !isSkippedOnDate(task, target) &&
+        !isFixedOccurrenceSnoozed(task, target) &&
         taskOccursOnDate(task, target)
       ) {
         bestRescheduled = target;
@@ -2107,7 +2286,7 @@ function findNextUncompletedForward(
       probeStr = formatDate(addDays(parseDate(dStr), 1));
       continue;
     }
-    if (isCompletedOnDate(task, dStr) || isSkippedOnDate(task, dStr)) {
+    if (isCompletedOnDate(task, dStr) || isSkippedOnDate(task, dStr) || isFixedOccurrenceSnoozed(task, dStr)) {
       probeStr = formatDate(addDays(parseDate(dStr), 1));
       continue;
     }
@@ -2141,16 +2320,23 @@ export function getNextUncompletedOccurrenceDate(
 
   const today = startOfDay(fromDate);
   const todayStr = formatDate(today);
+  const earliestStr = getEarliestOccurrenceBound(task);
+
+  if (isFixedTaskActivelySnoozed(task, todayStr)) {
+    const snoozedUntil = normalizeSnoozedDate(task.snoozedUntil)!;
+    const forwardStartStr = earliestStr > snoozedUntil ? earliestStr : snoozedUntil;
+    return findNextUncompletedForward(task, parseDate(forwardStartStr));
+  }
 
   if (
     !isCompletedOnDate(task, todayStr) &&
     !isSkippedOnDate(task, todayStr) &&
+    !isFixedOccurrenceSnoozed(task, todayStr) &&
     taskOccursOnDate(task, todayStr)
   ) {
     return todayStr;
   }
 
-  const earliestStr = getEarliestOccurrenceBound(task);
   const completedDates = getCompletedDateSet(task);
   let latestCompletedStr: string | null = null;
   for (const c of completedDates) {
@@ -2167,6 +2353,7 @@ export function getNextUncompletedOccurrenceDate(
       if (
         !isCompletedOnDate(task, dStr) &&
         !isSkippedOnDate(task, dStr) &&
+        !isFixedOccurrenceSnoozed(task, dStr) &&
         taskOccursOnDate(task, dStr)
       ) {
         return dStr;

@@ -1,10 +1,13 @@
 import type { Task } from '../types/task';
 import {
+  formatDate,
   getDaysDifference,
   getDueDatePart,
   getFixedIntervalCycleDays,
   getWindowProgress,
+  isFixedTaskActivelySnoozed,
   parseDate,
+  startOfDay,
   type WindowProgress,
 } from './recurrence';
 
@@ -183,6 +186,7 @@ function getRecurringSortKey(entry: RecurringSortEntry, now: Date): RecurringSor
       case 'not_done_yet':
         return { tier: 3, primary: 0, secondary: 0, tertiary: 0 };
       case 'before_min':
+      case 'snoozed':
         return {
           tier: 4,
           primary: progress.daysUntilOpen ?? Number.POSITIVE_INFINITY,
@@ -195,7 +199,17 @@ function getRecurringSortKey(entry: RecurringSortEntry, now: Date): RecurringSor
     }
   }
 
+  const todayStr = formatDate(startOfDay(now));
   const daysUntilDue = entry.nextDate ? getDaysDifference(entry.nextDate, now) : null;
+  if (isFixedTaskActivelySnoozed(entry.raw, todayStr) && entry.raw.snoozedUntil) {
+    const daysUntilSnooze = Math.max(1, getDaysDifference(entry.raw.snoozedUntil, now));
+    return {
+      tier: 4,
+      primary: daysUntilSnooze,
+      secondary: daysUntilDue ?? daysUntilSnooze,
+      tertiary: 0,
+    };
+  }
   if (daysUntilDue == null) {
     return { tier: 5, primary: Number.POSITIVE_INFINITY, secondary: 0, tertiary: 0 };
   }

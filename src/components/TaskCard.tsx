@@ -6,6 +6,7 @@ import {
   getWindowProgress,
   isCompleted,
   isFixedRecurring,
+  isFixedTaskActivelySnoozed,
   isRecurring,
   isSomedayTask,
   isWindowPeriodic,
@@ -16,6 +17,7 @@ import {
   ArrowUpRight,
   Check,
   GripVertical,
+  Moon,
   RefreshCw,
   Calendar,
   SkipForward,
@@ -68,6 +70,7 @@ interface TaskCardProps {
   onMoveToSoon?: (task: Task) => void;
   onRequestChangeDate?: (task: Task, anchorRect?: DOMRect) => void;
   onRequestLogDate?: (task: Task, anchorRect?: DOMRect) => void;
+  onRequestSnooze?: (task: Task, anchorRect?: DOMRect) => void;
   onRequestSkipOccurrence?: (task: Task) => void;
   onRequestDelete?: (task: Task) => void;
   isSwipedOpen?: boolean;
@@ -132,6 +135,7 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
   onMoveToSoon,
   onRequestChangeDate,
   onRequestLogDate,
+  onRequestSnooze,
   onRequestSkipOccurrence,
   onRequestDelete,
   isSwipedOpen,
@@ -144,12 +148,14 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
   const fixedRecurring = isFixedRecurring(task);
   const recurring = isRecurring(task);
   const progress = windowPeriodic ? getWindowProgress(task, parseDate(todayKey)) : null;
+  const fixedSnoozed = fixedRecurring && isFixedTaskActivelySnoozed(task, todayKey);
+  const isSnoozed = (windowPeriodic && progress?.stage === 'snoozed') || fixedSnoozed;
   const completed = windowPeriodic
     ? task.completedAt != null || (occurrenceDateStr == null && progress?.doneToday === true)
     : isCompleted(task);
   const someday = isSomedayTask(task) && !completed;
   const showMoveToSoonAction = someday && !!onMoveToSoon;
-  const canSkip = fixedRecurring && !completed && !!onRequestSkipOccurrence;
+  const canSkip = fixedRecurring && !completed && !fixedSnoozed && !!onRequestSkipOccurrence;
   const urgency = getTaskUrgency(task.dueAt);
   const borderColor = 'var(--priority-none, #c7c7cc)';
   const dueLabel = windowPeriodic ? null : formatRowDue(task.dueAt, urgency);
@@ -563,6 +569,22 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
               onRequestLogDate(task, rect);
             }}
           />
+        ) : fixedRecurring && task.completedAt == null && onRequestSnooze ? (
+          <SwipeActionButton
+            icon={<Moon className="w-4 h-4" />}
+            label={isSnoozed ? 'Snoozed' : 'Snooze'}
+            explanation={
+              isSnoozed
+                ? 'Snooze: Change snooze date or unsnooze this routine'
+                : 'Snooze: Pause this routine until a later date'
+            }
+            colorClasses="bg-indigo-500 hover:bg-indigo-600 active:bg-indigo-700 text-white"
+            onClick={(anchorEl) => {
+              const rect = anchorEl?.getBoundingClientRect();
+              closeSwipe();
+              onRequestSnooze(task, rect);
+            }}
+          />
         ) : (
           <SwipeActionButton
             icon={<Calendar className="w-4 h-4" />}
@@ -583,25 +605,45 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
           />
         )}
         {showSkipAction && (
-          <SwipeActionButton
-            icon={<SkipForward className="w-4 h-4" />}
-            label="Skip Occurrence"
-            explanation={
-              canSkip
-                ? "Skip Occurrence: Skip today's repeat and move to next occurrence"
-                : windowPeriodic
-                  ? 'Skip Occurrence: Not used for approximate window routines'
-                  : fixedRecurring && completed
-                    ? 'Skip Occurrence: Already completed for this date'
-                    : 'Skip Occurrence: Not available for ended series'
-            }
-            disabled={!canSkip}
-            colorClasses="bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white"
-            onClick={() => {
-              closeSwipe();
-              onRequestSkipOccurrence?.(task);
-            }}
-          />
+          windowPeriodic && task.completedAt == null && onRequestSnooze ? (
+            <SwipeActionButton
+              icon={<Moon className="w-4 h-4" />}
+              label={isSnoozed ? 'Snoozed' : 'Snooze'}
+              explanation={
+                isSnoozed
+                  ? 'Snooze: Change snooze date or unsnooze this routine'
+                  : 'Snooze: Defer this routine until a later date'
+              }
+              colorClasses="bg-indigo-500 hover:bg-indigo-600 active:bg-indigo-700 text-white"
+              onClick={(anchorEl) => {
+                const rect = anchorEl?.getBoundingClientRect();
+                closeSwipe();
+                onRequestSnooze(task, rect);
+              }}
+            />
+          ) : (
+            <SwipeActionButton
+              icon={<SkipForward className="w-4 h-4" />}
+              label="Skip Occurrence"
+              explanation={
+                canSkip
+                  ? "Skip Occurrence: Skip today's repeat and move to next occurrence"
+                  : windowPeriodic
+                    ? 'Skip Occurrence: Not used for approximate window routines'
+                    : fixedSnoozed
+                      ? 'Skip Occurrence: Routine is snoozed'
+                      : fixedRecurring && completed
+                        ? 'Skip Occurrence: Already completed for this date'
+                        : 'Skip Occurrence: Not available for ended series'
+              }
+              disabled={!canSkip}
+              colorClasses="bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white"
+              onClick={() => {
+                closeSwipe();
+                onRequestSkipOccurrence?.(task);
+              }}
+            />
+          )
         )}
         <SwipeActionButton
           icon={<Trash2 className="w-4 h-4" />}
@@ -709,7 +751,7 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
       </div>
 
       <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0 min-h-[26px]">
-        {(showMoveToSoonAction || onRequestChangeDate || onRequestLogDate || canSkip || onRequestDelete || onDelete) && (
+        {(showMoveToSoonAction || onRequestChangeDate || onRequestLogDate || onRequestSnooze || canSkip || onRequestDelete || onDelete) && (
           <div
             data-testid="task-hover-actions"
             className="hidden hover-pointer:flex items-center gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100 transition-opacity"
@@ -745,6 +787,20 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
               >
                 <Calendar className="w-3.5 h-3.5" />
               </button>
+            ) : fixedRecurring && task.completedAt == null && onRequestSnooze ? (
+              <button
+                type="button"
+                data-hover-action="snooze"
+                aria-label={isSnoozed ? 'Change snooze' : 'Snooze'}
+                title={isSnoozed ? 'Change snooze' : 'Snooze'}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onRequestSnooze(task, e.currentTarget.getBoundingClientRect());
+                }}
+                className="w-7 h-7 flex items-center justify-center rounded-lg text-secondary hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-hover transition-colors cursor-pointer"
+              >
+                <Moon className="w-3.5 h-3.5" />
+              </button>
             ) : (!windowPeriodic || task.completedAt != null) && onRequestChangeDate ? (
               <button
                 type="button"
@@ -760,6 +816,21 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
                 <Calendar className="w-3.5 h-3.5" />
               </button>
             ) : null}
+            {windowPeriodic && task.completedAt == null && onRequestSnooze && (
+              <button
+                type="button"
+                data-hover-action="snooze"
+                aria-label={isSnoozed ? 'Change snooze' : 'Snooze'}
+                title={isSnoozed ? 'Change snooze' : 'Snooze'}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onRequestSnooze(task, e.currentTarget.getBoundingClientRect());
+                }}
+                className="w-7 h-7 flex items-center justify-center rounded-lg text-secondary hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-hover transition-colors cursor-pointer"
+              >
+                <Moon className="w-3.5 h-3.5" />
+              </button>
+            )}
             {canSkip && (
               <button
                 type="button"

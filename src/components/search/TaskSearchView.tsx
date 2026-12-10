@@ -39,6 +39,7 @@ export interface TaskSearchViewProps {
   onMoveToSoon?: (task: Task) => void;
   onRequestChangeDate: (task: Task, anchorRect?: DOMRect) => void;
   onRequestLogDate?: (task: Task, anchorRect?: DOMRect) => void;
+  onRequestSnooze?: (task: Task, anchorRect?: DOMRect) => void;
   onRequestSkipOccurrence: (task: Task) => void;
   onRequestDelete: (task: Task) => void;
   inputRef?: RefObject<HTMLInputElement | null>;
@@ -64,6 +65,7 @@ export function TaskSearchView({
   onMoveToSoon,
   onRequestChangeDate,
   onRequestLogDate,
+  onRequestSnooze,
   onRequestSkipOccurrence,
   onRequestDelete,
   inputRef,
@@ -235,6 +237,7 @@ export function TaskSearchView({
           onMoveToSoon={item.completable ? onMoveToSoon : undefined}
           onRequestChangeDate={item.completable ? onRequestChangeDate : undefined}
           onRequestLogDate={item.completable ? onRequestLogDate : undefined}
+          onRequestSnooze={item.completable ? onRequestSnooze : undefined}
           onRequestSkipOccurrence={isCompletedItem ? undefined : onRequestSkipOccurrence}
           onRequestDelete={onRequestDelete}
           onDelete={onDelete}

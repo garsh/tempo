@@ -82,7 +82,8 @@ export function handleMenuArrowKeyDown(
 
 interface UseAnchoredMenuOptions {
   open: boolean;
-  anchorRef: RefObject<HTMLElement | null>;
+  anchorRef?: RefObject<HTMLElement | null>;
+  anchorRect?: Pick<DOMRect, 'top' | 'bottom' | 'left'> | null;
   cardRef: RefObject<HTMLDivElement | null>;
   menuHeight: number;
   menuWidth: number;
@@ -95,6 +96,7 @@ interface UseAnchoredMenuOptions {
 export function useAnchoredMenu({
   open,
   anchorRef,
+  anchorRect,
   cardRef,
   menuHeight,
   menuWidth,
@@ -105,10 +107,10 @@ export function useAnchoredMenu({
   useLayoutEffect(() => {
     if (!open) return;
     const update = () => {
-      const el = anchorRef.current;
+      const rect = anchorRect ?? anchorRef?.current?.getBoundingClientRect() ?? null;
       setPos(
         dateChoiceMenuPosition(
-          el ? el.getBoundingClientRect() : null,
+          rect,
           currentViewport(),
           menuHeight,
           menuWidth,
@@ -125,7 +127,7 @@ export function useAnchoredMenu({
       vv?.removeEventListener('resize', update);
       vv?.removeEventListener('scroll', update);
     };
-  }, [open, anchorRef, menuHeight, menuWidth]);
+  }, [open, anchorRef, anchorRect, menuHeight, menuWidth]);
 
   useEscapeKey(open, onClose, {
     capture: true,
@@ -136,7 +138,7 @@ export function useAnchoredMenu({
   useLayoutEffect(() => {
     if (open) {
       cardRef.current
-        ?.querySelector<HTMLElement>('[role="menuitemradio"]')
+        ?.querySelector<HTMLElement>('[role="menuitemradio"], [role="menuitem"]')
         ?.focus({ preventScroll: true });
     }
   }, [open, cardRef]);

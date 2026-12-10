@@ -3,6 +3,7 @@ import {
   formatDate,
   getDayBoundsMs,
   isCompletedOnDate,
+  isFixedOccurrenceSnoozed,
   isFixedRecurring,
   isSkippedOnDate,
   isWindowPeriodic,
@@ -66,6 +67,7 @@ export function tasksDueOnDate(tasks: Task[], dateStr: string): Task[] {
       if (t.deletedAt || isWindowPeriodic(t) || (!t.dueAt && !isFixedRecurring(t))) return false;
       if (!t.recurrence && t.completedAt) return false;
       if (isSkippedOnDate(t, dateStr)) return false;
+      if (isFixedOccurrenceSnoozed(t, dateStr)) return false;
       if (isCompletedOnDate(t, dateStr)) return false;
       return taskOccursOnDate(t, dateStr);
     })

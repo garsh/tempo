@@ -12,6 +12,7 @@ interface RadialProgressRingProps {
 export function ringColorForProgress(progress: WindowProgress): string {
   switch (progress.stage) {
     case 'before_min':
+    case 'snoozed':
       return 'var(--progress-muted)';
     case 'not_done_yet':
       return 'var(--progress-amber)';

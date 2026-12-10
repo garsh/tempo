@@ -1,9 +1,12 @@
 import type { Task } from '../types/task';
 import {
   formatDate,
+  formatShortSnoozeDate,
   getDueDatePart,
   getLatestCompletionMs,
   getNextUncompletedOccurrenceDate,
+  getWindowProgress,
+  isFixedTaskActivelySnoozed,
   isRecurring,
   isSomedayTask,
   isWindowPeriodic,
@@ -276,7 +279,7 @@ function getCachedNextOccurrence(
   }
   const rescheduledCount = task.rescheduledDates ? Object.keys(task.rescheduledDates).length : 0;
   const scheduleHistoryCount = task.scheduleHistory?.length ?? 0;
-  const key = `${task.id}|${task.updatedAt}|${task.completionHistory.length}|${task.skippedDates?.length ?? 0}|${rescheduledCount}|${scheduleHistoryCount}|${todayStr}`;
+  const key = `${task.id}|${task.updatedAt}|${task.completionHistory.length}|${task.skippedDates?.length ?? 0}|${rescheduledCount}|${scheduleHistoryCount}|${task.snoozedFrom ?? ''}|${task.snoozedUntil ?? ''}|${todayStr}`;
   if (cache.map.has(key)) {
     return cache.map.get(key) ?? null;
   }
@@ -422,6 +425,11 @@ export function searchTasks(
           )
         );
       } else {
+        const prog = getWindowProgress(task, now);
+        const snoozeSubtitle =
+          prog?.stage === 'snoozed' && prog.snoozedUntil
+            ? `Snoozed until ${formatShortSnoozeDate(prog.snoozedUntil, now)}`
+            : undefined;
         activeEntries.push({
           item: {
             task: { ...task, dueAt: null },
@@ -429,6 +437,7 @@ export function searchTasks(
             status: 'active',
             completable: true,
             jumpDateStr: null,
+            ...(snoozeSubtitle ? { subtitle: snoozeSubtitle } : {}),
             notesSnippet,
           },
           titleBoost,
@@ -442,6 +451,10 @@ export function searchTasks(
     const nextDate = getCachedNextOccurrence(task, now, todayStr, cache);
     if (nextDate != null) {
       const projected = projectTaskForDate(task, nextDate);
+      const snoozeSubtitle =
+        isFixedTaskActivelySnoozed(task, todayStr) && task.snoozedUntil
+          ? `Snoozed until ${formatShortSnoozeDate(task.snoozedUntil, now)}`
+          : undefined;
       activeEntries.push({
         item: {
           task: projected,
@@ -449,6 +462,7 @@ export function searchTasks(
           status: 'active',
           completable: true,
           jumpDateStr: nextDate,
+          ...(snoozeSubtitle ? { subtitle: snoozeSubtitle } : {}),
           notesSnippet,
         },
         titleBoost,

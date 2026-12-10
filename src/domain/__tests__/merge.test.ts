@@ -398,4 +398,61 @@ describe('Merge & Conflict Resolution Engine', () => {
     expect(mergedNonFixed.sortOrderByDate).toBeUndefined();
     expect(mergedNonFixed.sortOrderByDateUpdatedAt).toBeUndefined();
   });
+
+  it('merges snoozedUntil and snoozedFrom via updatedAt LWW, keeps values over legacy copies, and drops on non-eligible tasks', () => {
+    const snoozedFixed: Task = {
+      ...baseTask,
+      id: 'snooze-fixed',
+      recurrence: { type: 'fixed_interval', intervalValue: 1, intervalUnit: 'weeks' },
+      snoozedFrom: '2026-12-10',
+      snoozedUntil: '2026-12-24',
+      updatedAt: 3000,
+    };
+    const legacyRename: Task = { ...snoozedFixed, title: 'Renamed', updatedAt: 5000 };
+    delete legacyRename.snoozedFrom;
+    delete legacyRename.snoozedUntil;
+
+    const kept = mergeTasks([snoozedFixed], [legacyRename])[0]!;
+    expect(kept.title).toBe('Renamed');
+    expect(kept.snoozedFrom).toBe('2026-12-10');
+    expect(kept.snoozedUntil).toBe('2026-12-24');
+
+    const cleared: Task = {
+      ...snoozedFixed,
+      snoozedFrom: null,
+      snoozedUntil: null,
+      updatedAt: 6000,
+    };
+    const clearedMerged = mergeTasks([snoozedFixed], [cleared])[0]!;
+    expect(clearedMerged.snoozedFrom).toBeNull();
+    expect(clearedMerged.snoozedUntil).toBeNull();
+
+    const olderClear: Task = {
+      ...snoozedFixed,
+      snoozedFrom: null,
+      snoozedUntil: null,
+      updatedAt: 1000,
+    };
+    const keptOverOlderClear = mergeTasks([snoozedFixed], [olderClear])[0]!;
+    expect(keptOverOlderClear.snoozedFrom).toBe('2026-12-10');
+    expect(keptOverOlderClear.snoozedUntil).toBe('2026-12-24');
+
+    const convertedToApprox: Task = {
+      ...snoozedFixed,
+      recurrence: { type: 'after_completion', intervalValue: 5, maxIntervalValue: 7, intervalUnit: 'days' },
+      updatedAt: 7000,
+    };
+    const approxMerged = mergeTasks([snoozedFixed], [convertedToApprox])[0]!;
+    expect(approxMerged.snoozedUntil).toBe('2026-12-24');
+    expect(approxMerged.snoozedFrom).toBeNull();
+
+    const convertedToOneTime: Task = {
+      ...snoozedFixed,
+      recurrence: null,
+      updatedAt: 8000,
+    };
+    const oneTimeMerged = mergeTasks([snoozedFixed], [convertedToOneTime])[0]!;
+    expect(oneTimeMerged.snoozedUntil).toBeNull();
+    expect(oneTimeMerged.snoozedFrom).toBeNull();
+  });
 });

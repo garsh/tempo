@@ -10,13 +10,17 @@ import {
   removeTaskCompletion,
   reorderTasks,
   restoreTaskSnapshot,
+  restoreTaskSnapshots,
   saveTask,
   setTaskEndOnDate,
+  setTaskSnoozedUntil,
   skipTaskOccurrence,
+  snoozeAllRecurringTasks,
   softDeleteTask,
   stopRecurringTask,
   uncompleteTask,
   undoCompleteUndatedTask,
+  unsnoozeAllTasks,
   unskipTaskOccurrence,
   updateTaskCompletionDate,
 } from './db/db';
@@ -24,12 +28,15 @@ import type { Task, TaskInput } from './types/task';
 import {
   addDays,
   formatDate,
+  formatShortSnoozeDate,
   getDueDatePart,
+  getMinimumSnoozeDate,
   getNextUncompletedOccurrenceDate,
   getWindowProgress,
   isCompleted,
   isFixedRecurring,
   isSomedayTask,
+  isTaskActivelySnoozed,
   isUndatedOneTime,
   isWindowPeriodic,
   parseDate,
@@ -91,6 +98,7 @@ import {
   ChangeDatePicker,
   type ChangeDatePickerHandle,
 } from './components/dialogs/ChangeDatePicker';
+import { SnoozeChoiceMenu } from './components/menu/SnoozeChoiceMenu';
 import { SkipOccurrenceDialog } from './components/dialogs/SkipOccurrenceDialog';
 import { DeleteConfirmDialog } from './components/dialogs/DeleteConfirmDialog';
 import { MoveRecurringDialog } from './components/dialogs/MoveRecurringDialog';
@@ -287,6 +295,7 @@ export function App() {
   const [overflowAnchor, setOverflowAnchor] = useState<DOMRect | null>(null);
   const changeDatePickerRef = useRef<ChangeDatePickerHandle | null>(null);
   const logDatePickerRef = useRef<ChangeDatePickerHandle | null>(null);
+  const [snoozeTarget, setSnoozeTarget] = useState<{ task: Task; anchorRect?: DOMRect } | null>(null);
   const [skipOccurrenceTask, setSkipOccurrenceTask] = useState<Task | null>(null);
   const [deleteConfirmTask, setDeleteConfirmTask] = useState<Task | null>(null);
   const [pendingMove, setPendingMove] = useState<PendingRecurringMove | null>(null);
@@ -428,6 +437,14 @@ export function App() {
       undatedOneTimeTasks: sortUndatedOneTimeTasks(oneTime),
       somedayTasks: sortUndatedOneTimeTasks(someday),
     };
+  }, [activeTasks, todayDate]);
+
+  const snoozedCount = useMemo(() => {
+    let count = 0;
+    for (const t of activeTasks) {
+      if (isTaskActivelySnoozed(t, todayDate)) count += 1;
+    }
+    return count;
   }, [activeTasks, todayDate]);
 
   const formatCalendarDayHeading = (dateStr: string): string => {
@@ -734,6 +751,103 @@ export function App() {
     logDatePickerRef.current?.open(task, anchorRect);
   }, []);
 
+  const handleRequestSnooze = useCallback((task: Task, anchorRect?: DOMRect) => {
+    setSnoozeTarget({ task, anchorRect });
+  }, []);
+
+  const handleConfirmSnooze = useCallback(
+    async (taskId: string, snoozedUntil: string | null) => {
+      const today = todayKeyRef.current;
+      const res = await setTaskSnoozedUntil(taskId, snoozedUntil, today);
+      if (!res) return;
+      scheduleSync();
+      const dateLabel = snoozedUntil
+        ? formatShortSnoozeDate(snoozedUntil, parseDate(today))
+        : null;
+      const msg = dateLabel
+        ? `Snoozed "${res.task.title}" until ${dateLabel}`
+        : `Unsnoozed "${res.task.title}"`;
+      showUndoToast(
+        msg,
+        async () => {
+          await restoreTaskSnapshot(res.previousTask, res.task);
+          scheduleSync();
+        },
+        {
+          taskId: res.task.id,
+          title: res.task.title,
+          baselineUpdatedAt: res.task.updatedAt,
+        }
+      );
+    },
+    [scheduleSync, showUndoToast]
+  );
+
+  const handleSnoozeAllRecurring = useCallback(
+    async (snoozedUntil: string) => {
+      const today = todayKeyRef.current;
+      const { updatedTasks, previousTasks } = await snoozeAllRecurringTasks(snoozedUntil, today);
+      const dateLabel = formatShortSnoozeDate(snoozedUntil, parseDate(today));
+      if (updatedTasks.length === 0) {
+        showInfoToast(`No recurring routines needed snoozing past ${dateLabel}`);
+        return;
+      }
+      scheduleSync();
+      const count = updatedTasks.length;
+      const pairs = previousTasks.map((prev, i) => ({
+        previousTask: prev,
+        currentTask: updatedTasks[i],
+      }));
+      showUndoToast(
+        `Snoozed ${count} ${count === 1 ? 'routine' : 'routines'} until ${dateLabel}`,
+        async () => {
+          await restoreTaskSnapshots(pairs);
+          scheduleSync();
+        },
+        {
+          taskId: updatedTasks[0].id,
+          title: updatedTasks[0].title,
+          baselineUpdatedAt: updatedTasks[0].updatedAt,
+          bulkBaselines: updatedTasks.map((t) => ({
+            taskId: t.id,
+            title: t.title,
+            baselineUpdatedAt: t.updatedAt,
+          })),
+        }
+      );
+    },
+    [scheduleSync, showInfoToast, showUndoToast]
+  );
+
+  const handleUnsnoozeAll = useCallback(async () => {
+    const today = todayKeyRef.current;
+    const { updatedTasks, previousTasks } = await unsnoozeAllTasks(today);
+    if (updatedTasks.length === 0) return;
+    scheduleSync();
+    const count = updatedTasks.length;
+    const pairs = previousTasks.map((prev, i) => ({
+      previousTask: prev,
+      currentTask: updatedTasks[i],
+    }));
+    showUndoToast(
+      `Unsnoozed ${count} ${count === 1 ? 'routine' : 'routines'}`,
+      async () => {
+        await restoreTaskSnapshots(pairs);
+        scheduleSync();
+      },
+      {
+        taskId: updatedTasks[0].id,
+        title: updatedTasks[0].title,
+        baselineUpdatedAt: updatedTasks[0].updatedAt,
+        bulkBaselines: updatedTasks.map((t) => ({
+          taskId: t.id,
+          title: t.title,
+          baselineUpdatedAt: t.updatedAt,
+        })),
+      }
+    );
+  }, [scheduleSync, showUndoToast]);
+
   const handleMoveToSoon = useCallback(
     async (task: Task) => {
       const previousTask =
@@ -939,10 +1053,22 @@ export function App() {
     const pending = takePendingUndo();
     if (!pending) return;
     try {
-      const live = await db.tasks.get(pending.taskId);
-      if (!live || live.updatedAt !== pending.baselineUpdatedAt) {
-        showInfoToast(`Can't undo; "${pending.title}" changed`);
-        return;
+      if (pending.bulkBaselines && pending.bulkBaselines.length > 0) {
+        const lives = await db.tasks.bulkGet(pending.bulkBaselines.map((b) => b.taskId));
+        for (let i = 0; i < pending.bulkBaselines.length; i++) {
+          const expected = pending.bulkBaselines[i];
+          const live = lives[i];
+          if (!live || live.updatedAt !== expected.baselineUpdatedAt) {
+            showInfoToast(`Can't undo; "${expected.title}" changed`);
+            return;
+          }
+        }
+      } else {
+        const live = await db.tasks.get(pending.taskId);
+        if (!live || live.updatedAt !== pending.baselineUpdatedAt) {
+          showInfoToast(`Can't undo; "${pending.title}" changed`);
+          return;
+        }
       }
       await pending.onUndo();
     } finally {
@@ -955,6 +1081,7 @@ export function App() {
     isSettingsModalOpen ||
     isNavDrawerOpen ||
     !!overflowAnchor ||
+    !!snoozeTarget ||
     showShortcutsHelp ||
     !!skipOccurrenceTask ||
     !!deleteConfirmTask ||
@@ -1108,6 +1235,7 @@ export function App() {
             onDelete={handleDelete}
             onRequestChangeDate={handleRequestChangeDate}
             onRequestLogDate={handleRequestLogDate}
+            onRequestSnooze={handleRequestSnooze}
             onRequestSkipOccurrence={setSkipOccurrenceTask}
             onRequestDelete={setDeleteConfirmTask}
             {...dragProps}
@@ -1292,6 +1420,7 @@ export function App() {
               onDelete={handleDelete}
               onRequestChangeDate={handleRequestChangeDate}
               onRequestLogDate={handleRequestLogDate}
+              onRequestSnooze={handleRequestSnooze}
               onRequestDelete={setDeleteConfirmTask}
             />
           </div>
@@ -1487,6 +1616,7 @@ export function App() {
           syncPhase={syncPhaseForUi}
           syncNeedsAuth={syncNeedsAuth}
           isSignedIn={Boolean(syncStatus.account)}
+          snoozedCount={snoozedCount}
           onSelectCalendar={selectCalendarView}
           onSelectSoon={selectSoonView}
           onSelectSomeday={selectSomedayView}
@@ -1495,6 +1625,7 @@ export function App() {
           onNewTask={() => openCapture()}
           onSignIn={() => openSettings('account')}
           onOpenShortcuts={() => setShowShortcutsHelp(true)}
+          onUnsnoozeAll={handleUnsnoozeAll}
           onSyncNow={handleSyncNow}
           onUpdateApp={triggerAppUpdate}
           onOpenSettings={() => openSettings('root')}
@@ -1520,6 +1651,7 @@ export function App() {
               onMoveToSoon={handleMoveToSoon}
               onRequestChangeDate={handleRequestChangeDate}
               onRequestLogDate={handleRequestLogDate}
+              onRequestSnooze={handleRequestSnooze}
               onRequestSkipOccurrence={setSkipOccurrenceTask}
               onRequestDelete={setDeleteConfirmTask}
               inputRef={searchInputRef}
@@ -1574,6 +1706,7 @@ export function App() {
                     onDelete={handleDelete}
                     onRequestChangeDate={handleRequestChangeDate}
                     onRequestLogDate={handleRequestLogDate}
+                    onRequestSnooze={handleRequestSnooze}
                     onRequestDelete={setDeleteConfirmTask}
                   />
                 </main>
@@ -1634,8 +1767,11 @@ export function App() {
               onDelete={handleDelete}
               onRequestChangeDate={handleRequestChangeDate}
               onRequestLogDate={handleRequestLogDate}
+              onRequestSnooze={handleRequestSnooze}
               onRequestSkipOccurrence={setSkipOccurrenceTask}
               onRequestDelete={setDeleteConfirmTask}
+              onSnoozeAllRecurring={handleSnoozeAllRecurring}
+              onUnsnoozeAll={handleUnsnoozeAll}
             />
           ) : (
             <>
@@ -1702,6 +1838,7 @@ export function App() {
                           onDelete={handleDelete}
                           onRequestChangeDate={handleRequestChangeDate}
                           onRequestLogDate={handleRequestLogDate}
+                          onRequestSnooze={handleRequestSnooze}
                           onRequestDelete={setDeleteConfirmTask}
                         />
                       </section>
@@ -1870,6 +2007,7 @@ export function App() {
           syncPhase={syncPhaseForUi}
           syncNeedsAuth={syncNeedsAuth}
           isSignedIn={Boolean(syncStatus.account)}
+          snoozedCount={snoozedCount}
           onClose={() => setIsNavDrawerOpen(false)}
           onSelectCalendar={selectCalendarView}
           onSelectSoon={selectSoonView}
@@ -1877,6 +2015,7 @@ export function App() {
           onSelectRecurring={selectRecurringView}
           onSelectSearch={openSearch}
           onSignIn={() => openSettings('account')}
+          onUnsnoozeAll={handleUnsnoozeAll}
           onSyncNow={handleSyncNow}
           onUpdateApp={triggerAppUpdate}
           onOpenSettings={() => openSettings('root')}
@@ -1932,6 +2071,20 @@ export function App() {
         ariaLabel="Log completion date"
         testId="log-date-native-input"
         onSave={handleConfirmLogDate}
+      />
+      <SnoozeChoiceMenu
+        open={!!snoozeTarget}
+        anchorRect={snoozeTarget?.anchorRect ?? null}
+        todayStr={todayDateStr}
+        minDate={getMinimumSnoozeDate(snoozeTarget?.task ?? null, todayDate)}
+        currentSnoozedUntil={snoozeTarget?.task.snoozedUntil ?? null}
+        onClose={() => setSnoozeTarget(null)}
+        onSelectDate={(dateStr) => {
+          if (snoozeTarget) void handleConfirmSnooze(snoozeTarget.task.id, dateStr);
+        }}
+        onUnsnooze={() => {
+          if (snoozeTarget) void handleConfirmSnooze(snoozeTarget.task.id, null);
+        }}
       />
 
       <MoveRecurringDialog

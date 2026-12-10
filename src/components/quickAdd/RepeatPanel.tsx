@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
-import { Trash2 } from 'lucide-react';
+import { BellOff, Moon, Trash2 } from 'lucide-react';
 import type { IntervalUnit, RecurrenceType, Weekday } from '../../types/task';
 import { WEEKDAY_LABELS } from '../../types/task';
 import {
@@ -9,6 +9,7 @@ import {
   daysInAnnualMonth,
   formatDate,
   formatRecurrenceLabel,
+  formatShortSnoozeDate,
   getSeasonPresets,
   isYearWrapAnnualWindow,
   parseDate,
@@ -63,6 +64,9 @@ export interface RepeatPanelProps {
   localSkippedDates?: string[];
   setLocalSkippedDates?: Dispatch<SetStateAction<string[]>>;
   onUnskipOccurrence?: (taskId: string, dateStr: string) => Promise<void> | void;
+  snoozedUntil?: string | null;
+  onOpenSnoozeMenu?: (anchorRect: DOMRect) => void;
+  onClearSnooze?: () => void;
 }
 
 /**
@@ -111,6 +115,9 @@ export function RepeatPanel({
   localSkippedDates,
   setLocalSkippedDates,
   onUnskipOccurrence,
+  snoozedUntil,
+  onOpenSnoozeMenu,
+  onClearSnooze,
 }: RepeatPanelProps) {
   const [prefs] = usePrefs();
   const weekDaysOrder = Array.from(
@@ -775,6 +782,39 @@ export function RepeatPanel({
               </div>
             )}
           </>
+        )}
+
+        {initialTaskId && onOpenSnoozeMenu && (
+          <div className="pt-2 border-t border-line/80 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <Moon className="w-4 h-4 text-indigo-500 shrink-0" />
+              <span className="text-sm font-semibold text-ink truncate">
+                {snoozedUntil && snoozedUntil > todayStr
+                  ? `Snoozed until ${formatShortSnoozeDate(snoozedUntil, parseDate(todayStr))}`
+                  : 'Snooze'}
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                data-testid="repeat-panel-snooze-btn"
+                onClick={(e) => onOpenSnoozeMenu(e.currentTarget.getBoundingClientRect())}
+                className="px-2.5 py-1 rounded-lg text-xs sm:text-sm font-semibold text-indigo-600 dark:text-indigo-300 bg-indigo-500/10 hover:bg-indigo-500/20 transition-colors cursor-pointer"
+              >
+                {snoozedUntil && snoozedUntil > todayStr ? 'Change' : 'Snooze until…'}
+              </button>
+              {snoozedUntil && snoozedUntil > todayStr && onClearSnooze && (
+                <button
+                  type="button"
+                  onClick={onClearSnooze}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs sm:text-sm font-semibold text-secondary hover:text-ink hover:bg-hover transition-colors cursor-pointer"
+                >
+                  <BellOff className="w-3.5 h-3.5" />
+                  <span>Unsnooze</span>
+                </button>
+              )}
+            </div>
+          </div>
         )}
       </div>
     </div>

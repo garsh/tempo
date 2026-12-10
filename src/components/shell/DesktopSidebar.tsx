@@ -1,4 +1,5 @@
 import {
+  BellOff,
   Calendar,
   Cloud,
   CloudSync,
@@ -22,6 +23,7 @@ interface DesktopSidebarProps {
   syncPhase: SyncStatusSnapshot['phase'];
   syncNeedsAuth?: boolean;
   isSignedIn?: boolean;
+  snoozedCount?: number;
   onSelectCalendar: () => void;
   onSelectSoon: () => void;
   onSelectSomeday: () => void;
@@ -30,6 +32,7 @@ interface DesktopSidebarProps {
   onNewTask: () => void;
   onSignIn?: () => void;
   onOpenShortcuts: () => void;
+  onUnsnoozeAll?: () => void;
   onSyncNow?: () => void;
   onUpdateApp: () => void;
   onOpenSettings: () => void;
@@ -45,6 +48,7 @@ export function DesktopSidebar({
   syncPhase,
   syncNeedsAuth = false,
   isSignedIn = true,
+  snoozedCount = 0,
   onSelectCalendar,
   onSelectSoon,
   onSelectSomeday,
@@ -53,6 +57,7 @@ export function DesktopSidebar({
   onNewTask,
   onSignIn,
   onOpenShortcuts,
+  onUnsnoozeAll,
   onSyncNow,
   onUpdateApp,
   onOpenSettings,
@@ -260,6 +265,32 @@ export function DesktopSidebar({
             </>
           )}
         </button>
+
+        {snoozedCount > 0 && onUnsnoozeAll && (
+          <button
+            type="button"
+            data-testid="sidebar-unsnooze-all"
+            onClick={onUnsnoozeAll}
+            aria-label={wide ? undefined : `Unsnooze all (${snoozedCount})`}
+            title={wide ? undefined : `Unsnooze all (${snoozedCount})`}
+            className={navBtn(false)}
+          >
+            <span className="relative shrink-0">
+              <BellOff className="w-5 h-5 text-indigo-500" strokeWidth={1.9} />
+              {!wide && (
+                <span
+                  aria-hidden="true"
+                  className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full ring-2 ring-sidebar bg-indigo-500"
+                />
+              )}
+            </span>
+            {wide && (
+              <span className="flex-1 text-left truncate text-ink">
+                Unsnooze all ({snoozedCount})
+              </span>
+            )}
+          </button>
+        )}
 
         {isSignedIn && onSyncNow && (
           <button

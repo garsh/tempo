@@ -17,14 +17,18 @@ import {
   getRuleActiveOnDate,
   getSkipOccurrenceDate,
   getWindowBounds,
-  normalizeFirstOpenDate,
   isCompleted,
   isCompletedOnDate,
   isFixedRecurring,
+  isRecurrenceFinished,
   isSkippedOnDate,
   isSomedayTask,
+  isTaskActivelySnoozed,
   isUndatedOneTime,
   isWindowPeriodic,
+  isWindowStopped,
+  normalizeFirstOpenDate,
+  normalizeSnoozedDate,
   parseDate,
   sanitizeAnnualWindow,
   taskOccursOnDate,
@@ -225,6 +229,25 @@ export async function clearAllData(): Promise<number> {
 }
 
 /**
+ * Shared resolver for optional YYYY-MM-DD fields: eligible tasks preserve/update the date
+ * (or explicit `null` clear); ineligible tasks drop any stored value (`null`) while leaving
+ * previously absent rows `undefined`.
+ */
+function resolveOptionalDateField(
+  eligible: boolean,
+  incoming: string | null | undefined,
+  existing: string | null | undefined,
+  normalize: (v: unknown) => string | null | undefined
+): string | null | undefined {
+  if (!eligible) {
+    if (incoming === undefined && (existing === undefined || existing === null)) return undefined;
+    return null;
+  }
+  if (incoming !== undefined) return normalize(incoming) ?? null;
+  return existing;
+}
+
+/**
  * Approximate tasks keep `firstOpenDate`. Every other kind clears a stored value
  * and otherwise leaves the field absent so older rows stay unchanged.
  */
@@ -233,12 +256,44 @@ function resolveFirstOpenDate(
   incoming: string | null | undefined,
   existing: string | null | undefined
 ): string | null | undefined {
-  if (rule?.type !== 'after_completion') {
-    if (incoming === undefined && (existing === undefined || existing === null)) return undefined;
-    return null;
+  return resolveOptionalDateField(
+    rule?.type === 'after_completion',
+    incoming,
+    existing,
+    normalizeFirstOpenDate
+  );
+}
+
+/**
+ * Compute updated `snoozedUntil` / `snoozedFrom` fields when snoozing or unsnoozing an eligible recurring task.
+ */
+function buildSnoozePatchForTask(
+  task: Task,
+  snoozedUntil: string | null,
+  todayStr: string
+): Partial<Pick<Task, 'snoozedUntil' | 'snoozedFrom'>> {
+  const isFixed = isFixedRecurring(task);
+  if (snoozedUntil == null) {
+    return {
+      snoozedUntil: null,
+      ...(isFixed || task.snoozedFrom !== undefined ? { snoozedFrom: null } : {}),
+    };
   }
-  if (incoming !== undefined) return normalizeFirstOpenDate(incoming) ?? null;
-  return existing;
+  if (!isFixed) {
+    return {
+      snoozedUntil,
+      ...(task.snoozedFrom !== undefined ? { snoozedFrom: null } : {}),
+    };
+  }
+  const keepEarlierFrom =
+    task.snoozedFrom &&
+    task.snoozedUntil &&
+    todayStr <= task.snoozedUntil &&
+    task.snoozedFrom < todayStr;
+  return {
+    snoozedUntil,
+    snoozedFrom: keepEarlierFrom ? task.snoozedFrom : todayStr,
+  };
 }
 
 function normalizeRecurrenceForSave(
@@ -391,6 +446,32 @@ export async function saveTask(task: TaskInput, options?: SaveTaskOptions): Prom
         requestedSomeday ? null : task.firstOpenDate,
         existing?.firstOpenDate
       );
+      const nextSnoozedUntil = resolveOptionalDateField(
+        !requestedSomeday && Boolean(recurrenceRule),
+        requestedSomeday ? null : task.snoozedUntil,
+        existing?.snoozedUntil,
+        normalizeSnoozedDate
+      );
+      const todayForSnooze = formatDate(new Date(now));
+      let incomingSnoozedFrom = requestedSomeday ? null : task.snoozedFrom;
+      if (incomingSnoozedFrom === undefined && !requestedSomeday && nextIsFixed) {
+        if (typeof task.snoozedUntil === 'string' && nextSnoozedUntil) {
+          const keepEarlier =
+            existing?.snoozedFrom &&
+            existing?.snoozedUntil &&
+            todayForSnooze <= existing.snoozedUntil &&
+            existing.snoozedFrom < todayForSnooze;
+          incomingSnoozedFrom = keepEarlier ? existing.snoozedFrom : todayForSnooze;
+        } else if (task.snoozedUntil === null && existing?.snoozedFrom != null) {
+          incomingSnoozedFrom = null;
+        }
+      }
+      const nextSnoozedFrom = resolveOptionalDateField(
+        !requestedSomeday && nextIsFixed,
+        incomingSnoozedFrom,
+        existing?.snoozedFrom,
+        normalizeSnoozedDate
+      );
       const nextIsSomeday =
         !isWindow &&
         !recurrenceRule &&
@@ -466,6 +547,8 @@ export async function saveTask(task: TaskInput, options?: SaveTaskOptions): Prom
         dueAt: nextDue,
         startDate: nextStartDate,
         ...(nextFirstOpenDate !== undefined ? { firstOpenDate: nextFirstOpenDate } : {}),
+        ...(nextSnoozedUntil !== undefined ? { snoozedUntil: nextSnoozedUntil } : {}),
+        ...(nextSnoozedFrom !== undefined ? { snoozedFrom: nextSnoozedFrom } : {}),
         sortOrder: nextSortOrder,
         createdAt: existing?.createdAt || now,
         updatedAt: now,
@@ -509,6 +592,8 @@ export async function saveTask(task: TaskInput, options?: SaveTaskOptions): Prom
       } else {
         delete fullTask.someday;
       }
+      if (nextSnoozedUntil === undefined) delete fullTask.snoozedUntil;
+      if (nextSnoozedFrom === undefined) delete fullTask.snoozedFrom;
       await db.tasks.put(fullTask);
       return fullTask;
     });
@@ -530,6 +615,24 @@ export async function saveTask(task: TaskInput, options?: SaveTaskOptions): Prom
     createSomeday ? null : task.firstOpenDate,
     undefined
   );
+  const initialSnoozedUntil = resolveOptionalDateField(
+    !createSomeday && Boolean(recurrenceRule),
+    createSomeday ? null : task.snoozedUntil,
+    undefined,
+    normalizeSnoozedDate
+  );
+  const initialSnoozedFrom = resolveOptionalDateField(
+    !createSomeday && Boolean(recurrenceRule) && !isWindow,
+    createSomeday
+      ? null
+      : task.snoozedFrom !== undefined
+        ? task.snoozedFrom
+        : initialSnoozedUntil
+          ? formatDate(new Date(now))
+          : undefined,
+    undefined,
+    normalizeSnoozedDate
+  );
   const fullTask: Task = {
     title: task.title,
     notes: task.notes,
@@ -537,6 +640,8 @@ export async function saveTask(task: TaskInput, options?: SaveTaskOptions): Prom
     ...(createSomeday ? { someday: true } : {}),
     startDate: initialStartDate,
     ...(initialFirstOpenDate !== undefined ? { firstOpenDate: initialFirstOpenDate } : {}),
+    ...(initialSnoozedUntil !== undefined ? { snoozedUntil: initialSnoozedUntil } : {}),
+    ...(initialSnoozedFrom !== undefined ? { snoozedFrom: initialSnoozedFrom } : {}),
     priority: task.priority,
     pinned: task.pinned,
     tags: task.tags,
@@ -891,6 +996,7 @@ export async function completeTask(id: string, dateStr?: string): Promise<Task |
         startDate: null,
         dueAt: null,
         completedAt: null,
+        ...(task.snoozedUntil != null ? { snoozedUntil: null } : {}),
         ...historyUpdate,
         updatedAt: now,
       };
@@ -921,6 +1027,8 @@ export async function completeTask(id: string, dateStr?: string): Promise<Task |
         startDate,
         dueAt: task.dueAt ? getDueDatePart(task.dueAt) : targetDateStr,
         completedAt: null,
+        ...(task.snoozedUntil != null ? { snoozedUntil: null } : {}),
+        ...(task.snoozedFrom != null ? { snoozedFrom: null } : {}),
         ...historyUpdate,
         skippedDates: skipped,
         ...(removedSkippedDates && removedSkippedDates.length > 0
@@ -1488,126 +1596,159 @@ export async function moveRecurringSeries(params: {
   });
 }
 
+async function restoreSnapshotInTx(
+  previousTask: Task,
+  currentTask: Task | undefined,
+  now: number
+): Promise<Task> {
+  const live = await db.tasks.get(previousTask.id);
+  const prevHistory = previousTask.completionHistory || [];
+  const prevHistorySet = new Set(prevHistory);
+  const currentSources = [live, currentTask].filter((t): t is Task => Boolean(t));
+
+  const addedCompletions: number[] = [];
+  let knownRemoved = previousTask.removedCompletions;
+  for (const src of currentSources) {
+    for (const ts of src.completionHistory || []) {
+      if (!prevHistorySet.has(ts)) addedCompletions.push(ts);
+    }
+    if (src.removedCompletions?.length) {
+      knownRemoved = mergeRemovedTimestamps(knownRemoved, src.removedCompletions);
+    }
+  }
+  const allKnownRemoved = mergeRemovedTimestamps(knownRemoved, addedCompletions);
+
+  const restoredHistory = prevHistory
+    .map((ts) => {
+      if (!allKnownRemoved || !allKnownRemoved.includes(ts)) return ts;
+      return resolveNonTombstonedTimestamp(ts, allKnownRemoved, formatDate(new Date(ts)));
+    })
+    .sort((a, b) => a - b);
+  const restoredSet = new Set(restoredHistory);
+  const mergedRemovedCompletions = allKnownRemoved?.filter((ts) => !restoredSet.has(ts));
+
+  const prevSkippedSet = new Set(previousTask.skippedDates || []);
+  const addedSkipped: string[] = [];
+  for (const src of currentSources) {
+    for (const d of src.skippedDates || []) {
+      if (!prevSkippedSet.has(d)) addedSkipped.push(d);
+    }
+  }
+  const mergedRemovedSkipped = removeFromSkippedTombstones(
+    mergeRemovedSkipped(previousTask.removedSkippedDates, addedSkipped),
+    previousTask.skippedDates || []
+  );
+
+  const currentSkippedRef = live?.skippedDates ?? currentTask?.skippedDates;
+  const flippedSkipped = changedSkipDates(currentSkippedRef, previousTask.skippedDates || []);
+  let mergedSkippedUpdatedAt = previousTask.skippedDateUpdatedAt
+    ? { ...previousTask.skippedDateUpdatedAt }
+    : undefined;
+  for (const src of [currentTask, live]) {
+    if (src?.skippedDateUpdatedAt) {
+      for (const [k, v] of Object.entries(src.skippedDateUpdatedAt)) {
+        if (!mergedSkippedUpdatedAt) mergedSkippedUpdatedAt = {};
+        if (!mergedSkippedUpdatedAt[k] || v > mergedSkippedUpdatedAt[k]) {
+          mergedSkippedUpdatedAt[k] = v;
+        }
+      }
+    }
+  }
+  mergedSkippedUpdatedAt = recordSkippedDateUpdates(mergedSkippedUpdatedAt, flippedSkipped, now);
+
+  let mergedSortOrderUpdatedAt = previousTask.sortOrderByDateUpdatedAt
+    ? { ...previousTask.sortOrderByDateUpdatedAt }
+    : undefined;
+  for (const src of [currentTask, live]) {
+    if (src?.sortOrderByDateUpdatedAt) {
+      for (const [k, v] of Object.entries(src.sortOrderByDateUpdatedAt)) {
+        if (!mergedSortOrderUpdatedAt) mergedSortOrderUpdatedAt = {};
+        if (!mergedSortOrderUpdatedAt[k] || v > mergedSortOrderUpdatedAt[k]) {
+          mergedSortOrderUpdatedAt[k] = v;
+        }
+      }
+    }
+  }
+  const sortOrderCompareRef = live?.sortOrderByDate ?? currentTask?.sortOrderByDate;
+  const sortOrderChangedKeys = new Set<string>([
+    ...Object.keys(previousTask.sortOrderByDate || {}),
+    ...Object.keys(sortOrderCompareRef || {}),
+  ]);
+  for (const k of sortOrderChangedKeys) {
+    if (previousTask.sortOrderByDate?.[k] !== sortOrderCompareRef?.[k]) {
+      if (!mergedSortOrderUpdatedAt) mergedSortOrderUpdatedAt = {};
+      mergedSortOrderUpdatedAt[k] = Math.max(now, (mergedSortOrderUpdatedAt[k] ?? 0) + 1);
+    }
+  }
+  const restoredSortOrderByDate = previousTask.sortOrderByDate
+    ? capSortOrderByDate(previousTask.sortOrderByDate)
+    : undefined;
+  const restoredSortOrderByDateUpdatedAt = mergedSortOrderUpdatedAt
+    ? capDateTimestamps(mergedSortOrderUpdatedAt)
+    : undefined;
+
+  const hadSnoozedUntil =
+    previousTask.snoozedUntil === undefined &&
+    (live?.snoozedUntil != null || currentTask?.snoozedUntil != null);
+  const hadSnoozedFrom =
+    previousTask.snoozedFrom === undefined &&
+    (live?.snoozedFrom != null || currentTask?.snoozedFrom != null);
+
+  const restored: Task = {
+    ...previousTask,
+    deletedAt: previousTask.deletedAt ?? null,
+    completionHistory: restoredHistory,
+    ...(mergedRemovedCompletions && mergedRemovedCompletions.length > 0
+      ? { removedCompletions: mergedRemovedCompletions }
+      : { removedCompletions: undefined }),
+    ...(mergedRemovedSkipped && mergedRemovedSkipped.length > 0
+      ? { removedSkippedDates: mergedRemovedSkipped }
+      : { removedSkippedDates: undefined }),
+    ...(mergedSkippedUpdatedAt && Object.keys(mergedSkippedUpdatedAt).length > 0
+      ? { skippedDateUpdatedAt: mergedSkippedUpdatedAt }
+      : { skippedDateUpdatedAt: undefined }),
+    ...(restoredSortOrderByDate
+      ? { sortOrderByDate: restoredSortOrderByDate }
+      : { sortOrderByDate: undefined }),
+    ...(restoredSortOrderByDateUpdatedAt
+      ? { sortOrderByDateUpdatedAt: restoredSortOrderByDateUpdatedAt }
+      : { sortOrderByDateUpdatedAt: undefined }),
+    ...(hadSnoozedUntil ? { snoozedUntil: null } : {}),
+    ...(hadSnoozedFrom ? { snoozedFrom: null } : {}),
+    updatedAt: Math.max(now, (live?.updatedAt ?? 0) + 1),
+  };
+  await db.tasks.put(restored);
+  recordDiagEvent('restore_snapshot', `id=${restored.id}`);
+  return restored;
+}
+
 /**
- * Restore a prior task snapshot (for Undo), updating CRDT tombstones so undone completions/skips
- * do not resurrect on Google Drive sync.
+ * Restore a prior task snapshot (for Undo), updating CRDT tombstones and sync-safe snooze clears
+ * so undone changes do not resurrect on Google Drive sync.
  */
 export async function restoreTaskSnapshot(
   previousTask: Task,
   currentTask?: Task
 ): Promise<Task> {
   return db.transaction('rw', db.tasks, async () => {
-    const live = await db.tasks.get(previousTask.id);
+    return restoreSnapshotInTx(previousTask, currentTask, Date.now());
+  });
+}
+
+/**
+ * Atomically restore multiple task snapshots (for Undo after bulk snooze/unsnooze).
+ */
+export async function restoreTaskSnapshots(
+  pairs: ReadonlyArray<{ previousTask: Task; currentTask?: Task }>
+): Promise<Task[]> {
+  if (pairs.length === 0) return [];
+  return db.transaction('rw', db.tasks, async () => {
     const now = Date.now();
-    const prevHistory = previousTask.completionHistory || [];
-    const prevHistorySet = new Set(prevHistory);
-    const currentSources = [live, currentTask].filter((t): t is Task => Boolean(t));
-
-    const addedCompletions: number[] = [];
-    let knownRemoved = previousTask.removedCompletions;
-    for (const src of currentSources) {
-      for (const ts of src.completionHistory || []) {
-        if (!prevHistorySet.has(ts)) addedCompletions.push(ts);
-      }
-      if (src.removedCompletions?.length) {
-        knownRemoved = mergeRemovedTimestamps(knownRemoved, src.removedCompletions);
-      }
+    const results: Task[] = [];
+    for (const pair of pairs) {
+      results.push(await restoreSnapshotInTx(pair.previousTask, pair.currentTask, now));
     }
-    const allKnownRemoved = mergeRemovedTimestamps(knownRemoved, addedCompletions);
-
-    const restoredHistory = prevHistory
-      .map((ts) => {
-        if (!allKnownRemoved || !allKnownRemoved.includes(ts)) return ts;
-        return resolveNonTombstonedTimestamp(ts, allKnownRemoved, formatDate(new Date(ts)));
-      })
-      .sort((a, b) => a - b);
-    const restoredSet = new Set(restoredHistory);
-    const mergedRemovedCompletions = allKnownRemoved?.filter((ts) => !restoredSet.has(ts));
-
-    const prevSkippedSet = new Set(previousTask.skippedDates || []);
-    const addedSkipped: string[] = [];
-    for (const src of currentSources) {
-      for (const d of src.skippedDates || []) {
-        if (!prevSkippedSet.has(d)) addedSkipped.push(d);
-      }
-    }
-    const mergedRemovedSkipped = removeFromSkippedTombstones(
-      mergeRemovedSkipped(previousTask.removedSkippedDates, addedSkipped),
-      previousTask.skippedDates || []
-    );
-
-    const currentSkippedRef = live?.skippedDates ?? currentTask?.skippedDates;
-    const flippedSkipped = changedSkipDates(currentSkippedRef, previousTask.skippedDates || []);
-    let mergedSkippedUpdatedAt = previousTask.skippedDateUpdatedAt
-      ? { ...previousTask.skippedDateUpdatedAt }
-      : undefined;
-    for (const src of [currentTask, live]) {
-      if (src?.skippedDateUpdatedAt) {
-        for (const [k, v] of Object.entries(src.skippedDateUpdatedAt)) {
-          if (!mergedSkippedUpdatedAt) mergedSkippedUpdatedAt = {};
-          if (!mergedSkippedUpdatedAt[k] || v > mergedSkippedUpdatedAt[k]) {
-            mergedSkippedUpdatedAt[k] = v;
-          }
-        }
-      }
-    }
-    mergedSkippedUpdatedAt = recordSkippedDateUpdates(mergedSkippedUpdatedAt, flippedSkipped, now);
-
-    let mergedSortOrderUpdatedAt = previousTask.sortOrderByDateUpdatedAt
-      ? { ...previousTask.sortOrderByDateUpdatedAt }
-      : undefined;
-    for (const src of [currentTask, live]) {
-      if (src?.sortOrderByDateUpdatedAt) {
-        for (const [k, v] of Object.entries(src.sortOrderByDateUpdatedAt)) {
-          if (!mergedSortOrderUpdatedAt) mergedSortOrderUpdatedAt = {};
-          if (!mergedSortOrderUpdatedAt[k] || v > mergedSortOrderUpdatedAt[k]) {
-            mergedSortOrderUpdatedAt[k] = v;
-          }
-        }
-      }
-    }
-    const sortOrderCompareRef = live?.sortOrderByDate ?? currentTask?.sortOrderByDate;
-    const sortOrderChangedKeys = new Set<string>([
-      ...Object.keys(previousTask.sortOrderByDate || {}),
-      ...Object.keys(sortOrderCompareRef || {}),
-    ]);
-    for (const k of sortOrderChangedKeys) {
-      if (previousTask.sortOrderByDate?.[k] !== sortOrderCompareRef?.[k]) {
-        if (!mergedSortOrderUpdatedAt) mergedSortOrderUpdatedAt = {};
-        mergedSortOrderUpdatedAt[k] = Math.max(now, (mergedSortOrderUpdatedAt[k] ?? 0) + 1);
-      }
-    }
-    const restoredSortOrderByDate = previousTask.sortOrderByDate
-      ? capSortOrderByDate(previousTask.sortOrderByDate)
-      : undefined;
-    const restoredSortOrderByDateUpdatedAt = mergedSortOrderUpdatedAt
-      ? capDateTimestamps(mergedSortOrderUpdatedAt)
-      : undefined;
-
-    const restored: Task = {
-      ...previousTask,
-      deletedAt: previousTask.deletedAt ?? null,
-      completionHistory: restoredHistory,
-      ...(mergedRemovedCompletions && mergedRemovedCompletions.length > 0
-        ? { removedCompletions: mergedRemovedCompletions }
-        : { removedCompletions: undefined }),
-      ...(mergedRemovedSkipped && mergedRemovedSkipped.length > 0
-        ? { removedSkippedDates: mergedRemovedSkipped }
-        : { removedSkippedDates: undefined }),
-      ...(mergedSkippedUpdatedAt && Object.keys(mergedSkippedUpdatedAt).length > 0
-        ? { skippedDateUpdatedAt: mergedSkippedUpdatedAt }
-        : { skippedDateUpdatedAt: undefined }),
-      ...(restoredSortOrderByDate
-        ? { sortOrderByDate: restoredSortOrderByDate }
-        : { sortOrderByDate: undefined }),
-      ...(restoredSortOrderByDateUpdatedAt
-        ? { sortOrderByDateUpdatedAt: restoredSortOrderByDateUpdatedAt }
-        : { sortOrderByDateUpdatedAt: undefined }),
-      updatedAt: Math.max(now, (live?.updatedAt ?? 0) + 1),
-    };
-    await db.tasks.put(restored);
-    recordDiagEvent('restore_snapshot', `id=${restored.id}`);
-    return restored;
+    return results;
   });
 }
 
@@ -1727,14 +1868,127 @@ export async function logTaskCompletion(id: string, dateStr: string): Promise<Ta
     const alreadyDone = isCompletedOnDate(task, dateStr);
     const historyUpdate = buildCompletionHistoryUpdate(task, ts, dateStr, alreadyDone);
 
+    const todayStr = formatDate(new Date(now));
     const updated: Task = {
       ...task,
       ...(isWindowPeriodic(task) ? { dueAt: null, startDate: null } : {}),
+      ...(isWindowPeriodic(task) && task.snoozedUntil != null && dateStr >= todayStr
+        ? { snoozedUntil: null }
+        : {}),
       ...historyUpdate,
       updatedAt: now,
     };
     await db.tasks.put(updated);
     return updated;
+  });
+}
+
+/**
+ * Snooze (until `YYYY-MM-DD`) or unsnooze (`null`) a single recurring task.
+ */
+export async function setTaskSnoozedUntil(
+  id: string,
+  snoozedUntil: string | null,
+  todayStr?: string
+): Promise<{ task: Task; previousTask: Task } | null> {
+  return db.transaction('rw', db.tasks, async () => {
+    const task = await db.tasks.get(id);
+    if (!task || task.deletedAt || !task.recurrence) return null;
+
+    const now = Date.now();
+    const today = todayStr || formatDate(new Date(now));
+    const normalized = snoozedUntil == null ? null : normalizeSnoozedDate(snoozedUntil) ?? null;
+    if (snoozedUntil != null && !normalized) return null;
+
+    const patch = buildSnoozePatchForTask(task, normalized, today);
+    const updated: Task = {
+      ...task,
+      ...patch,
+      updatedAt: Math.max(now, task.updatedAt + 1),
+    };
+    await db.tasks.put(updated);
+    recordDiagEvent('snooze_task', `id=${id} until=${normalized ?? 'clear'}`);
+    return { task: updated, previousTask: task };
+  });
+}
+
+/**
+ * Snooze all active recurring tasks until `snoozedUntil`, preserving any existing later snooze dates.
+ */
+export async function snoozeAllRecurringTasks(
+  snoozedUntil: string,
+  todayStr?: string
+): Promise<{ updatedTasks: Task[]; previousTasks: Task[] }> {
+  return db.transaction('rw', db.tasks, async () => {
+    const now = Date.now();
+    const today = todayStr || formatDate(new Date(now));
+    const normalized = normalizeSnoozedDate(snoozedUntil);
+    if (!normalized || normalized <= today) {
+      return { updatedTasks: [], previousTasks: [] };
+    }
+    const todayDate = parseDate(today);
+    const allTasks = await db.tasks.toArray();
+    const updatedTasks: Task[] = [];
+    const previousTasks: Task[] = [];
+
+    for (const t of allTasks) {
+      if (t.deletedAt || !t.recurrence) continue;
+      if (isWindowPeriodic(t)) {
+        if (isWindowStopped(t, todayDate)) continue;
+      } else if (isFixedRecurring(t)) {
+        if (isRecurrenceFinished(t, todayDate)) continue;
+      } else {
+        continue;
+      }
+      if (t.snoozedUntil && t.snoozedUntil >= normalized) continue;
+
+      const patch = buildSnoozePatchForTask(t, normalized, today);
+      previousTasks.push(t);
+      updatedTasks.push({
+        ...t,
+        ...patch,
+        updatedAt: Math.max(now, t.updatedAt + 1),
+      });
+    }
+
+    if (updatedTasks.length > 0) {
+      await db.tasks.bulkPut(updatedTasks);
+      recordDiagEvent('snooze_all', `count=${updatedTasks.length} until=${normalized}`);
+    }
+    return { updatedTasks, previousTasks };
+  });
+}
+
+/**
+ * Clear active snoozes on all currently snoozed recurring tasks.
+ */
+export async function unsnoozeAllTasks(
+  todayStr?: string
+): Promise<{ updatedTasks: Task[]; previousTasks: Task[] }> {
+  return db.transaction('rw', db.tasks, async () => {
+    const now = Date.now();
+    const today = todayStr || formatDate(new Date(now));
+    const todayDate = parseDate(today);
+    const allTasks = await db.tasks.toArray();
+    const updatedTasks: Task[] = [];
+    const previousTasks: Task[] = [];
+
+    for (const t of allTasks) {
+      if (!isTaskActivelySnoozed(t, todayDate)) continue;
+      const patch = buildSnoozePatchForTask(t, null, today);
+      previousTasks.push(t);
+      updatedTasks.push({
+        ...t,
+        ...patch,
+        updatedAt: Math.max(now, t.updatedAt + 1),
+      });
+    }
+
+    if (updatedTasks.length > 0) {
+      await db.tasks.bulkPut(updatedTasks);
+      recordDiagEvent('unsnooze_all', `count=${updatedTasks.length}`);
+    }
+    return { updatedTasks, previousTasks };
   });
 }
 

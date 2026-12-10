@@ -76,6 +76,16 @@ export interface Task {
    * A completion overrides it until that completion is removed. Absent on older tasks.
    */
   firstOpenDate?: string | null;
+  /**
+   * Local calendar date (YYYY-MM-DD) until which a recurring routine is snoozed (exclusive: active while today < snoozedUntil).
+   * Null is an explicit clear; undefined means unset/unknown by older clients.
+   */
+  snoozedUntil?: string | null;
+  /**
+   * Local calendar date (YYYY-MM-DD) when a fixed recurring pause began (inclusive start of [snoozedFrom, snoozedUntil)).
+   * Absent or null on non-fixed tasks.
+   */
+  snoozedFrom?: string | null;
   /** @deprecated Priority UI has been removed. Field retained for sync schema compatibility. */
   priority?: TaskPriority;
   /** @deprecated Pinned UI has been removed. Field retained for sync schema compatibility. */

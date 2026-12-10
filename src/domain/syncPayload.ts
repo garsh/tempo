@@ -481,6 +481,20 @@ function sanitizeTask(raw: unknown, now: number): Task | null {
   } else if (record.firstOpenDate === null) {
     task.firstOpenDate = null;
   }
+  if (task.recurrence) {
+    if (typeof record.snoozedUntil === 'string' && isValidDateOnly(record.snoozedUntil)) {
+      task.snoozedUntil = record.snoozedUntil;
+    } else if (record.snoozedUntil === null) {
+      task.snoozedUntil = null;
+    }
+    if (!isWindowRecurrence) {
+      if (typeof record.snoozedFrom === 'string' && isValidDateOnly(record.snoozedFrom)) {
+        task.snoozedFrom = record.snoozedFrom;
+      } else if (record.snoozedFrom === null) {
+        task.snoozedFrom = null;
+      }
+    }
+  }
   const removedCompletions = asHistory(record.removedCompletions, now);
   if (removedCompletions.length > 0) task.removedCompletions = removedCompletions;
   const completedAt = asOptionalStamp(record.completedAt, now);
@@ -647,6 +661,10 @@ function compactTaskForSync(task: Task): Task {
   if (task.startDate) compact.startDate = task.startDate;
   if (typeof task.firstOpenDate === 'string') compact.firstOpenDate = task.firstOpenDate;
   else if (task.firstOpenDate === null) compact.firstOpenDate = null;
+  if (typeof task.snoozedUntil === 'string') compact.snoozedUntil = task.snoozedUntil;
+  else if (task.snoozedUntil === null) compact.snoozedUntil = null;
+  if (typeof task.snoozedFrom === 'string') compact.snoozedFrom = task.snoozedFrom;
+  else if (task.snoozedFrom === null) compact.snoozedFrom = null;
   if (task.priority && task.priority !== 'none') compact.priority = task.priority;
   if (task.pinned === true) compact.pinned = true;
   if (task.tags && task.tags.length > 0) compact.tags = task.tags;

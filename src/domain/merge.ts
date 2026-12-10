@@ -1,5 +1,5 @@
 import type { Task } from '../types/task';
-import { isWindowPeriodic } from './recurrence';
+import { isFixedRecurring, isWindowPeriodic } from './recurrence';
 import { MAX_HISTORY } from './syncPayload';
 
 /** Default retention window for soft-delete tombstones before automatic pruning during Drive sync. */
@@ -146,26 +146,47 @@ function resolveConflict<T extends Mergeable>(
 }
 
 /**
- * A missing `firstOpenDate` means that copy did not know about the field.
- * An explicit null is a clear. Two known values follow `updatedAt` (local wins a tie).
- * Non-approximate tasks drop a stored date.
+ * Shared LWW resolver for optional YYYY-MM-DD fields:
+ * `undefined` means that copy did not know about the field; `null` is an explicit clear.
+ * Non-eligible tasks drop a stored value (preserving `undefined` if all copies omitted it).
  */
-function pickFirstOpenDate(local: Task, remote: Task, winner: Task): string | null | undefined {
-  if (winner.recurrence?.type !== 'after_completion') {
-    if (local.firstOpenDate == null && remote.firstOpenDate == null && winner.firstOpenDate == null) {
+function pickOptionalDateField(
+  eligible: boolean,
+  left: string | null | undefined,
+  right: string | null | undefined,
+  winnerVal: string | null | undefined,
+  localUpdatedAt: number,
+  remoteUpdatedAt: number
+): string | null | undefined {
+  if (!eligible) {
+    if (left == null && right == null && winnerVal == null) {
       return undefined;
     }
     return null;
   }
-  const left = local.firstOpenDate;
-  const right = remote.firstOpenDate;
   const leftKnown = left !== undefined;
   const rightKnown = right !== undefined;
   if (!leftKnown && !rightKnown) return undefined;
   if (leftKnown && !rightKnown) return left;
   if (!leftKnown && rightKnown) return right;
   if (left === right) return left;
-  return local.updatedAt >= remote.updatedAt ? left : right;
+  return localUpdatedAt >= remoteUpdatedAt ? left : right;
+}
+
+/**
+ * A missing `firstOpenDate` means that copy did not know about the field.
+ * An explicit null is a clear. Two known values follow `updatedAt` (local wins a tie).
+ * Non-approximate tasks drop a stored date.
+ */
+function pickFirstOpenDate(local: Task, remote: Task, winner: Task): string | null | undefined {
+  return pickOptionalDateField(
+    winner.recurrence?.type === 'after_completion',
+    local.firstOpenDate,
+    remote.firstOpenDate,
+    winner.firstOpenDate,
+    local.updatedAt,
+    remote.updatedAt
+  );
 }
 
 /**
@@ -261,6 +282,22 @@ export function mergeTasks(
       const isWindow = isWindowPeriodic(winner);
       const isFixed = !isWindow && !!winner.recurrence;
       const firstOpenDate = pickFirstOpenDate(local, remote, winner);
+      const snoozedUntil = pickOptionalDateField(
+        !winner.deletedAt && Boolean(winner.recurrence),
+        local.snoozedUntil,
+        remote.snoozedUntil,
+        winner.snoozedUntil,
+        local.updatedAt,
+        remote.updatedAt
+      );
+      const snoozedFrom = pickOptionalDateField(
+        !winner.deletedAt && isFixedRecurring(winner),
+        local.snoozedFrom,
+        remote.snoozedFrom,
+        winner.snoozedFrom,
+        local.updatedAt,
+        remote.updatedAt
+      );
       const someday = pickSomeday(local, remote, winner);
 
       const mergedSortOrderEntries: [string, number][] = [];
@@ -312,6 +349,8 @@ export function mergeTasks(
         ...winner,
         startDate: isFixed ? winner.startDate || local.startDate || remote.startDate || null : null,
         ...(firstOpenDate !== undefined ? { firstOpenDate } : {}),
+        ...(snoozedUntil !== undefined ? { snoozedUntil } : {}),
+        ...(snoozedFrom !== undefined ? { snoozedFrom } : {}),
         ...(someday !== undefined ? { someday } : {}),
         completionHistory: allCompletions,
         ...(allRemoved.length > 0 ? { removedCompletions: allRemoved } : { removedCompletions: undefined }),
@@ -336,6 +375,8 @@ export function mergeTasks(
           : { sortOrderByDateUpdatedAt: undefined }),
       };
       if (firstOpenDate === undefined) delete merged.firstOpenDate;
+      if (snoozedUntil === undefined) delete merged.snoozedUntil;
+      if (snoozedFrom === undefined) delete merged.snoozedFrom;
       if (someday === undefined) delete merged.someday;
       return merged;
     },

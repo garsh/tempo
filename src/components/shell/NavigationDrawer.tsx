@@ -1,5 +1,6 @@
 import { useRef, type RefObject } from 'react';
 import {
+  BellOff,
   Calendar,
   Cloud,
   CloudSync,
@@ -104,6 +105,7 @@ interface NavigationDrawerProps {
   syncPhase: SyncStatusSnapshot['phase'];
   syncNeedsAuth?: boolean;
   isSignedIn?: boolean;
+  snoozedCount?: number;
   onClose: () => void;
   onSelectCalendar: () => void;
   onSelectSoon: () => void;
@@ -111,6 +113,7 @@ interface NavigationDrawerProps {
   onSelectRecurring: () => void;
   onSelectSearch: () => void;
   onSignIn?: () => void;
+  onUnsnoozeAll?: () => void;
   onSyncNow?: () => void;
   onUpdateApp: () => void;
   onOpenSettings: () => void;
@@ -125,6 +128,7 @@ export function NavigationDrawer({
   syncPhase,
   syncNeedsAuth = false,
   isSignedIn = true,
+  snoozedCount = 0,
   onClose,
   onSelectCalendar,
   onSelectSoon,
@@ -132,6 +136,7 @@ export function NavigationDrawer({
   onSelectRecurring,
   onSelectSearch,
   onSignIn,
+  onUnsnoozeAll,
   onSyncNow,
   onUpdateApp,
   onOpenSettings,
@@ -234,6 +239,20 @@ export function NavigationDrawer({
             >
               <LogIn className="w-[22px] h-[22px] shrink-0 text-secondary" strokeWidth={1.9} />
               <span className="flex-1 text-left truncate text-secondary">Sign in</span>
+            </button>
+          )}
+
+          {snoozedCount > 0 && onUnsnoozeAll && (
+            <button
+              type="button"
+              data-testid="drawer-unsnooze-all"
+              onClick={handleAction(onUnsnoozeAll)}
+              className={navBtn(false)}
+            >
+              <BellOff className="w-[22px] h-[22px] shrink-0 text-indigo-500" strokeWidth={1.9} />
+              <span className="flex-1 text-left truncate text-ink">
+                Unsnooze all ({snoozedCount})
+              </span>
             </button>
           )}
 
