@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  computeBottomSortOrder,
   computeTopSortOrder,
   sortRecurringByDueProximity,
   sortTasksForDailyView,
@@ -141,6 +142,35 @@ describe('computeTopSortOrder', () => {
       'old-ordered',
       'old-unordered',
     ]);
+  });
+});
+
+describe('computeBottomSortOrder', () => {
+  it('returns 1000 when empty or when no non-deleted task has a finite sortOrder', () => {
+    expect(computeBottomSortOrder([])).toBe(1000);
+    expect(
+      computeBottomSortOrder([
+        task({ id: 'a', title: 'Unordered' }),
+        task({ id: 'b', title: 'Deleted ordered', sortOrder: 9000, deletedAt: 1000 }),
+      ])
+    ).toBe(1000);
+  });
+
+  it('returns maxSortOrder + 1000 across sortOrder and sortOrderByDate while ignoring deleted tasks', () => {
+    expect(
+      computeBottomSortOrder([
+        task({ id: 'a', title: 'A', sortOrder: -2000 }),
+        task({ id: 'b', title: 'B', sortOrder: 0 }),
+      ])
+    ).toBe(1000);
+
+    expect(
+      computeBottomSortOrder([
+        task({ id: 'a', title: 'A', sortOrder: 1000 }),
+        task({ id: 'b', title: 'B', sortOrder: 2000, sortOrderByDate: { '2026-10-05': 3500 } }),
+        task({ id: 'deleted', title: 'Deleted', sortOrder: 99000, deletedAt: 500 }),
+      ])
+    ).toBe(4500);
   });
 });
 

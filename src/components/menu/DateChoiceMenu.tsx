@@ -1,5 +1,5 @@
 import { useRef, type RefObject } from 'react';
-import { Check } from 'lucide-react';
+import { Check, Cloud } from 'lucide-react';
 import {
   dateChoiceMenuPosition,
   handleMenuArrowKeyDown,
@@ -9,7 +9,7 @@ import {
 
 export { dateChoiceMenuPosition, handleMenuArrowKeyDown, type ViewportBox };
 
-export type DatePreset = 'today' | 'yesterday' | 'tomorrow' | 'none' | null;
+export type DatePreset = 'today' | 'yesterday' | 'tomorrow' | 'none' | 'someday' | null;
 
 interface DateChoiceMenuProps {
   open: boolean;
@@ -18,12 +18,14 @@ interface DateChoiceMenuProps {
   dateValue: string;
   mode?: 'due' | 'last_done' | 'first_open' | 'completed';
   allowNoDate?: boolean;
+  allowSomeday?: boolean;
   maxDate?: string;
   onClose: () => void;
   onToday: () => void;
   onYesterday?: () => void;
   onTomorrow?: () => void;
   onNoDate?: () => void;
+  onSomeday?: () => void;
   /** Approximate tasks: switch this menu to the past-only last-done picker. */
   onAlreadyDone?: () => void;
   onDatePicked: (value: string) => void;
@@ -41,26 +43,31 @@ export function DateChoiceMenu({
   dateValue,
   mode = 'due',
   allowNoDate = true,
+  allowSomeday = false,
   maxDate,
   onClose,
   onToday,
   onYesterday,
   onTomorrow,
   onNoDate,
+  onSomeday,
   onAlreadyDone,
   onDatePicked,
 }: DateChoiceMenuProps) {
   const cardRef = useRef<HTMLDivElement>(null);
   const dateInputRef = useRef<HTMLInputElement>(null);
+  const showSoonOption = Boolean(allowNoDate && onNoDate);
+  const showSomedayOption = Boolean(allowSomeday && onSomeday);
+  const showHorizonDivider = mode === 'due' && (showSoonOption || showSomedayOption);
+  const dueItemCount =
+    2 + (onTomorrow ? 1 : 0) + (showSoonOption ? 1 : 0) + (showSomedayOption ? 1 : 0);
   const itemCount =
     mode === 'last_done' || mode === 'completed'
       ? 3
       : mode === 'first_open'
         ? 5
-        : allowNoDate && onNoDate
-          ? 4
-          : 3;
-  const menuHeight = 44 * itemCount + 19;
+        : dueItemCount;
+  const menuHeight = 44 * itemCount + 19 + (showHorizonDivider ? 13 : 0);
   const pos = useAnchoredMenu({
     open,
     anchorRef,
@@ -215,18 +222,6 @@ export function DateChoiceMenu({
           </>
         ) : (
           <>
-            {allowNoDate && onNoDate && (
-              <button
-                type="button"
-                role="menuitemradio"
-                aria-checked={active === 'none'}
-                className={row}
-                onClick={choose(onNoDate)}
-              >
-                No date
-                {active === 'none' && <Check className="ml-auto h-4 w-4 shrink-0 text-accent" strokeWidth={2.5} />}
-              </button>
-            )}
             <button
               type="button"
               role="menuitemradio"
@@ -257,6 +252,34 @@ export function DateChoiceMenu({
             >
               Select
             </button>
+            {showHorizonDivider && (
+              <div className="mx-[16px] my-[6px] h-px bg-menu-divider" role="separator" />
+            )}
+            {showSoonOption && (
+              <button
+                type="button"
+                role="menuitemradio"
+                aria-checked={active === 'none'}
+                className={row}
+                onClick={choose(onNoDate)}
+              >
+                Soon
+                {active === 'none' && <Check className="ml-auto h-4 w-4 shrink-0 text-accent" strokeWidth={2.5} />}
+              </button>
+            )}
+            {showSomedayOption && (
+              <button
+                type="button"
+                role="menuitemradio"
+                aria-checked={active === 'someday'}
+                className={row}
+                onClick={choose(onSomeday)}
+              >
+                <Cloud className="h-4 w-4 shrink-0 text-secondary" strokeWidth={2} />
+                <span>Someday</span>
+                {active === 'someday' && <Check className="ml-auto h-4 w-4 shrink-0 text-accent" strokeWidth={2.5} />}
+              </button>
+            )}
           </>
         )}
         <input

@@ -82,7 +82,7 @@ describe('dateChoiceMenuPosition', () => {
 });
 
 describe('QuickAddSheet date menu', () => {
-  it('opens No date, Today, Tomorrow, and Select without expanding the dialog', () => {
+  it('opens Today, Tomorrow, Select, Soon, and Someday without expanding the dialog', () => {
     const view = mount(<QuickAddSheet isOpen={true} onSave={vi.fn()} onClose={vi.fn()} />);
 
     const sheet = view.container.querySelector('[data-testid="quick-add-sheet"]');
@@ -101,7 +101,7 @@ describe('QuickAddSheet date menu', () => {
     const choices = Array.from(menu!.querySelectorAll('[role="menuitemradio"], [role="menuitem"]')).map((el) =>
       el.textContent?.trim(),
     );
-    expect(choices).toEqual(['No date', 'Today', 'Tomorrow', 'Select']);
+    expect(choices).toEqual(['Today', 'Tomorrow', 'Select', 'Soon', 'Someday']);
     expect(menu!.querySelector('select')).toBeNull();
 
     const dateInput = menu!.querySelector('input[type="date"]');
@@ -112,7 +112,7 @@ describe('QuickAddSheet date menu', () => {
     view.unmount();
   });
 
-  it('hides No date while On fixed interval repeat is active', () => {
+  it('hides Soon and Someday while On fixed interval repeat is active', () => {
     const view = mount(<QuickAddSheet isOpen={true} onSave={vi.fn()} onClose={vi.fn()} />);
 
     act(() => {
@@ -132,7 +132,8 @@ describe('QuickAddSheet date menu', () => {
       el.textContent?.trim(),
     );
     expect(choices).toEqual(['Today', 'Tomorrow', 'Select']);
-    expect(menu!.textContent).not.toContain('No date');
+    expect(menu!.textContent).not.toContain('Soon');
+    expect(menu!.textContent).not.toContain('Someday');
 
     view.unmount();
   });
@@ -209,24 +210,85 @@ describe('QuickAddSheet date menu', () => {
     view.unmount();
   });
 
-  it('includes No date on the menu and marks it checked when editing an undated routine', () => {
+  it('includes Soon and Someday on the menu and marks Soon checked when editing an undated routine', () => {
     const view = mount(
       <QuickAddSheet isOpen={true} onSave={vi.fn()} onClose={vi.fn()} initialTask={undatedTask()} />,
     );
-    expect(dateButton(view.container).textContent?.trim()).toBe('No date');
+    expect(dateButton(view.container).textContent?.trim()).toBe('Soon');
 
     openDateMenu(view.container);
     const menu = view.container.querySelector('#date-choice-menu');
     const choices = Array.from(menu!.querySelectorAll('[role="menuitemradio"], [role="menuitem"]')).map((el) =>
       el.textContent?.trim(),
     );
-    expect(choices).toEqual(['No date', 'Today', 'Tomorrow', 'Select']);
-    const noDateItem = Array.from(menu!.querySelectorAll('[role="menuitemradio"]')).find(
-      (el) => el.textContent?.trim() === 'No date',
+    expect(choices).toEqual(['Today', 'Tomorrow', 'Select', 'Soon', 'Someday']);
+    const soonItem = Array.from(menu!.querySelectorAll('[role="menuitemradio"]')).find(
+      (el) => el.textContent?.trim() === 'Soon',
     );
-    expect(noDateItem?.getAttribute('aria-checked')).toBe('true');
+    expect(soonItem?.getAttribute('aria-checked')).toBe('true');
 
     view.unmount();
+  });
+
+  it('supports creating, editing, promoting, and demoting Someday tasks via the Date menu', () => {
+    const onSave = vi.fn();
+    const view = mount(
+      <QuickAddSheet isOpen={true} onSave={onSave} onClose={vi.fn()} defaultSomeday={true} defaultDueAt={null} />,
+    );
+    expect(dateButton(view.container).textContent?.trim()).toBe('Someday');
+
+    openDateMenu(view.container);
+    const menu = view.container.querySelector('#date-choice-menu');
+    const somedayItem = Array.from(menu!.querySelectorAll('[role="menuitemradio"]')).find(
+      (el) => el.textContent?.trim() === 'Someday',
+    );
+    expect(somedayItem?.getAttribute('aria-checked')).toBe('true');
+
+    // Close menu and save as Someday
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    });
+    const title = view.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Routine title"]')!;
+    act(() => {
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')?.set;
+      setter?.call(title, 'Build greenhouse');
+      title.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    act(() => {
+      view.container.querySelector<HTMLButtonElement>('button[aria-label="Create routine"]')!.click();
+    });
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Build greenhouse', dueAt: null, someday: true }),
+    );
+
+    // Promote Someday -> Soon in edit mode
+    onSave.mockClear();
+    view.unmount();
+    const editView = mount(
+      <QuickAddSheet
+        isOpen={true}
+        onSave={onSave}
+        onClose={vi.fn()}
+        initialTask={{ ...undatedTask(), someday: true }}
+      />,
+    );
+    expect(dateButton(editView.container).textContent?.trim()).toBe('Someday');
+    openDateMenu(editView.container);
+    const soonBtn = Array.from(editView.container.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')).find(
+      (el) => el.textContent?.trim() === 'Soon',
+    )!;
+    act(() => {
+      soonBtn.click();
+    });
+    expect(dateButton(editView.container).textContent?.trim()).toBe('Soon');
+    act(() => {
+      editView.container.querySelector<HTMLButtonElement>('button[aria-label="Save routine"]')!.click();
+    });
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ dueAt: null, someday: false }),
+    );
+
+    editView.unmount();
   });
 
   it('closes on Escape or a tap outside without dismissing the dialog', () => {

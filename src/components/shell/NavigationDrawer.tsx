@@ -1,7 +1,9 @@
 import { useRef, type RefObject } from 'react';
 import {
-  CalendarCheck,
+  Calendar,
+  Cloud,
   Download,
+  ListChecks,
   LogIn,
   Menu,
   RefreshCw,
@@ -102,7 +104,9 @@ interface NavigationDrawerProps {
   syncNeedsAuth?: boolean;
   isSignedIn?: boolean;
   onClose: () => void;
-  onSelectTasks: () => void;
+  onSelectCalendar: () => void;
+  onSelectSoon: () => void;
+  onSelectSomeday: () => void;
   onSelectRecurring: () => void;
   onSelectSearch: () => void;
   onSignIn?: () => void;
@@ -120,7 +124,9 @@ export function NavigationDrawer({
   syncNeedsAuth = false,
   isSignedIn = true,
   onClose,
-  onSelectTasks,
+  onSelectCalendar,
+  onSelectSoon,
+  onSelectSomeday,
   onSelectRecurring,
   onSelectSearch,
   onSignIn,
@@ -140,10 +146,12 @@ export function NavigationDrawer({
   const destinations: ReadonlyArray<{
     id: Exclude<DesktopNavItem, 'search'>;
     label: string;
-    Icon: typeof CalendarCheck;
+    Icon: typeof Calendar;
     onSelect: () => void;
   }> = [
-    { id: 'tasks', label: 'Tasks', Icon: CalendarCheck, onSelect: onSelectTasks },
+    { id: 'calendar', label: 'Calendar', Icon: Calendar, onSelect: onSelectCalendar },
+    { id: 'soon', label: 'Soon', Icon: ListChecks, onSelect: onSelectSoon },
+    { id: 'someday', label: 'Someday', Icon: Cloud, onSelect: onSelectSomeday },
     { id: 'recurring', label: 'Recurring', Icon: RefreshCw, onSelect: onSelectRecurring },
   ];
 

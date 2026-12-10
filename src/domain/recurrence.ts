@@ -612,9 +612,14 @@ export function isFixedRecurring(task: Pick<Task, 'recurrence'>): boolean {
   return !!task.recurrence && task.recurrence.type !== 'annual_window' && !isWindowPeriodic(task);
 }
 
-/** Undated one-time task belonging in Tasks > One-Time. */
-export function isUndatedOneTime(task: Pick<Task, 'dueAt' | 'recurrence'>): boolean {
-  return !task.dueAt && !task.recurrence;
+/** Far-future / uncommitted task belonging in the Someday view. */
+export function isSomedayTask(task: Pick<Task, 'someday' | 'dueAt' | 'recurrence'>): boolean {
+  return Boolean(task.someday) && !task.dueAt && !task.recurrence;
+}
+
+/** Undated one-time task belonging in Soon / Tasks > One-Time. */
+export function isUndatedOneTime(task: Pick<Task, 'dueAt' | 'recurrence' | 'someday'>): boolean {
+  return !task.dueAt && !task.recurrence && !task.someday;
 }
 
 export function getWindowBounds(rule: RecurrenceRule): {

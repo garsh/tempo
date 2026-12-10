@@ -38,22 +38,46 @@ export function dueAtForSelectedDay(selectedDateStr: string | null | undefined, 
   return selectedDateStr;
 }
 
+export interface NewTaskDefaults {
+  dueAt: string | null | undefined;
+  someday: boolean;
+}
+
+/**
+ * Resolve the default `dueAt` and `someday` state passed to QuickAddSheet when opening a new task.
+ */
+export function resolveNewTaskDefaults(params: {
+  activeView: ActiveMainView;
+  showUndated: boolean;
+  newTaskDefaultDate: NewTaskDefaultDate;
+  selectedDateStr: string | null | undefined;
+}): NewTaskDefaults {
+  if (params.activeView === 'someday') {
+    return { dueAt: null, someday: true };
+  }
+  if (params.activeView === 'soon') {
+    return { dueAt: null, someday: false };
+  }
+  if (params.activeView === 'calendar' && !params.showUndated) {
+    return { dueAt: params.selectedDateStr ?? undefined, someday: false };
+  }
+  if (params.newTaskDefaultDate === 'undated') {
+    return { dueAt: null, someday: false };
+  }
+  return { dueAt: params.selectedDateStr ?? undefined, someday: false };
+}
+
 /**
  * Resolve the default `dueAt` passed to QuickAddSheet when opening a new task.
- * Undated-only mode always forces `null`; dated-only mode always uses the selected day;
- * otherwise follows `newTaskDefaultDate`.
  */
 export function resolveNewTaskDefaultDueAt(params: {
   activeView: ActiveMainView;
-  showDated: boolean;
+  showDated?: boolean;
   showUndated: boolean;
   newTaskDefaultDate: NewTaskDefaultDate;
   selectedDateStr: string | null | undefined;
 }): string | null | undefined {
-  if (params.activeView === 'tasks' && !params.showDated) return null;
-  if (params.activeView === 'tasks' && !params.showUndated) return params.selectedDateStr ?? undefined;
-  if (params.newTaskDefaultDate === 'undated') return null;
-  return params.selectedDateStr ?? undefined;
+  return resolveNewTaskDefaults(params).dueAt;
 }
 
 export interface ShiftCalendarResult {
@@ -216,28 +240,30 @@ export function saveStoredCalendarExpanded(
   }
 }
 
-export type ActiveMainView = 'tasks' | 'recurring';
+export type ActiveMainView = 'calendar' | 'soon' | 'someday' | 'recurring';
 
 export const ACTIVE_VIEW_STORAGE_KEY = 'tempo_active_view';
 
 /**
- * Reads which primary view ('tasks' | 'recurring') was last active.
- * Maps legacy 'calendar' to 'tasks' and defaults to 'tasks' if unset or invalid.
+ * Reads which primary view ('calendar' | 'soon' | 'someday' | 'recurring') was last active.
+ * Maps legacy 'tasks' to 'calendar' and defaults to 'calendar' if unset or invalid.
  */
 export function readStoredActiveView(storage?: Pick<Storage, 'getItem'>): ActiveMainView {
   try {
     const s = storage ?? (typeof localStorage !== 'undefined' ? localStorage : undefined);
     const raw = s?.getItem(ACTIVE_VIEW_STORAGE_KEY);
     if (raw === 'recurring') return 'recurring';
-    if (raw === 'tasks' || raw === 'calendar') return 'tasks';
+    if (raw === 'soon') return 'soon';
+    if (raw === 'someday') return 'someday';
+    if (raw === 'calendar' || raw === 'tasks') return 'calendar';
   } catch {
     /* ignore storage access errors */
   }
-  return 'tasks';
+  return 'calendar';
 }
 
 /**
- * Persists which primary view ('tasks' | 'recurring') is currently active.
+ * Persists which primary view ('calendar' | 'soon' | 'someday' | 'recurring') is currently active.
  */
 export function saveStoredActiveView(
   view: ActiveMainView,

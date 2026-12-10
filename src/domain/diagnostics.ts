@@ -1,5 +1,5 @@
 import type { Task } from '../types/task';
-import { isAnnualWindow, isCompleted, isRecurring, isUndatedOneTime, isWindowPeriodic } from './recurrence';
+import { isAnnualWindow, isCompleted, isRecurring, isSomedayTask, isUndatedOneTime, isWindowPeriodic } from './recurrence';
 
 export const BUILD_ID = typeof __APP_BUILD_ID__ === 'string' ? __APP_BUILD_ID__ : 'dev';
 const DIAG_STORAGE_KEY = 'tempo_diag_log_v1';
@@ -20,6 +20,7 @@ export interface DiagnosticsSummary {
     openTasks: number;
     datedOneTimeTasks: number;
     undatedOneTimeTasks: number;
+    somedayTasks: number;
     recurringTasks: number;
     fixedRecurringTasks: number;
     approximateTasks: number;
@@ -185,6 +186,7 @@ export function buildDiagnosticsSummary(
   let openTasksCount = 0;
   let datedOneTimeTasks = 0;
   let undatedOneTimeTasks = 0;
+  let somedayTasks = 0;
   let recurringTasks = 0;
   let fixedRecurringTasks = 0;
   let approximateTasks = 0;
@@ -212,6 +214,8 @@ export function buildDiagnosticsSummary(
       } else {
         fixedRecurringTasks += 1;
       }
+    } else if (isSomedayTask(t)) {
+      somedayTasks += 1;
     } else if (isUndatedOneTime(t)) {
       undatedOneTimeTasks += 1;
     } else {
@@ -228,6 +232,7 @@ export function buildDiagnosticsSummary(
       openTasks: openTasksCount,
       datedOneTimeTasks,
       undatedOneTimeTasks,
+      somedayTasks,
       recurringTasks,
       fixedRecurringTasks,
       approximateTasks,

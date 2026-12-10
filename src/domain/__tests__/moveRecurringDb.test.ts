@@ -58,6 +58,14 @@ describe('db recurring task move operations', () => {
       store.set(t.id, structuredClone(t));
       return Promise.resolve(t.id);
     }) as never);
+    vi.spyOn(db.tasks, 'bulkPut').mockImplementation((async (items: Task[]) => {
+      for (const item of items) {
+        store.set(item.id, structuredClone(item));
+      }
+      return '';
+    }) as never);
+    vi.spyOn(db.tasks, 'toArray').mockImplementation((() =>
+      Promise.resolve(Array.from(store.values()))) as never);
   });
 
   afterEach(() => {
@@ -172,7 +180,7 @@ describe('db recurring task move operations', () => {
     expect(updated.startDate).toBe('2026-11-22');
     expect(updated.dueAt).toBe('2026-11-22');
     expect(updated.recurrence?.weekdays).toEqual([0]);
-    expect(updated.sortOrder).toBeUndefined();
+    expect(updated.sortOrder).toBe(1000);
     expect(updated.scheduleHistory).toEqual([
       {
         startDate: '2026-11-07',

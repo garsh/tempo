@@ -665,13 +665,11 @@ describe('Batch 3 interactions (Items L, M, O, T)', () => {
         showDetails={false}
         hideCompleted={false}
         showOverdue={true}
-        showDated={true}
         showUndated={true}
         onClose={onClose}
         onToggleDetails={vi.fn()}
         onToggleHideCompleted={vi.fn()}
         onToggleShowOverdue={vi.fn()}
-        onToggleShowDated={vi.fn()}
         onToggleShowUndated={vi.fn()}
       />
     );
@@ -726,14 +724,12 @@ describe('Batch 3 interactions (Items L, M, O, T)', () => {
         showDetails={false}
         hideCompleted={false}
         showOverdue={false}
-        showDated={true}
         showUndated={true}
-        showTasksToggles={false}
+        showCalendarToggles={false}
         onClose={onClose}
         onToggleDetails={vi.fn()}
         onToggleHideCompleted={vi.fn()}
         onToggleShowOverdue={vi.fn()}
-        onToggleShowDated={vi.fn()}
         onToggleShowUndated={vi.fn()}
         undoLabel='Deleted "Buy milk"'
         onUndo={onUndo}
@@ -754,12 +750,11 @@ describe('Batch 3 interactions (Items L, M, O, T)', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('renders Show/Hide options as right-justified checkbox items, guards the last Dated/Undated toggle, and hides Completed/Overdue when Dated is off', () => {
+  it('renders Show/Hide options as right-justified checkbox items (Details, Soon, Completed, Overdue) with Soon freely toggleable', () => {
     const onClose = vi.fn();
     const onToggleDetails = vi.fn();
     const onToggleHideCompleted = vi.fn();
     const onToggleShowOverdue = vi.fn();
-    const onToggleShowDated = vi.fn();
     const onToggleShowUndated = vi.fn();
 
     const view = mount(
@@ -769,13 +764,11 @@ describe('Batch 3 interactions (Items L, M, O, T)', () => {
         showDetails={true}
         hideCompleted={false}
         showOverdue={false}
-        showDated={true}
         showUndated={true}
         onClose={onClose}
         onToggleDetails={onToggleDetails}
         onToggleHideCompleted={onToggleHideCompleted}
         onToggleShowOverdue={onToggleShowOverdue}
-        onToggleShowDated={onToggleShowDated}
         onToggleShowUndated={onToggleShowUndated}
       />
     );
@@ -786,13 +779,11 @@ describe('Batch 3 interactions (Items L, M, O, T)', () => {
     );
     expect(checkboxItems.map((el) => el.textContent?.trim())).toEqual([
       'Details',
-      'Dated',
-      'Undated',
+      'Soon',
       'Completed',
       'Overdue',
     ]);
     expect(checkboxItems.map((el) => el.getAttribute('aria-checked'))).toEqual([
-      'true',
       'true',
       'true',
       'true',
@@ -806,7 +797,7 @@ describe('Batch 3 interactions (Items L, M, O, T)', () => {
     expect(view.container.textContent).not.toContain('Update App');
     expect(view.container.textContent).not.toContain('Settings');
 
-    // Verify inverted hideCompleted polarity and disabled Dated when Undated is off
+    // Verify inverted hideCompleted polarity and freely toggling Soon
     view.rerender(
       <OverflowMenu
         open={true}
@@ -814,13 +805,11 @@ describe('Batch 3 interactions (Items L, M, O, T)', () => {
         showDetails={false}
         hideCompleted={true}
         showOverdue={true}
-        showDated={true}
         showUndated={false}
         onClose={onClose}
         onToggleDetails={onToggleDetails}
         onToggleHideCompleted={onToggleHideCompleted}
         onToggleShowOverdue={onToggleShowOverdue}
-        onToggleShowDated={onToggleShowDated}
         onToggleShowUndated={onToggleShowUndated}
       />
     );
@@ -829,54 +818,21 @@ describe('Batch 3 interactions (Items L, M, O, T)', () => {
     );
     expect(rerenderedItems.map((el) => el.getAttribute('aria-checked'))).toEqual([
       'false',
-      'true',
       'false',
       'false',
       'true',
     ]);
-    expect(rerenderedItems[1].disabled).toBe(true);
-    expect(rerenderedItems[2].disabled).toBe(false);
+    expect(rerenderedItems[1].disabled).toBe(false);
 
     act(() => rerenderedItems[0].click());
     expect(onToggleDetails).toHaveBeenCalledTimes(1);
     act(() => rerenderedItems[1].click());
-    expect(onToggleShowDated).not.toHaveBeenCalled();
-    act(() => rerenderedItems[2].click());
     expect(onToggleShowUndated).toHaveBeenCalledTimes(1);
-    act(() => rerenderedItems[3].click());
+    act(() => rerenderedItems[2].click());
     expect(onToggleHideCompleted).toHaveBeenCalledTimes(1);
-    act(() => rerenderedItems[4].click());
+    act(() => rerenderedItems[3].click());
     expect(onToggleShowOverdue).toHaveBeenCalledTimes(1);
     expect(onClose).not.toHaveBeenCalled();
-
-    // When Dated is off, Completed and Overdue are hidden and Undated is disabled
-    view.rerender(
-      <OverflowMenu
-        open={true}
-        anchor={new DOMRect(100, 100, 32, 32)}
-        showDetails={false}
-        hideCompleted={false}
-        showOverdue={true}
-        showDated={false}
-        showUndated={true}
-        onClose={onClose}
-        onToggleDetails={onToggleDetails}
-        onToggleHideCompleted={onToggleHideCompleted}
-        onToggleShowOverdue={onToggleShowOverdue}
-        onToggleShowDated={onToggleShowDated}
-        onToggleShowUndated={onToggleShowUndated}
-      />
-    );
-    const undatedOnlyItems = Array.from(
-      view.container.querySelectorAll<HTMLButtonElement>('[role="menuitemcheckbox"]')
-    );
-    expect(undatedOnlyItems.map((el) => el.textContent?.trim())).toEqual([
-      'Details',
-      'Dated',
-      'Undated',
-    ]);
-    expect(undatedOnlyItems[1].disabled).toBe(false);
-    expect(undatedOnlyItems[2].disabled).toBe(true);
   });
 
   it('Item O: bottomBannerCoordinator yields lower-priority banners in strict order (undo > pwa-update > sync-reconnect > install)', () => {

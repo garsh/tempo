@@ -67,6 +67,8 @@ export interface Task {
   notes?: string;
   /** Local calendar due date (`YYYY-MM-DD`), or null for undated tasks. */
   dueAt?: string | null;
+  /** Far-future / uncommitted task belonging in the Someday view. Always undated and non-recurring. */
+  someday?: boolean;
   /** Inception/start date (YYYY-MM-DD) of the recurring schedule. Preserved across occurrence completions and skips. */
   startDate?: string | null;
   /**

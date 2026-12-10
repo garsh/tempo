@@ -204,9 +204,11 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
     const sidebarView = mount(
       <DesktopSidebar
         wide={false}
-        activeNav="tasks"
+        activeNav="calendar"
         syncPhase="idle"
-        onSelectTasks={vi.fn()}
+        onSelectCalendar={vi.fn()}
+        onSelectSoon={vi.fn()}
+        onSelectSomeday={vi.fn()}
         onSelectRecurring={vi.fn()}
         onSelectSearch={vi.fn()}
         onNewTask={vi.fn()}
@@ -216,7 +218,7 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
       />
     );
     mounted.push(sidebarView.unmount);
-    for (const label of ['New task', 'Tasks', 'Recurring', 'Search', 'Shortcuts', 'Update App', 'Settings']) {
+    for (const label of ['New task', 'Calendar', 'Soon', 'Someday', 'Recurring', 'Search', 'Shortcuts', 'Update App', 'Settings']) {
       expect(sidebarView.container.querySelector(`button[aria-label="${label}"]`)).not.toBeNull();
     }
     expect(sidebarView.container.querySelector('button[aria-label="Sign in"]')).toBeNull();
@@ -225,10 +227,12 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
     const signedOutRailView = mount(
       <DesktopSidebar
         wide={false}
-        activeNav="tasks"
+        activeNav="calendar"
         syncPhase="idle"
         isSignedIn={false}
-        onSelectTasks={vi.fn()}
+        onSelectCalendar={vi.fn()}
+        onSelectSoon={vi.fn()}
+        onSelectSomeday={vi.fn()}
         onSelectRecurring={vi.fn()}
         onSelectSearch={vi.fn()}
         onNewTask={vi.fn()}
@@ -252,10 +256,12 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
     const signedOutWideView = mount(
       <DesktopSidebar
         wide={true}
-        activeNav="tasks"
+        activeNav="calendar"
         syncPhase="idle"
         isSignedIn={false}
-        onSelectTasks={vi.fn()}
+        onSelectCalendar={vi.fn()}
+        onSelectSoon={vi.fn()}
+        onSelectSomeday={vi.fn()}
         onSelectRecurring={vi.fn()}
         onSelectSearch={vi.fn()}
         onNewTask={vi.fn()}
@@ -329,11 +335,13 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
     const signedOutDrawerView = mount(
       <NavigationDrawer
         open={true}
-        activeNav="tasks"
+        activeNav="calendar"
         syncPhase="idle"
         isSignedIn={false}
         onClose={onDrawerClose}
-        onSelectTasks={vi.fn()}
+        onSelectCalendar={vi.fn()}
+        onSelectSoon={vi.fn()}
+        onSelectSomeday={vi.fn()}
         onSelectRecurring={vi.fn()}
         onSelectSearch={vi.fn()}
         onSignIn={onDrawerSignIn}
@@ -358,11 +366,13 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
     const signedInDrawerView = mount(
       <NavigationDrawer
         open={true}
-        activeNav="tasks"
+        activeNav="calendar"
         syncPhase="idle"
         isSignedIn={true}
         onClose={vi.fn()}
-        onSelectTasks={vi.fn()}
+        onSelectCalendar={vi.fn()}
+        onSelectSoon={vi.fn()}
+        onSelectSomeday={vi.fn()}
         onSelectRecurring={vi.fn()}
         onSelectSearch={vi.fn()}
         onSignIn={vi.fn()}
@@ -381,10 +391,12 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
     const sidebarView = mount(
       <DesktopSidebar
         wide={true}
-        activeNav="tasks"
+        activeNav="calendar"
         syncPhase="idle"
         isSignedIn={true}
-        onSelectTasks={vi.fn()}
+        onSelectCalendar={vi.fn()}
+        onSelectSoon={vi.fn()}
+        onSelectSomeday={vi.fn()}
         onSelectRecurring={vi.fn()}
         onSelectSearch={vi.fn()}
         onNewTask={vi.fn()}
@@ -408,10 +420,10 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
 
     const newTaskBtn = sidebarView.container.querySelector<HTMLButtonElement>('button[aria-label="New task"]');
     expect(newTaskBtn?.className).toContain('text-[16px]');
-    const sidebarTasksBtn = Array.from(sidebarView.container.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('Tasks')
+    const sidebarCalendarBtn = Array.from(sidebarView.container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Calendar')
     );
-    expect(sidebarTasksBtn?.className).toContain('text-[16px]');
+    expect(sidebarCalendarBtn?.className).toContain('text-[16px]');
     const sidebarKbds = Array.from(sidebarView.container.querySelectorAll('kbd'));
     expect(sidebarKbds.length).toBe(3);
     for (const kbd of sidebarKbds) {
@@ -421,11 +433,13 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
     const drawerView = mount(
       <NavigationDrawer
         open={true}
-        activeNav="tasks"
+        activeNav="calendar"
         syncPhase="idle"
         isSignedIn={true}
         onClose={vi.fn()}
-        onSelectTasks={vi.fn()}
+        onSelectCalendar={vi.fn()}
+        onSelectSoon={vi.fn()}
+        onSelectSomeday={vi.fn()}
         onSelectRecurring={vi.fn()}
         onSelectSearch={vi.fn()}
         onUpdateApp={vi.fn()}
@@ -443,10 +457,10 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
       (s) => s.textContent === 'Tempo'
     );
     expect(drawerBrand?.className).toContain('text-[22px]');
-    const drawerTasksBtn = Array.from(drawerView.container.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('Tasks')
+    const drawerCalendarBtn = Array.from(drawerView.container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Calendar')
     );
-    expect(drawerTasksBtn?.className).toContain('text-[18px]');
+    expect(drawerCalendarBtn?.className).toContain('text-[18px]');
     const drawerSettingsBtn = Array.from(drawerView.container.querySelectorAll('button')).find((b) =>
       b.textContent?.includes('Settings')
     );

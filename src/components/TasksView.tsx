@@ -315,7 +315,7 @@ export function TasksView({
       data-layout="stacked"
     >
       {isEmpty ? (
-        <p className="text-sm text-muted px-4 py-12 text-center">No undated or periodic tasks due</p>
+        <p className="text-sm text-muted px-4 py-12 text-center">No soon or periodic tasks due</p>
       ) : (
         <div className={layoutMode === 'two-column' ? 'max-w-3xl mx-auto w-full space-y-2' : 'space-y-2'}>
           <OffCalendarTaskSections

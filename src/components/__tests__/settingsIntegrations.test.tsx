@@ -162,7 +162,8 @@ describe('SettingsPage Backup & Diagnostics', () => {
     expect(countsHeading.textContent?.trim()).toBe('Task Counts');
     const countsCard = countsHeading.nextElementSibling!;
     expect(countsCard.textContent).toContain('Dated');
-    expect(countsCard.textContent).toContain('Undated');
+    expect(countsCard.textContent).toContain('Soon');
+    expect(countsCard.textContent).toContain('Someday');
     expect(countsCard.textContent).toContain('Completed');
     expect(countsCard.textContent).toContain('Tombstones');
     expect(countsCard.textContent).toContain('Fixed interval');

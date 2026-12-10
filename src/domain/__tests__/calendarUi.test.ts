@@ -26,6 +26,7 @@ import {
   readStoredCalendarExpanded,
   readStoredCalendarSelectedDate,
   resolveNewTaskDefaultDueAt,
+  resolveNewTaskDefaults,
   saveStoredActiveView,
   saveStoredCalendarCollapsedSections,
   saveStoredCalendarCompletedCollapsed,
@@ -228,26 +229,27 @@ describe('calendar swiping (week and month shifting)', () => {
   });
 
   describe('active main view storage', () => {
-    it('defaults to tasks when unset or invalid and migrates legacy calendar to tasks', () => {
+    it('defaults to calendar when unset or invalid and migrates legacy tasks to calendar', () => {
       const storage = createMockStorage();
-      expect(readStoredActiveView(storage)).toBe('tasks');
+      expect(readStoredActiveView(storage)).toBe('calendar');
 
       storage.setItem(ACTIVE_VIEW_STORAGE_KEY, 'invalid-view');
-      expect(readStoredActiveView(storage)).toBe('tasks');
+      expect(readStoredActiveView(storage)).toBe('calendar');
+
+      storage.setItem(ACTIVE_VIEW_STORAGE_KEY, 'tasks');
+      expect(readStoredActiveView(storage)).toBe('calendar');
 
       storage.setItem(ACTIVE_VIEW_STORAGE_KEY, 'calendar');
-      expect(readStoredActiveView(storage)).toBe('tasks');
+      expect(readStoredActiveView(storage)).toBe('calendar');
     });
 
-    it('persists and restores tasks and recurring views', () => {
+    it('persists and restores calendar, soon, someday, and recurring views', () => {
       const storage = createMockStorage();
-      saveStoredActiveView('recurring', storage);
-      expect(storage.getItem(ACTIVE_VIEW_STORAGE_KEY)).toBe('recurring');
-      expect(readStoredActiveView(storage)).toBe('recurring');
-
-      saveStoredActiveView('tasks', storage);
-      expect(storage.getItem(ACTIVE_VIEW_STORAGE_KEY)).toBe('tasks');
-      expect(readStoredActiveView(storage)).toBe('tasks');
+      for (const view of ['calendar', 'soon', 'someday', 'recurring'] as const) {
+        saveStoredActiveView(view, storage);
+        expect(storage.getItem(ACTIVE_VIEW_STORAGE_KEY)).toBe(view);
+        expect(readStoredActiveView(storage)).toBe(view);
+      }
     });
 
     it('handles storage errors gracefully when reading/saving active view', () => {
@@ -259,7 +261,7 @@ describe('calendar swiping (week and month shifting)', () => {
           throw new Error('Quota exceeded');
         },
       };
-      expect(readStoredActiveView(faultyStorage)).toBe('tasks');
+      expect(readStoredActiveView(faultyStorage)).toBe('calendar');
       expect(() => saveStoredActiveView('recurring', faultyStorage)).not.toThrow();
     });
   });
@@ -655,24 +657,30 @@ describe('header arrow stepping and month/year picker helpers', () => {
     expect(pickerDefaultScrollYear(2040, 2026)).toBe(2038);
   });
 
-  describe('resolveNewTaskDefaultDueAt', () => {
-    it('returns selectedDateStr when preference is dated and both dated and undated are visible', () => {
+  describe('resolveNewTaskDefaults & resolveNewTaskDefaultDueAt', () => {
+    it('returns selectedDateStr when preference is dated in calendar view with Soon visible', () => {
       expect(
         resolveNewTaskDefaultDueAt({
-          activeView: 'tasks',
-          showDated: true,
+          activeView: 'calendar',
           showUndated: true,
           newTaskDefaultDate: 'dated',
           selectedDateStr: '2026-11-23',
         })
       ).toBe('2026-11-23');
+      expect(
+        resolveNewTaskDefaults({
+          activeView: 'calendar',
+          showUndated: true,
+          newTaskDefaultDate: 'dated',
+          selectedDateStr: '2026-11-23',
+        })
+      ).toEqual({ dueAt: '2026-11-23', someday: false });
     });
 
-    it('returns null when preference is undated and both dated and undated are visible', () => {
+    it('returns null (Soon) when preference is undated in calendar view with Soon visible', () => {
       expect(
         resolveNewTaskDefaultDueAt({
-          activeView: 'tasks',
-          showDated: true,
+          activeView: 'calendar',
           showUndated: true,
           newTaskDefaultDate: 'undated',
           selectedDateStr: '2026-11-23',
@@ -680,23 +688,32 @@ describe('header arrow stepping and month/year picker helpers', () => {
       ).toBeNull();
     });
 
-    it('forces null in undated-only mode even when preference is dated', () => {
+    it('forces null (Soon) in Soon view even when preference is dated', () => {
       expect(
-        resolveNewTaskDefaultDueAt({
-          activeView: 'tasks',
-          showDated: false,
+        resolveNewTaskDefaults({
+          activeView: 'soon',
           showUndated: true,
           newTaskDefaultDate: 'dated',
           selectedDateStr: '2026-11-23',
         })
-      ).toBeNull();
+      ).toEqual({ dueAt: null, someday: false });
     });
 
-    it('uses selectedDateStr in dated-only mode even when preference is undated', () => {
+    it('forces dueAt null and someday true in Someday view', () => {
+      expect(
+        resolveNewTaskDefaults({
+          activeView: 'someday',
+          showUndated: true,
+          newTaskDefaultDate: 'dated',
+          selectedDateStr: '2026-11-23',
+        })
+      ).toEqual({ dueAt: null, someday: true });
+    });
+
+    it('uses selectedDateStr in calendar view when Soon is hidden even when preference is undated', () => {
       expect(
         resolveNewTaskDefaultDueAt({
-          activeView: 'tasks',
-          showDated: true,
+          activeView: 'calendar',
           showUndated: false,
           newTaskDefaultDate: 'undated',
           selectedDateStr: '2026-11-23',
@@ -708,7 +725,6 @@ describe('header arrow stepping and month/year picker helpers', () => {
       expect(
         resolveNewTaskDefaultDueAt({
           activeView: 'recurring',
-          showDated: false,
           showUndated: true,
           newTaskDefaultDate: 'dated',
           selectedDateStr: '2026-11-23',
@@ -717,7 +733,6 @@ describe('header arrow stepping and month/year picker helpers', () => {
       expect(
         resolveNewTaskDefaultDueAt({
           activeView: 'recurring',
-          showDated: true,
           showUndated: false,
           newTaskDefaultDate: 'undated',
           selectedDateStr: '2026-11-23',

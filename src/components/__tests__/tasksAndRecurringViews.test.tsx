@@ -328,7 +328,7 @@ describe('Tasks, Recurring, Progress Ring, Delete Dialog & QuickAddSheet History
           onDelete={vi.fn()}
         />
       );
-      expect(view.container.textContent).toContain('No undated or periodic tasks due');
+      expect(view.container.textContent).toContain('No soon or periodic tasks due');
       view.unmount();
     });
 
@@ -705,7 +705,7 @@ describe('Tasks, Recurring, Progress Ring, Delete Dialog & QuickAddSheet History
   });
 
   describe('QuickAddSheet', () => {
-    it('shows No date chip when opened with explicit defaultDueAt={null}', () => {
+    it('shows Soon chip when opened with explicit defaultDueAt={null}', () => {
       const view = mount(
         <QuickAddSheet
           isOpen={true}
@@ -716,7 +716,7 @@ describe('Tasks, Recurring, Progress Ring, Delete Dialog & QuickAddSheet History
       );
       const dateBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Date"]');
       expect(dateBtn).toBeTruthy();
-      expect(dateBtn!.textContent).toContain('No date');
+      expect(dateBtn!.textContent).toContain('Soon');
       view.unmount();
     });
 

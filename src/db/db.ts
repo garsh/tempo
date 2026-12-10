@@ -22,6 +22,8 @@ import {
   isCompletedOnDate,
   isFixedRecurring,
   isSkippedOnDate,
+  isSomedayTask,
+  isUndatedOneTime,
   isWindowPeriodic,
   parseDate,
   sanitizeAnnualWindow,
@@ -32,7 +34,12 @@ import {
   buildUpdatedScheduleHistory,
 } from '../domain/moveRecurring';
 import { newId } from '../domain/id';
-import { computeTopSortOrder } from '../domain/sorting';
+import {
+  computeBottomSortOrder,
+  computeTopSortOrder,
+  sortTasksForDailyView,
+  sortUndatedOneTimeTasks,
+} from '../domain/sorting';
 import { recordDiagEvent } from '../domain/diagnostics';
 import { MAX_HISTORY } from '../domain/syncPayload';
 import type { NewTaskPosition } from '../prefs/prefs';
@@ -269,6 +276,72 @@ export interface SaveTaskOptions {
   newTaskPosition?: NewTaskPosition;
 }
 
+type DestinationList =
+  | { kind: 'someday' }
+  | { kind: 'soon' }
+  | { kind: 'dated'; dateStr?: string | null };
+
+/**
+ * Compute an explicit bottom `sortOrder` for a destination list, lazily stamping
+ * any legacy unordered (`sortOrder == null`) active peers in their existing visual order
+ * so they remain ahead of the newly added or moved task.
+ */
+async function assignBottomSortOrder(
+  existingTasks: readonly Task[],
+  dest: DestinationList,
+  now: number
+): Promise<number> {
+  let cursor = computeBottomSortOrder(existingTasks);
+  let peers: Task[] = [];
+  if (dest.kind === 'someday') {
+    peers = existingTasks.filter(
+      (t) => !t.deletedAt && !isCompleted(t) && isSomedayTask(t)
+    );
+  } else if (dest.kind === 'soon') {
+    peers = existingTasks.filter(
+      (t) => !t.deletedAt && !isCompleted(t) && isUndatedOneTime(t)
+    );
+  } else if (dest.kind === 'dated' && dest.dateStr) {
+    const targetDate = dest.dateStr;
+    peers = existingTasks.filter(
+      (t) =>
+        !t.deletedAt &&
+        !isWindowPeriodic(t) &&
+        !isCompleted(t) &&
+        ((t.dueAt != null && getDueDatePart(t.dueAt) === targetDate) ||
+          (isFixedRecurring(t) && taskOccursOnDate(t, targetDate)))
+    );
+  }
+
+  if (peers.some((t) => t.sortOrder == null)) {
+    const orderedPeers =
+      dest.kind === 'dated'
+        ? sortTasksForDailyView(peers)
+        : sortUndatedOneTimeTasks(peers);
+    const legacyUpdates: Task[] = [];
+    for (const peer of orderedPeers) {
+      if (peer.sortOrder == null) {
+        legacyUpdates.push({ ...peer, sortOrder: cursor, updatedAt: now });
+        cursor += 1000;
+      }
+    }
+    if (legacyUpdates.length > 0) {
+      await db.tasks.bulkPut(legacyUpdates);
+    }
+  }
+
+  return cursor;
+}
+
+function destinationListForTask(
+  isSomeday: boolean,
+  dueDate: string | null
+): DestinationList {
+  if (isSomeday) return { kind: 'someday' };
+  if (dueDate) return { kind: 'dated', dateStr: dueDate };
+  return { kind: 'soon' };
+}
+
 export async function saveTask(task: TaskInput, options?: SaveTaskOptions): Promise<Task> {
   const now = Date.now();
 
@@ -277,16 +350,22 @@ export async function saveTask(task: TaskInput, options?: SaveTaskOptions): Prom
     return db.transaction('rw', db.tasks, async () => {
       const existing = await db.tasks.get(taskId);
       const prevDate = existing?.dueAt ? getDueDatePart(existing.dueAt) : null;
-      const rawRecurrence =
-        task.recurrence === undefined ? existing?.recurrence ?? null : task.recurrence;
+      const prevIsSomeday = !!existing && isSomedayTask(existing);
+      const requestedSomeday = task.someday === true;
+      const rawRecurrence = requestedSomeday
+        ? null
+        : task.recurrence === undefined
+          ? existing?.recurrence ?? null
+          : task.recurrence;
       const recurrenceRule = normalizeRecurrenceForSave(rawRecurrence);
       const isWindow = isWindowPeriodic({ recurrence: recurrenceRule });
 
-      const rawNextDue = isWindow
-        ? null
-        : task.dueAt !== undefined
-          ? task.dueAt
-          : existing?.dueAt ?? null;
+      const rawNextDue =
+        requestedSomeday || isWindow
+          ? null
+          : task.dueAt !== undefined
+            ? task.dueAt
+            : existing?.dueAt ?? null;
       const nextDue = rawNextDue ? getDueDatePart(rawNextDue) : rawNextDue;
       const nextDate = nextDue ? getDueDatePart(nextDue) : null;
       const dateChanged = task.dueAt !== undefined && prevDate !== nextDate;
@@ -309,16 +388,25 @@ export async function saveTask(task: TaskInput, options?: SaveTaskOptions): Prom
       }
       const nextFirstOpenDate = resolveFirstOpenDate(
         recurrenceRule,
-        task.firstOpenDate,
+        requestedSomeday ? null : task.firstOpenDate,
         existing?.firstOpenDate
       );
+      const nextIsSomeday =
+        !isWindow &&
+        !recurrenceRule &&
+        !nextDate &&
+        (requestedSomeday || (task.someday !== false && prevIsSomeday));
 
       const effectiveDateChanged =
         prevIsFixed && nextIsFixed
           ? task.startDate !== undefined && task.startDate !== existing.startDate
           : dateChanged;
       const prevIsWindow = !!existing && isWindowPeriodic(existing);
-      const listChanged = !existing || effectiveDateChanged || (prevIsWindow && !isWindow);
+      const listChanged =
+        !existing ||
+        effectiveDateChanged ||
+        (prevIsWindow && !isWindow) ||
+        prevIsSomeday !== nextIsSomeday;
 
       let nextSortOrder: number | undefined;
       if (task.sortOrder !== undefined) {
@@ -326,11 +414,15 @@ export async function saveTask(task: TaskInput, options?: SaveTaskOptions): Prom
       } else if (isWindow) {
         nextSortOrder = undefined;
       } else if (listChanged) {
+        const otherTasks = (await db.tasks.toArray()).filter((t) => t.id !== taskId);
         if (options?.newTaskPosition === 'top') {
-          const existingTasks = await db.tasks.toArray();
-          nextSortOrder = computeTopSortOrder(existingTasks.filter((t) => t.id !== taskId));
+          nextSortOrder = computeTopSortOrder(otherTasks);
         } else {
-          nextSortOrder = undefined;
+          nextSortOrder = await assignBottomSortOrder(
+            otherTasks,
+            destinationListForTask(nextIsSomeday, nextDate),
+            now
+          );
         }
       } else {
         nextSortOrder = existing?.sortOrder;
@@ -406,22 +498,37 @@ export async function saveTask(task: TaskInput, options?: SaveTaskOptions): Prom
         recurrence: recurrenceRule,
         subtasks: task.subtasks !== undefined ? task.subtasks : existing?.subtasks,
       };
+      if (nextIsSomeday) {
+        fullTask.someday = true;
+      } else {
+        delete fullTask.someday;
+      }
       await db.tasks.put(fullTask);
       return fullTask;
     });
   }
 
-  const recurrenceRule = normalizeRecurrenceForSave(task.recurrence ?? null);
+  const createSomeday = task.someday === true;
+  const recurrenceRule = createSomeday
+    ? null
+    : normalizeRecurrenceForSave(task.recurrence ?? null);
   const isWindow = isWindowPeriodic({ recurrence: recurrenceRule });
-  let initialStartDate = isWindow ? null : task.startDate ?? null;
-  if (!isWindow && recurrenceRule && !initialStartDate) {
-    initialStartDate = task.dueAt ? getDueDatePart(task.dueAt) : formatDate(new Date(now));
+  const initialDueAt =
+    createSomeday || isWindow ? null : task.dueAt ? getDueDatePart(task.dueAt) : null;
+  let initialStartDate = createSomeday || isWindow ? null : task.startDate ?? null;
+  if (!createSomeday && !isWindow && recurrenceRule && !initialStartDate) {
+    initialStartDate = initialDueAt ?? formatDate(new Date(now));
   }
-  const initialFirstOpenDate = resolveFirstOpenDate(recurrenceRule, task.firstOpenDate, undefined);
+  const initialFirstOpenDate = resolveFirstOpenDate(
+    recurrenceRule,
+    createSomeday ? null : task.firstOpenDate,
+    undefined
+  );
   const fullTask: Task = {
     title: task.title,
     notes: task.notes,
-    dueAt: isWindow ? null : task.dueAt ? getDueDatePart(task.dueAt) : null,
+    dueAt: initialDueAt,
+    ...(createSomeday ? { someday: true } : {}),
     startDate: initialStartDate,
     ...(initialFirstOpenDate !== undefined ? { firstOpenDate: initialFirstOpenDate } : {}),
     priority: task.priority,
@@ -441,10 +548,18 @@ export async function saveTask(task: TaskInput, options?: SaveTaskOptions): Prom
     deletedAt: null,
   };
 
-  if (task.sortOrder === undefined && !isWindow && options?.newTaskPosition === 'top') {
+  if (task.sortOrder === undefined && !isWindow) {
     await db.transaction('rw', db.tasks, async () => {
       const existingTasks = await db.tasks.toArray();
-      fullTask.sortOrder = computeTopSortOrder(existingTasks);
+      if (options?.newTaskPosition === 'top') {
+        fullTask.sortOrder = computeTopSortOrder(existingTasks);
+      } else {
+        fullTask.sortOrder = await assignBottomSortOrder(
+          existingTasks,
+          destinationListForTask(createSomeday, initialDueAt),
+          now
+        );
+      }
       await db.tasks.put(fullTask);
     });
     return fullTask;
@@ -847,6 +962,7 @@ export async function completeTask(id: string, dateStr?: string): Promise<Task |
           : { removedCompletions: undefined }),
         updatedAt: now,
       };
+      delete updated.someday;
       recordDiagEvent(
         'complete_oneoff',
         `id=${id} title=${task.title.slice(0, 30)} due=${updated.dueAt ?? ''}`
@@ -1325,10 +1441,11 @@ export async function moveRecurringSeries(params: {
           : undefined;
 
     const nextDueAt = getDueDatePart(params.toDate);
+    const otherTasks = (await db.tasks.toArray()).filter((t) => t.id !== task.id);
     const nextSortOrder =
       params.newTaskPosition === 'top'
-        ? computeTopSortOrder((await db.tasks.toArray()).filter((t) => t.id !== task.id))
-        : undefined;
+        ? computeTopSortOrder(otherTasks)
+        : await assignBottomSortOrder(otherTasks, { kind: 'dated', dateStr: nextDueAt }, now);
 
     const updated: Task = {
       ...task,
@@ -1488,7 +1605,10 @@ export async function restoreTaskSnapshot(
   });
 }
 
-export async function undoCompleteUndatedTask(id: string): Promise<Task | null> {
+export async function undoCompleteUndatedTask(
+  id: string,
+  options?: { restoreSomeday?: boolean }
+): Promise<Task | null> {
   return db.transaction('rw', db.tasks, async () => {
     const task = await db.tasks.get(id);
     if (!task) return null;
@@ -1508,11 +1628,15 @@ export async function undoCompleteUndatedTask(id: string): Promise<Task | null> 
     const updated: Task = {
       ...task,
       dueAt: null,
+      ...(options?.restoreSomeday ? { someday: true } : {}),
       completedAt: null,
       completionHistory: history,
       ...(removedCompletions ? { removedCompletions } : { removedCompletions: undefined }),
       updatedAt: now,
     };
+    if (!options?.restoreSomeday) {
+      delete updated.someday;
+    }
     await db.tasks.put(updated);
     return updated;
   });

@@ -171,11 +171,6 @@ export function RecurringTasksView({
           <h1 className="text-[20px] sm:text-[22px] compact-landscape:text-[18px] desktop:text-[18px] font-bold tracking-tight text-ink truncate">
             Recurring
           </h1>
-          {entries.length > 0 && (
-            <span className="text-xs font-medium text-muted tabular-nums shrink-0">
-              {filteredEntries.length}
-            </span>
-          )}
         </div>
 
         {(headerRight || (!compactHeader && entries.length > 0)) && (

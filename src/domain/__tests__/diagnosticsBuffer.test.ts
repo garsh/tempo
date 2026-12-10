@@ -240,6 +240,7 @@ describe('Diagnostics Logging & Event Buffering Architecture', () => {
         openTasks: 5,
         datedOneTimeTasks: 1,
         undatedOneTimeTasks: 1,
+        somedayTasks: 0,
         recurringTasks: 3,
         fixedRecurringTasks: 1,
         approximateTasks: 1,

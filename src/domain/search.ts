@@ -5,6 +5,7 @@ import {
   getLatestCompletionMs,
   getNextUncompletedOccurrenceDate,
   isRecurring,
+  isSomedayTask,
   isWindowPeriodic,
   isWindowStopped,
   parseDate,
@@ -22,6 +23,7 @@ export interface SearchResultItem {
   status: 'active' | 'completed';
   completable: boolean;
   jumpDateStr: string | null;
+  subtitle?: string;
   notesSnippet?: string;
 }
 
@@ -385,7 +387,8 @@ export function searchTasks(
           completedSortTs: task.completedAt,
         });
       } else {
-        const jumpDateStr = task.dueAt ? getDueDatePart(task.dueAt) : null;
+        const someday = isSomedayTask(task);
+        const jumpDateStr = !someday && task.dueAt ? getDueDatePart(task.dueAt) : null;
         activeEntries.push({
           item: {
             task,
@@ -393,10 +396,11 @@ export function searchTasks(
             status: 'active',
             completable: true,
             jumpDateStr,
+            ...(someday ? { subtitle: 'Someday' } : {}),
             notesSnippet,
           },
           titleBoost,
-          dueMs: task.dueAt ? parseDate(getDueDatePart(task.dueAt)).getTime() : Number.POSITIVE_INFINITY,
+          dueMs: !someday && task.dueAt ? parseDate(getDueDatePart(task.dueAt)).getTime() : Number.POSITIVE_INFINITY,
           completedSortTs: 0,
         });
       }

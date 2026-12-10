@@ -55,7 +55,7 @@ describe('saveTask newTaskPosition placement', () => {
     vi.restoreAllMocks();
   });
 
-  it('defaults to bottom (leaves sortOrder undefined so new tasks appear after existing ones)', async () => {
+  it('defaults to bottom and assigns explicit increasing sortOrder while stamping legacy unordered peers', async () => {
     const existing1 = makeStoredTask('e1', { createdAt: 100 });
     const existing2 = makeStoredTask('e2', { createdAt: 200 });
     store.set(existing1.id, existing1);
@@ -63,15 +63,22 @@ describe('saveTask newTaskPosition placement', () => {
 
     vi.spyOn(Date, 'now').mockReturnValueOnce(1000).mockReturnValueOnce(2000);
     const created = await saveTask({ title: 'New bottom task' });
-    expect(created.sortOrder).toBeUndefined();
+    expect(store.get(existing1.id)?.sortOrder).toBe(1000);
+    expect(store.get(existing2.id)?.sortOrder).toBe(2000);
+    expect(created.sortOrder).toBe(3000);
 
     const createdExplicitBottom = await saveTask(
       { title: 'Explicit bottom task' },
       { newTaskPosition: 'bottom' }
     );
-    expect(createdExplicitBottom.sortOrder).toBeUndefined();
+    expect(createdExplicitBottom.sortOrder).toBe(4000);
 
-    const sortedUndated = sortUndatedOneTimeTasks([createdExplicitBottom, created, existing2, existing1]);
+    const sortedUndated = sortUndatedOneTimeTasks([
+      createdExplicitBottom,
+      created,
+      store.get(existing2.id)!,
+      store.get(existing1.id)!,
+    ]);
     expect(sortedUndated.slice(0, 2).map((t) => t.id)).toEqual(['e1', 'e2']);
     expect(sortedUndated.slice(2).map((t) => t.title)).toEqual([
       'New bottom task',
@@ -247,7 +254,7 @@ describe('saveTask newTaskPosition placement', () => {
     expect(movedAgainToToday.sortOrder).toBe(-2000);
   });
 
-  it('clears sortOrder to bottom when moving a task to No Date with newTaskPosition "bottom" or omitted options', async () => {
+  it('assigns explicit bottom sortOrder when moving a task to Soon with newTaskPosition "bottom" or omitted options', async () => {
     const existingUndated = makeStoredTask('u1', {
       title: 'Existing undated',
       dueAt: null,
@@ -274,14 +281,14 @@ describe('saveTask newTaskPosition placement', () => {
       { id: datedTask.id, title: datedTask.title, dueAt: null },
       { newTaskPosition: 'bottom' }
     );
-    expect(movedExplicitBottom.sortOrder).toBeUndefined();
+    expect(movedExplicitBottom.sortOrder).toBe(2000);
 
     const movedDefault = await saveTask({
       id: datedTaskDefault.id,
       title: datedTaskDefault.title,
       dueAt: null,
     });
-    expect(movedDefault.sortOrder).toBeUndefined();
+    expect(movedDefault.sortOrder).toBe(3000);
 
     const sortedUndated = sortUndatedOneTimeTasks([
       movedDefault,
@@ -293,6 +300,86 @@ describe('saveTask newTaskPosition placement', () => {
       movedExplicitBottom.id,
       movedDefault.id,
     ]);
+  });
+
+  it('stamps legacy unordered Soon peers before placing an older promoted Someday task at the bottom', async () => {
+    const legacySoon = makeStoredTask('soon-legacy', {
+      title: 'Newer legacy Soon',
+      dueAt: null,
+      createdAt: 5000,
+    });
+    const olderSomeday = makeStoredTask('someday-old', {
+      title: 'Older Someday task',
+      dueAt: null,
+      someday: true,
+      sortOrder: 1000,
+      createdAt: 50,
+    });
+    store.set(legacySoon.id, legacySoon);
+    store.set(olderSomeday.id, olderSomeday);
+
+    const promoted = await saveTask(
+      { id: olderSomeday.id, title: olderSomeday.title, dueAt: null, someday: false },
+      { newTaskPosition: 'bottom' }
+    );
+    expect(promoted.someday).toBeUndefined();
+    expect(store.get(legacySoon.id)?.sortOrder).toBe(1000);
+    expect(promoted.sortOrder).toBe(2000);
+
+    const sortedSoon = sortUndatedOneTimeTasks([promoted, store.get(legacySoon.id)!]);
+    expect(sortedSoon.map((t) => t.id)).toEqual([legacySoon.id, olderSomeday.id]);
+
+    // When Soon already has an ordered task (1000) and a legacy unordered task, promoting
+    // another Someday task stamps the legacy task after 1000 (-> 2000) and places the promoted task at 3000.
+    const anotherLegacySoon = makeStoredTask('soon-legacy-2', {
+      title: 'Second legacy Soon',
+      dueAt: null,
+      createdAt: 4000,
+    });
+    const anotherSomeday = makeStoredTask('someday-2', {
+      title: 'Second Someday',
+      dueAt: null,
+      someday: true,
+      sortOrder: 5000,
+      createdAt: 10,
+    });
+    store.set(anotherLegacySoon.id, anotherLegacySoon);
+    store.set(anotherSomeday.id, anotherSomeday);
+
+    const promoted2 = await saveTask(
+      { id: anotherSomeday.id, title: anotherSomeday.title, dueAt: null, someday: false },
+      { newTaskPosition: 'bottom' }
+    );
+    expect(store.get(anotherLegacySoon.id)?.sortOrder).toBe(3000);
+    expect(promoted2.sortOrder).toBe(4000);
+  });
+
+  it('places tasks explicitly across Someday, Soon, and Dated for both top and bottom placement', async () => {
+    const someday1 = await saveTask(
+      { title: 'Someday 1', dueAt: null, someday: true },
+      { newTaskPosition: 'bottom' }
+    );
+    const someday2 = await saveTask(
+      { title: 'Someday 2', dueAt: null, someday: true },
+      { newTaskPosition: 'bottom' }
+    );
+    expect(someday1.someday).toBe(true);
+    expect(someday1.sortOrder).toBe(1000);
+    expect(someday2.sortOrder).toBe(2000);
+
+    const somedayTop = await saveTask(
+      { title: 'Someday Top', dueAt: null, someday: true },
+      { newTaskPosition: 'top' }
+    );
+    expect(somedayTop.sortOrder).toBe(0);
+
+    const scheduled = await saveTask(
+      { id: someday1.id, title: someday1.title, dueAt: '2026-12-20', someday: false },
+      { newTaskPosition: 'bottom' }
+    );
+    expect(scheduled.someday).toBeUndefined();
+    expect(scheduled.dueAt).toBe('2026-12-20');
+    expect(scheduled.sortOrder).toBe(3000);
   });
 
   it('places a task at the top of daily view when moved from No Date to a date or between dates with newTaskPosition "top"', async () => {
@@ -367,7 +454,7 @@ describe('saveTask newTaskPosition placement', () => {
     expect(sortedUndated.map((t) => t.id)).toEqual([converted.id, existingUndated.id]);
   });
 
-  it('assigns top sortOrder in moveRecurringSeries when newTaskPosition is "top" and clears it when omitted', async () => {
+  it('assigns top or bottom sortOrder in moveRecurringSeries when newTaskPosition is "top" or omitted', async () => {
     const recurringTask = makeStoredTask('r1', {
       title: 'Weekly task',
       dueAt: '2026-11-21',
@@ -401,7 +488,8 @@ describe('saveTask newTaskPosition placement', () => {
       fromDate: '2026-11-22',
       toDate: '2026-11-23',
     });
-    expect(movedDefault?.task.sortOrder).toBeUndefined();
+    expect(movedDefault?.task.sortOrder).toBe(1000);
+    expect(movedDefault!.task.sortOrder!).toBeGreaterThan(otherTask.sortOrder!);
   });
 
   it('persists reorderTasks across trailing unordered items and non-1000 gaps so sortTasksForDailyView matches', async () => {

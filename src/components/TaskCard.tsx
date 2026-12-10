@@ -7,11 +7,13 @@ import {
   isCompleted,
   isFixedRecurring,
   isRecurring,
+  isSomedayTask,
   isWindowPeriodic,
   parseDate,
 } from '../domain/recurrence';
 import { useTodayKey } from '../hooks/useTodayKey';
 import {
+  ArrowUpRight,
   Check,
   GripVertical,
   RefreshCw,
@@ -63,6 +65,7 @@ interface TaskCardProps {
   /** `none` lets a short list drag on touch. Scrollable lists keep `pan-y`. */
   reorderTouchAction?: 'pan-y' | 'none';
   /** Swipe action triggers */
+  onMoveToSoon?: (task: Task) => void;
   onRequestChangeDate?: (task: Task, anchorRect?: DOMRect) => void;
   onRequestLogDate?: (task: Task, anchorRect?: DOMRect) => void;
   onRequestSkipOccurrence?: (task: Task) => void;
@@ -126,6 +129,7 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
   onRowClickCapture,
   onRowContextMenu,
   reorderTouchAction,
+  onMoveToSoon,
   onRequestChangeDate,
   onRequestLogDate,
   onRequestSkipOccurrence,
@@ -143,6 +147,8 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
   const completed = windowPeriodic
     ? task.completedAt != null || (occurrenceDateStr == null && progress?.doneToday === true)
     : isCompleted(task);
+  const someday = isSomedayTask(task) && !completed;
+  const showMoveToSoonAction = someday && !!onMoveToSoon;
   const canSkip = fixedRecurring && !completed && !!onRequestSkipOccurrence;
   const urgency = getTaskUrgency(task.dueAt);
   const borderColor = 'var(--priority-none, #c7c7cc)';
@@ -189,9 +195,10 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
   // Negative offsets open the tray. It slides in from the right over the row;
   // the checkbox and title stay put and may be partly covered.
   const showSkipAction = recurring;
-  const drawerWidth = showSkipAction
-    ? SWIPE_DRAWER_WIDTH_WITH_SKIP
-    : SWIPE_DRAWER_WIDTH_WITHOUT_SKIP;
+  const drawerWidth =
+    showSkipAction || showMoveToSoonAction
+      ? SWIPE_DRAWER_WIDTH_WITH_SKIP
+      : SWIPE_DRAWER_WIDTH_WITHOUT_SKIP;
   const drawerWidthRef = useRef(drawerWidth);
   drawerWidthRef.current = drawerWidth;
 
@@ -532,6 +539,18 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
         onPointerDown={(e) => e.stopPropagation()}
         onTouchStart={(e) => e.stopPropagation()}
       >
+        {showMoveToSoonAction && (
+          <SwipeActionButton
+            icon={<ArrowUpRight className="w-4 h-4" />}
+            label="Move to Soon"
+            explanation="Move to Soon: Move this task to your active Soon list"
+            colorClasses="bg-accent hover:bg-accent-hover active:bg-accent-hover text-white"
+            onClick={() => {
+              closeSwipe();
+              onMoveToSoon?.(task);
+            }}
+          />
+        )}
         {windowPeriodic && task.completedAt == null && onRequestLogDate ? (
           <SwipeActionButton
             icon={<Calendar className="w-4 h-4" />}
@@ -547,11 +566,13 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
         ) : (
           <SwipeActionButton
             icon={<Calendar className="w-4 h-4" />}
-            label="Change Date"
+            label={someday ? 'Set Date' : 'Change Date'}
             explanation={
               completed
                 ? 'Change Date: Pick a new completed date for this task'
-                : 'Change Date: Pick a new date for this task'
+                : someday
+                  ? 'Set Date: Schedule this task on a specific date'
+                  : 'Change Date: Pick a new date for this task'
             }
             colorClasses="bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white"
             onClick={(anchorEl) => {
@@ -688,13 +709,28 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
       </div>
 
       <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0 min-h-[26px]">
-        {(onRequestChangeDate || onRequestLogDate || canSkip || onRequestDelete || onDelete) && (
+        {(showMoveToSoonAction || onRequestChangeDate || onRequestLogDate || canSkip || onRequestDelete || onDelete) && (
           <div
             data-testid="task-hover-actions"
             className="hidden hover-pointer:flex items-center gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100 transition-opacity"
             onPointerDown={(e) => e.stopPropagation()}
             onTouchStart={(e) => e.stopPropagation()}
           >
+            {showMoveToSoonAction && (
+              <button
+                type="button"
+                data-hover-action="move-to-soon"
+                aria-label="Move to Soon"
+                title="Move to Soon"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onMoveToSoon?.(task);
+                }}
+                className="w-7 h-7 flex items-center justify-center rounded-lg text-secondary hover:text-accent hover:bg-hover transition-colors cursor-pointer"
+              >
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </button>
+            )}
             {windowPeriodic && task.completedAt == null && onRequestLogDate ? (
               <button
                 type="button"
@@ -713,8 +749,8 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
               <button
                 type="button"
                 data-hover-action="date"
-                aria-label="Change Date"
-                title={completed ? 'Change completed date' : 'Change Date'}
+                aria-label={someday ? 'Set Date' : 'Change Date'}
+                title={completed ? 'Change completed date' : someday ? 'Set Date' : 'Change Date'}
                 onClick={(e) => {
                   e.stopPropagation();
                   onRequestChangeDate(task, e.currentTarget.getBoundingClientRect());

@@ -1,7 +1,9 @@
 import {
-  CalendarCheck,
+  Calendar,
+  Cloud,
   Download,
   Keyboard,
+  ListChecks,
   LogIn,
   Plus,
   RefreshCw,
@@ -11,7 +13,7 @@ import {
 import type { SyncStatusSnapshot } from '../../sync/autoSync';
 import { getSyncAttention, syncAttentionDotClass, TempoBrandIcon } from './NavigationDrawer';
 
-export type DesktopNavItem = 'tasks' | 'recurring' | 'search';
+export type DesktopNavItem = 'calendar' | 'soon' | 'someday' | 'recurring' | 'search';
 
 interface DesktopSidebarProps {
   wide: boolean;
@@ -19,7 +21,9 @@ interface DesktopSidebarProps {
   syncPhase: SyncStatusSnapshot['phase'];
   syncNeedsAuth?: boolean;
   isSignedIn?: boolean;
-  onSelectTasks: () => void;
+  onSelectCalendar: () => void;
+  onSelectSoon: () => void;
+  onSelectSomeday: () => void;
   onSelectRecurring: () => void;
   onSelectSearch: () => void;
   onNewTask: () => void;
@@ -39,7 +43,9 @@ export function DesktopSidebar({
   syncPhase,
   syncNeedsAuth = false,
   isSignedIn = true,
-  onSelectTasks,
+  onSelectCalendar,
+  onSelectSoon,
+  onSelectSomeday,
   onSelectRecurring,
   onSelectSearch,
   onNewTask,
@@ -110,14 +116,38 @@ export function DesktopSidebar({
       >
         <button
           type="button"
-          onClick={onSelectTasks}
-          aria-label={wide ? undefined : 'Tasks'}
-          aria-current={activeNav === 'tasks' ? 'page' : undefined}
-          title={wide ? undefined : 'Tasks (1)'}
-          className={navBtn(activeNav === 'tasks')}
+          onClick={onSelectCalendar}
+          aria-label={wide ? undefined : 'Calendar'}
+          aria-current={activeNav === 'calendar' ? 'page' : undefined}
+          title={wide ? undefined : 'Calendar (1)'}
+          className={navBtn(activeNav === 'calendar')}
         >
-          <CalendarCheck className="w-5 h-5 shrink-0" strokeWidth={2} />
-          {wide && <span className="flex-1 text-left truncate">Tasks</span>}
+          <Calendar className="w-5 h-5 shrink-0" strokeWidth={2} />
+          {wide && <span className="flex-1 text-left truncate">Calendar</span>}
+        </button>
+
+        <button
+          type="button"
+          onClick={onSelectSoon}
+          aria-label={wide ? undefined : 'Soon'}
+          aria-current={activeNav === 'soon' ? 'page' : undefined}
+          title={wide ? undefined : 'Soon (2)'}
+          className={navBtn(activeNav === 'soon')}
+        >
+          <ListChecks className="w-5 h-5 shrink-0" strokeWidth={2} />
+          {wide && <span className="flex-1 text-left truncate">Soon</span>}
+        </button>
+
+        <button
+          type="button"
+          onClick={onSelectSomeday}
+          aria-label={wide ? undefined : 'Someday'}
+          aria-current={activeNav === 'someday' ? 'page' : undefined}
+          title={wide ? undefined : 'Someday (3)'}
+          className={navBtn(activeNav === 'someday')}
+        >
+          <Cloud className="w-5 h-5 shrink-0" strokeWidth={2} />
+          {wide && <span className="flex-1 text-left truncate">Someday</span>}
         </button>
 
         <button
@@ -125,7 +155,7 @@ export function DesktopSidebar({
           onClick={onSelectRecurring}
           aria-label={wide ? undefined : 'Recurring'}
           aria-current={activeNav === 'recurring' ? 'page' : undefined}
-          title={wide ? undefined : 'Recurring (2)'}
+          title={wide ? undefined : 'Recurring (4)'}
           className={navBtn(activeNav === 'recurring')}
         >
           <RefreshCw className="w-5 h-5 shrink-0" strokeWidth={2} />

@@ -120,5 +120,28 @@ export function buildSampleData(nowDate: Date = new Date()): Task[] {
       updatedAt: now,
       completionHistory: [],
     },
+    {
+      id: 'demo-9',
+      title: 'Research solar panels for garage',
+      notes: 'Compare quotes and battery options',
+      dueAt: null,
+      someday: true,
+      recurrence: null,
+      sortOrder: 1000,
+      createdAt: now,
+      updatedAt: now,
+      completionHistory: [],
+    },
+    {
+      id: 'demo-10',
+      title: 'Plan autumn trip to Kyoto',
+      dueAt: null,
+      someday: true,
+      recurrence: null,
+      sortOrder: 2000,
+      createdAt: now,
+      updatedAt: now,
+      completionHistory: [],
+    },
   ];
 }

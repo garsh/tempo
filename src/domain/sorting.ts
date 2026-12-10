@@ -101,6 +101,30 @@ export function computeTopSortOrder(
 }
 
 /**
+ * Compute a `sortOrder` strictly larger than every non-deleted task's finite `sortOrder`
+ * (or `1000` when no task has a `sortOrder` yet), leaving a 1000-unit gap for midpoint reorders.
+ */
+export function computeBottomSortOrder(
+  tasks: readonly Pick<Task, 'sortOrder' | 'sortOrderByDate' | 'deletedAt'>[]
+): number {
+  let maxSortOrder = Number.NEGATIVE_INFINITY;
+  for (const t of tasks) {
+    if (t.deletedAt) continue;
+    if (typeof t.sortOrder === 'number' && Number.isFinite(t.sortOrder)) {
+      if (t.sortOrder > maxSortOrder) maxSortOrder = t.sortOrder;
+    }
+    if (t.sortOrderByDate) {
+      for (const ord of Object.values(t.sortOrderByDate)) {
+        if (typeof ord === 'number' && Number.isFinite(ord) && ord > maxSortOrder) {
+          maxSortOrder = ord;
+        }
+      }
+    }
+  }
+  return Number.isFinite(maxSortOrder) ? maxSortOrder + 1000 : 1000;
+}
+
+/**
  * Sort undated one-time tasks by user-defined `sortOrder` (ordered precede unordered),
  * then creation order (oldest first), then title A–Z.
  */

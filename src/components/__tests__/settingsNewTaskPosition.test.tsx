@@ -116,7 +116,7 @@ describe('SettingsPage consolidated preferences', () => {
     const seasonsSelect = getSelectByLabel(view.container, 'Hemisphere (for seasons)');
 
     expect(Array.from(placementSelect.options).map((opt) => opt.textContent)).toEqual(['Bottom', 'Top']);
-    expect(Array.from(newTaskDateSelect.options).map((opt) => opt.textContent)).toEqual(['Selected day', 'No date']);
+    expect(Array.from(newTaskDateSelect.options).map((opt) => opt.textContent)).toEqual(['Selected day', 'Soon']);
     expect(Array.from(seasonsSelect.options).map((opt) => opt.textContent)).toEqual(['Northern', 'Southern']);
 
     for (const select of [themeSelect, placementSelect, newTaskDateSelect, weekStartSelect, seasonsSelect]) {

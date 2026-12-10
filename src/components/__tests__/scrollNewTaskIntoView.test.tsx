@@ -610,12 +610,12 @@ describe('App scroll new task into view integration', () => {
     act(() => {
       view.container.querySelector<HTMLButtonElement>('button[aria-label="Date"]')!.click();
     });
-    const noDateItem = Array.from(view.container.querySelectorAll<HTMLButtonElement>('button')).find(
-      (btn) => btn.textContent?.includes('No date')
+    const soonItem = Array.from(view.container.querySelectorAll<HTMLButtonElement>('button')).find(
+      (btn) => btn.textContent?.includes('Soon')
     );
-    expect(noDateItem).toBeTruthy();
+    expect(soonItem).toBeTruthy();
     act(() => {
-      noDateItem!.click();
+      soonItem!.click();
     });
 
     await act(async () => {

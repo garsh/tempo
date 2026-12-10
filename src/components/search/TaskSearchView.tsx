@@ -36,6 +36,7 @@ export interface TaskSearchViewProps {
   onUncomplete: (id: string, dateStr?: string) => void;
   onEdit: (task: Task) => void;
   onDelete: (id: string) => void;
+  onMoveToSoon?: (task: Task) => void;
   onRequestChangeDate: (task: Task, anchorRect?: DOMRect) => void;
   onRequestLogDate?: (task: Task, anchorRect?: DOMRect) => void;
   onRequestSkipOccurrence: (task: Task) => void;
@@ -60,6 +61,7 @@ export function TaskSearchView({
   onUncomplete,
   onEdit,
   onDelete,
+  onMoveToSoon,
   onRequestChangeDate,
   onRequestLogDate,
   onRequestSkipOccurrence,
@@ -221,6 +223,7 @@ export function TaskSearchView({
           task={item.task}
           selected={flatIndex === effectiveActiveIndex || (selectedTaskId != null && selectedTaskId === item.id)}
           showDetails={showDetails}
+          subtitle={item.subtitle}
           notesSnippet={item.notesSnippet}
           highlightTokens={results.tokens}
           reorderEnabled={false}
@@ -229,6 +232,7 @@ export function TaskSearchView({
           onEdit={item.jumpDateStr ? undefined : onEdit}
           onComplete={item.completable ? onComplete : NOOP_COMPLETE}
           onUncomplete={item.completable ? onUncomplete : undefined}
+          onMoveToSoon={item.completable ? onMoveToSoon : undefined}
           onRequestChangeDate={item.completable ? onRequestChangeDate : undefined}
           onRequestLogDate={item.completable ? onRequestLogDate : undefined}
           onRequestSkipOccurrence={isCompletedItem ? undefined : onRequestSkipOccurrence}

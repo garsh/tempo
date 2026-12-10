@@ -557,6 +557,14 @@ describe('Annual time-of-year db persistence', () => {
       store.set(t.id, structuredClone(t));
       return Promise.resolve(t.id);
     }) as never);
+    vi.spyOn(db.tasks, 'bulkPut').mockImplementation((async (items: Task[]) => {
+      for (const item of items) {
+        store.set(item.id, structuredClone(item));
+      }
+      return '';
+    }) as never);
+    vi.spyOn(db.tasks, 'toArray').mockImplementation((() =>
+      Promise.resolve(Array.from(store.values()))) as never);
   });
 
   afterEach(() => {

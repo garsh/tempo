@@ -563,7 +563,7 @@ const NEW_TASK_POSITION_OPTIONS: ReadonlyArray<{ value: NewTaskPosition; label: 
 
 const NEW_TASK_DEFAULT_DATE_OPTIONS: ReadonlyArray<{ value: NewTaskDefaultDate; label: string }> = [
   { value: 'dated', label: 'Selected day' },
-  { value: 'undated', label: 'No date' },
+  { value: 'undated', label: 'Soon' },
 ];
 
 const WEEK_START_OPTIONS: ReadonlyArray<{ value: `${WeekStart}`; label: string }> = [
@@ -775,7 +775,7 @@ function DataDiagnosticsPage({
     }
     setStatus({
       type: 'error',
-      message: `Clipboard unavailable. Build ${report.buildId}: ${report.counts.datedOneTimeTasks} dated, ${report.counts.undatedOneTimeTasks} undated, ${report.counts.fixedRecurringTasks} fixed, ${report.counts.approximateTasks} approximate, ${report.counts.annualWindowTasks} time-of-year, ${report.counts.completedTasks} completed, ${report.counts.tombstonedTasks} tombstones.`,
+      message: `Clipboard unavailable. Build ${report.buildId}: ${report.counts.datedOneTimeTasks} dated, ${report.counts.undatedOneTimeTasks} soon, ${report.counts.somedayTasks} someday, ${report.counts.fixedRecurringTasks} fixed, ${report.counts.approximateTasks} approximate, ${report.counts.annualWindowTasks} time-of-year, ${report.counts.completedTasks} completed, ${report.counts.tombstonedTasks} tombstones.`,
     });
   };
 
@@ -1034,8 +1034,12 @@ function DataDiagnosticsPage({
                 <dd className="font-medium text-ink tabular-nums">{diag.counts.fixedRecurringTasks}</dd>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <dt className="text-secondary">Undated</dt>
+                <dt className="text-secondary">Soon</dt>
                 <dd className="font-medium text-ink tabular-nums">{diag.counts.undatedOneTimeTasks}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-secondary">Someday</dt>
+                <dd className="font-medium text-ink tabular-nums">{diag.counts.somedayTasks}</dd>
               </div>
               <div className="flex items-center justify-between gap-2">
                 <dt className="text-secondary">Approximate</dt>

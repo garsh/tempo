@@ -3,6 +3,7 @@ import {
   Calendar,
   Check,
   Clock,
+  Cloud,
   Plus,
   RefreshCw,
   Trash2,
@@ -26,6 +27,7 @@ import {
   getLatestCompletionMs,
   getWindowBounds,
   isAnnualWindow,
+  isSomedayTask,
   isWindowPeriodic,
   parseDate,
   sanitizeAnnualWindow,
@@ -41,8 +43,10 @@ export interface QuickAddSheetProps {
   onClose: () => void;
   onSave: (task: TaskInput) => boolean | void | Promise<boolean | void>;
   initialTask?: Task | null;
-  /** Pre-filled due date (YYYY-MM-DD). Calendar passes selected day; Tasks passes null. */
+  /** Pre-filled due date (YYYY-MM-DD). Calendar passes selected day; Soon passes null. */
   defaultDueAt?: string | null;
+  /** Pre-select Someday when creating a new task from the Someday view. */
+  defaultSomeday?: boolean;
   /** Modal sheet on mobile/split vs docked right-hand inspector drawer on desktop. */
   presentation?: 'sheet' | 'drawer';
   /** Float over the rightmost column at 1280–1679px, switching to inline on ultrawide. */
@@ -76,6 +80,7 @@ export function QuickAddSheet({
   onSave,
   initialTask = null,
   defaultDueAt,
+  defaultSomeday = false,
   presentation = 'sheet',
   overlayDrawer = false,
   onRequestDelete,
@@ -92,6 +97,7 @@ export function QuickAddSheet({
   const [title, setTitle] = useState('');
   const [notes, setNotes] = useState('');
   const [dueAt, setDueAt] = useState<string | null>(null);
+  const [isSomeday, setIsSomeday] = useState(false);
   const [completedDate, setCompletedDate] = useState<string | null>(null);
   const [panel, setPanel] = useState<'none' | 'repeat'>('none');
   const [dateMenuOpen, setDateMenuOpen] = useState(false);
@@ -169,14 +175,18 @@ export function QuickAddSheet({
 
   const defaultDueAtRef = useRef(defaultDueAt);
   defaultDueAtRef.current = defaultDueAt;
+  const defaultSomedayRef = useRef(defaultSomeday);
+  defaultSomedayRef.current = defaultSomeday;
 
   const resetForm = useCallback(() => {
     const currentTodayStr = formatDate(new Date());
     const currentDefaultDueAt = defaultDueAtRef.current;
+    const startSomeday = defaultSomedayRef.current;
     setTitle('');
     setNotes('');
+    setIsSomeday(startSomeday);
     setDueAt(
-      currentDefaultDueAt === null
+      startSomeday || currentDefaultDueAt === null
         ? null
         : dueAtForSelectedDay(currentDefaultDueAt, currentTodayStr)
     );
@@ -234,6 +244,7 @@ export function QuickAddSheet({
       setAlreadyDoneMenu(false);
 
       if (initialTask.recurrence) {
+        setIsSomeday(false);
         const r = initialTask.recurrence;
         if (isAnnual) {
           const firstWin = sanitizeAnnualWindow(r.annualWindows![0]);
@@ -305,14 +316,19 @@ export function QuickAddSheet({
           }
         }
       } else {
+        const initialSomeday =
+          isSomedayTask(initialTask) || (!initialTask.id && initialTask.someday === true);
+        setIsSomeday(initialSomeday);
         setDueAt(
-          initialTask.dueAt
-            ? getDueDatePart(initialTask.dueAt)
-            : !initialTask.id && initialTask.dueAt === undefined
-              ? defaultDueAtRef.current === null
-                ? null
-                : dueAtForSelectedDay(defaultDueAtRef.current, formatDate(new Date()))
-              : null
+          initialSomeday
+            ? null
+            : initialTask.dueAt
+              ? getDueDatePart(initialTask.dueAt)
+              : !initialTask.id && initialTask.dueAt === undefined
+                ? defaultSomedayRef.current || defaultDueAtRef.current === null
+                  ? null
+                  : dueAtForSelectedDay(defaultDueAtRef.current, formatDate(new Date()))
+                : null
         );
         setRecurrenceType('fixed_interval');
         setIntervalValue(1);
@@ -401,7 +417,9 @@ export function QuickAddSheet({
             ? null
             : 'none'
         : !dueAt
-          ? 'none'
+          ? isSomeday
+            ? 'someday'
+            : 'none'
           : datePart === todayStr
             ? 'today'
             : datePart === tomorrowStr
@@ -425,7 +443,9 @@ export function QuickAddSheet({
             ? `Starts ${formatStartChip(firstOpenDate)}`
             : 'Not done yet'
       : !dueAt
-        ? 'No date'
+        ? isSomeday
+          ? 'Someday'
+          : 'Soon'
         : datePreset === 'today'
           ? 'Today'
           : datePreset === 'tomorrow'
@@ -444,6 +464,7 @@ export function QuickAddSheet({
   const handleSelectFixed = () => {
     const wasApprox = isRecurring && recurrenceType === 'after_completion';
     const wasWindow = wasApprox || (isRecurring && recurrenceType === 'annual_window');
+    setIsSomeday(false);
     setIsRecurring(true);
     setRecurrenceType('fixed_interval');
     setPanel('repeat');
@@ -468,6 +489,7 @@ export function QuickAddSheet({
     const entering = wasOff || recurrenceType !== 'after_completion';
     const isNewApprox = !initialTask?.recurrence || initialTask.recurrence.type === 'annual_window';
     const carriedDate = dueAt ? getDueDatePart(dueAt) || null : null;
+    setIsSomeday(false);
     setIsRecurring(true);
     setRecurrenceType('after_completion');
     setPanel('repeat');
@@ -499,6 +521,7 @@ export function QuickAddSheet({
   };
 
   const handleSelectAnnualWindow = () => {
+    setIsSomeday(false);
     setIsRecurring(true);
     setRecurrenceType('annual_window');
     setPanel('repeat');
@@ -593,12 +616,14 @@ export function QuickAddSheet({
         recurrence?.type === 'after_completion' || recurrence?.type === 'annual_window'
           ? null
           : dueAt || null;
+      const submittedSomeday = !recurrence && !submittedDueAt && isSomeday;
 
       const saved = await onSave({
         id: initialTask?.id,
         title: title.trim(),
         notes: notes.trim() || undefined,
         dueAt: submittedDueAt,
+        someday: submittedSomeday,
         recurrence,
         ...(recurrence?.type === 'after_completion'
           ? { firstOpenDate }
@@ -704,7 +729,7 @@ export function QuickAddSheet({
         ? dateMenuOpen || !!firstOpenDate
         : isWindowMode
           ? dateMenuOpen || !!initialLastDoneDate || localHistory.length > 0
-          : dateMenuOpen || !!dueAt,
+          : dateMenuOpen || !!dueAt || isSomeday,
     () => {
       setRepeatMenuOpen(false);
       if (!isEditingCompletedDate && isWindowMode && initialTask?.id && localHistory.length > 0) {
@@ -719,7 +744,9 @@ export function QuickAddSheet({
       }
     },
     <span className="inline-flex items-center gap-1.5 px-1 text-[14px] sm:text-[15px] font-semibold">
-      {isEditingCompletedDate || choosingStart || !isWindowMode ? (
+      {!isEditingCompletedDate && !choosingStart && !isWindowMode && isSomeday ? (
+        <Cloud className="w-4 h-4 stroke-[2.2]" />
+      ) : isEditingCompletedDate || choosingStart || !isWindowMode ? (
         <Calendar className="w-4 h-4 stroke-[2.2]" />
       ) : (
         <Clock className="w-4 h-4 stroke-[2.2]" />
@@ -824,6 +851,7 @@ export function QuickAddSheet({
         active={datePreset}
         mode={dateMenuMode}
         allowNoDate={!isRecurring && !isEditingCompletedDate}
+        allowSomeday={!isRecurring && !isEditingCompletedDate}
         maxDate={dateMenuMode === 'last_done' || dateMenuMode === 'completed' ? todayStr : undefined}
         dateValue={
           dateMenuMode === 'completed'
@@ -845,7 +873,10 @@ export function QuickAddSheet({
             setFirstOpenDate(todayStr);
             setInitialLastDoneDate(null);
           } else if (isWindowMode) setInitialLastDoneDate(todayStr);
-          else setDueAt(todayStr);
+          else {
+            setIsSomeday(false);
+            setDueAt(todayStr);
+          }
         }}
         onYesterday={
           dateMenuMode === 'completed' ? () => setCompletedDate(yesterdayStr) : undefined
@@ -860,7 +891,10 @@ export function QuickAddSheet({
                 }
               : isWindowMode
                 ? undefined
-                : () => setDueAt(tomorrowStr)
+                : () => {
+                    setIsSomeday(false);
+                    setDueAt(tomorrowStr);
+                  }
         }
         onNoDate={() => {
           if (dateMenuMode === 'completed') return;
@@ -868,7 +902,14 @@ export function QuickAddSheet({
             setFirstOpenDate(null);
             setInitialLastDoneDate(null);
           } else if (isWindowMode) setInitialLastDoneDate(null);
-          else setDueAt(null);
+          else {
+            setIsSomeday(false);
+            setDueAt(null);
+          }
+        }}
+        onSomeday={() => {
+          setDueAt(null);
+          setIsSomeday(true);
         }}
         onAlreadyDone={() => setAlreadyDoneMenu(true)}
         onDatePicked={(val) => {
@@ -878,7 +919,10 @@ export function QuickAddSheet({
             setFirstOpenDate(val);
             setInitialLastDoneDate(null);
           } else if (isWindowMode) setInitialLastDoneDate(val);
-          else setDueAt(val);
+          else {
+            setIsSomeday(false);
+            setDueAt(val);
+          }
         }}
       />
       <RepeatChoiceMenu
