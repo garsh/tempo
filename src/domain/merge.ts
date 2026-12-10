@@ -168,6 +168,27 @@ function pickFirstOpenDate(local: Task, remote: Task, winner: Task): string | nu
   return local.updatedAt >= remote.updatedAt ? left : right;
 }
 
+/**
+ * A missing `someday` means that copy did not know about the field (e.g. an older client stripped it).
+ * An explicit `false` is a clear (e.g. promoted from Someday to Soon).
+ * Two known values follow `updatedAt` (local wins a tie).
+ * Dated, recurring, or deleted tasks drop `someday`.
+ */
+function pickSomeday(local: Task, remote: Task, winner: Task): boolean | undefined {
+  if (winner.deletedAt || winner.dueAt || winner.recurrence) {
+    return undefined;
+  }
+  const left = local.someday;
+  const right = remote.someday;
+  const leftKnown = left !== undefined;
+  const rightKnown = right !== undefined;
+  if (!leftKnown && !rightKnown) return undefined;
+  if (leftKnown && !rightKnown) return left;
+  if (!leftKnown && rightKnown) return right;
+  if (left === right) return left;
+  return local.updatedAt >= remote.updatedAt ? left : right;
+}
+
 export function mergeTasks(
   localTasks: Task[],
   remoteTasks: Task[],
@@ -240,6 +261,7 @@ export function mergeTasks(
       const isWindow = isWindowPeriodic(winner);
       const isFixed = !isWindow && !!winner.recurrence;
       const firstOpenDate = pickFirstOpenDate(local, remote, winner);
+      const someday = pickSomeday(local, remote, winner);
 
       const mergedSortOrderEntries: [string, number][] = [];
       const mergedSortOrderUpdatedAtEntries: [string, number][] = [];
@@ -290,6 +312,7 @@ export function mergeTasks(
         ...winner,
         startDate: isFixed ? winner.startDate || local.startDate || remote.startDate || null : null,
         ...(firstOpenDate !== undefined ? { firstOpenDate } : {}),
+        ...(someday !== undefined ? { someday } : {}),
         completionHistory: allCompletions,
         ...(allRemoved.length > 0 ? { removedCompletions: allRemoved } : { removedCompletions: undefined }),
         skippedDates: allSkipped,
@@ -313,6 +336,7 @@ export function mergeTasks(
           : { sortOrderByDateUpdatedAt: undefined }),
       };
       if (firstOpenDate === undefined) delete merged.firstOpenDate;
+      if (someday === undefined) delete merged.someday;
       return merged;
     },
     options

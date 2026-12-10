@@ -159,7 +159,7 @@ describe('Someday db operations', () => {
       dueAt: null,
       someday: false,
     });
-    expect(movedSoon.someday).toBeUndefined();
+    expect(movedSoon.someday).toBe(false);
     const restoredFromSoon = await restoreTaskSnapshot(initialSnapshot, movedSoon);
     expect(restoredFromSoon.someday).toBe(true);
     expect(restoredFromSoon.dueAt).toBeNull();

@@ -500,6 +500,12 @@ export async function saveTask(task: TaskInput, options?: SaveTaskOptions): Prom
       };
       if (nextIsSomeday) {
         fullTask.someday = true;
+      } else if (
+        !nextDate &&
+        !recurrenceRule &&
+        (prevIsSomeday || existing?.someday === false || task.someday === false)
+      ) {
+        fullTask.someday = false;
       } else {
         delete fullTask.someday;
       }

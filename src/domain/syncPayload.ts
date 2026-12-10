@@ -473,8 +473,8 @@ function sanitizeTask(raw: unknown, now: number): Task | null {
     task.dueAt = null;
     task.startDate = null;
   }
-  if (record.someday === true && !task.dueAt && !task.recurrence) {
-    task.someday = true;
+  if (typeof record.someday === 'boolean' && !task.dueAt && !task.recurrence) {
+    task.someday = record.someday;
   }
   if (typeof record.firstOpenDate === 'string' && isValidDateOnly(record.firstOpenDate)) {
     task.firstOpenDate = record.firstOpenDate;
@@ -652,7 +652,9 @@ function compactTaskForSync(task: Task): Task {
   if (task.tags && task.tags.length > 0) compact.tags = task.tags;
   if (task.subtasks && task.subtasks.length > 0) compact.subtasks = task.subtasks;
   if (task.recurrence != null) compact.recurrence = task.recurrence;
-  if (task.someday === true && !compact.dueAt && compact.recurrence == null) compact.someday = true;
+  if (typeof task.someday === 'boolean' && !compact.dueAt && compact.recurrence == null) {
+    compact.someday = task.someday;
+  }
   if (task.completedAt != null) compact.completedAt = task.completedAt;
   if (task.removedCompletions && task.removedCompletions.length > 0) {
     compact.removedCompletions = task.removedCompletions;

@@ -322,7 +322,7 @@ describe('saveTask newTaskPosition placement', () => {
       { id: olderSomeday.id, title: olderSomeday.title, dueAt: null, someday: false },
       { newTaskPosition: 'bottom' }
     );
-    expect(promoted.someday).toBeUndefined();
+    expect(promoted.someday).toBe(false);
     expect(store.get(legacySoon.id)?.sortOrder).toBe(1000);
     expect(promoted.sortOrder).toBe(2000);
 

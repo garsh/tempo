@@ -93,24 +93,30 @@ describe('Someday domain logic', () => {
   });
 
   describe('syncPayload & mergeTasks', () => {
-    it('round-trips someday: true, omits it on non-someday tasks, and strips invalid combinations', () => {
+    it('round-trips boolean someday, omits undefined, and strips invalid combinations', () => {
       const someday = makeTask({ id: 's1', title: 'Someday', someday: true });
-      const soon = makeTask({ id: 'u1', title: 'Soon', someday: false });
-      const invalid = makeTask({ id: 'bad', title: 'Dated', dueAt: '2026-12-20', someday: true });
+      const promotedSoon = makeTask({ id: 'u-explicit', title: 'Promoted', someday: false });
+      const legacySoon = makeTask({ id: 'u1', title: 'Soon' });
+      const invalidTrue = makeTask({ id: 'bad', title: 'Dated', dueAt: '2026-12-20', someday: true });
+      const invalidFalse = makeTask({ id: 'bad2', title: 'Dated2', dueAt: '2026-12-20', someday: false });
 
       const compacted = compactSyncData({
         version: 1,
         exportedAt: 5000,
-        tasks: [someday, soon, invalid],
+        tasks: [someday, promotedSoon, legacySoon, invalidTrue, invalidFalse],
       });
       expect(compacted.tasks[0].someday).toBe(true);
-      expect('someday' in compacted.tasks[1]).toBe(false);
+      expect(compacted.tasks[1].someday).toBe(false);
       expect('someday' in compacted.tasks[2]).toBe(false);
+      expect('someday' in compacted.tasks[3]).toBe(false);
+      expect('someday' in compacted.tasks[4]).toBe(false);
 
       const parsed = parseSyncPayload(JSON.stringify(compacted), { now: 6000 });
       expect(parsed.tasks[0].someday).toBe(true);
-      expect(parsed.tasks[1].someday).toBeUndefined();
+      expect(parsed.tasks[1].someday).toBe(false);
       expect(parsed.tasks[2].someday).toBeUndefined();
+      expect(parsed.tasks[3].someday).toBeUndefined();
+      expect(parsed.tasks[4].someday).toBeUndefined();
 
       // Raw payload with invalid someday + recurrence is also stripped by sanitizeTask
       const rawMalformed = JSON.stringify({
@@ -127,13 +133,24 @@ describe('Someday domain logic', () => {
             createdAt: 1000,
             updatedAt: 1000,
           },
+          {
+            id: 'bad-rec-false',
+            title: 'Bad false',
+            dueAt: null,
+            someday: false,
+            recurrence: { type: 'fixed_interval', intervalValue: 1, intervalUnit: 'weeks' },
+            completionHistory: [],
+            createdAt: 1000,
+            updatedAt: 1000,
+          },
         ],
       });
       const parsedMalformed = parseSyncPayload(rawMalformed, { now: 6000 });
       expect(parsedMalformed.tasks[0].someday).toBeUndefined();
+      expect(parsedMalformed.tasks[1].someday).toBeUndefined();
     });
 
-    it('merges Someday -> Soon/Dated promotions and demotions via LWW updatedAt', () => {
+    it('merges Someday -> Soon/Dated promotions and demotions via LWW updatedAt and tri-state someday', () => {
       const localPromoted = makeTask({
         id: 't1',
         title: 'Solar panels',
@@ -162,6 +179,98 @@ describe('Someday domain logic', () => {
       const mergedDemoted = mergeTasks([localSoon], [remoteDemoted])[0]!;
       expect(mergedDemoted.dueAt).toBeNull();
       expect(mergedDemoted.someday).toBe(true);
+
+      // Equal updatedAt where local came from an older build that stripped someday (undefined)
+      const localOldBuildStripped = makeTask({
+        id: 't3',
+        title: 'Plan trip',
+        dueAt: null,
+        updatedAt: 6000,
+      });
+      const remoteWithSomeday = makeTask({
+        id: 't3',
+        title: 'Plan trip',
+        dueAt: null,
+        someday: true,
+        updatedAt: 6000,
+      });
+      const mergedTiePreservesRemote = mergeTasks([localOldBuildStripped], [remoteWithSomeday])[0]!;
+      expect(mergedTiePreservesRemote.someday).toBe(true);
+
+      // Newer remote edit from an old build (unknown someday) keeps local someday: true
+      const localKnownSomeday = makeTask({
+        id: 't4',
+        title: 'Learn piano',
+        dueAt: null,
+        someday: true,
+        updatedAt: 6000,
+      });
+      const remoteOldBuildTitleEdit = makeTask({
+        id: 't4',
+        title: 'Learn jazz piano',
+        dueAt: null,
+        updatedAt: 7000,
+      });
+      const mergedPreservesLocalSomeday = mergeTasks(
+        [localKnownSomeday],
+        [remoteOldBuildTitleEdit]
+      )[0]!;
+      expect(mergedPreservesLocalSomeday.title).toBe('Learn jazz piano');
+      expect(mergedPreservesLocalSomeday.someday).toBe(true);
+
+      // Explicit clear (someday: false) with newer updatedAt clears someday: true
+      const remoteExplicitSoon = makeTask({
+        id: 't4',
+        title: 'Learn piano',
+        dueAt: null,
+        someday: false,
+        updatedAt: 8000,
+      });
+      const mergedExplicitClear = mergeTasks([localKnownSomeday], [remoteExplicitSoon])[0]!;
+      expect(mergedExplicitClear.someday).toBe(false);
+
+      // Equal updatedAt when both sides know boolean values: local wins the tie
+      const localTieSomeday = makeTask({
+        id: 't5',
+        title: 'Tie test',
+        dueAt: null,
+        someday: true,
+        updatedAt: 9000,
+      });
+      const remoteTieSoon = makeTask({
+        id: 't5',
+        title: 'Tie test',
+        dueAt: null,
+        someday: false,
+        updatedAt: 9000,
+      });
+      expect(mergeTasks([localTieSomeday], [remoteTieSoon])[0]!.someday).toBe(true);
+      expect(mergeTasks([remoteTieSoon], [localTieSomeday])[0]!.someday).toBe(false);
+
+      // Winning copy that is recurring or deleted drops someday
+      const remoteRecurring = makeTask({
+        id: 't6',
+        title: 'Recurring',
+        dueAt: null,
+        recurrence: { type: 'after_completion', intervalValue: 7, maxIntervalValue: 14, intervalUnit: 'days' },
+        updatedAt: 8000,
+      });
+      expect(
+        mergeTasks([makeTask({ id: 't6', title: 'Recurring', dueAt: null, someday: true, updatedAt: 5000 })], [remoteRecurring])[0]!
+          .someday
+      ).toBeUndefined();
+
+      const remoteDeleted = makeTask({
+        id: 't7',
+        title: '',
+        dueAt: null,
+        updatedAt: 8000,
+        deletedAt: 8000,
+      });
+      expect(
+        mergeTasks([makeTask({ id: 't7', title: 'Old someday', dueAt: null, someday: true, updatedAt: 5000 })], [remoteDeleted])[0]!
+          .someday
+      ).toBeUndefined();
     });
   });
 
