@@ -1,6 +1,7 @@
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
 import type { Task } from '../../types/task';
 import { formatDate, getDueDatePart } from '../../domain/recurrence';
+import { openNativeDateInput } from '../ui/openNativeDateInput';
 
 export interface ChangeDatePickerHandle {
   open: (
@@ -109,17 +110,7 @@ export function ChangeDatePicker({
             ? completedMaxDateRef.current
             : (maxDateRef.current ?? '');
         input.value = completedDate ?? dueDate ?? '';
-
-        if (typeof input.showPicker === 'function') {
-          try {
-            input.showPicker();
-            return;
-          } catch {
-            /* Fall back to focus + click when showPicker throws */
-          }
-        }
-        input.focus({ preventScroll: true });
-        input.click();
+        openNativeDateInput(input);
       },
     }),
     [],

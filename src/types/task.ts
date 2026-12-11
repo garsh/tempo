@@ -35,7 +35,7 @@ export interface AnnualWindow {
 export interface RecurrenceRule {
   type: RecurrenceType;
   intervalValue: number;
-  /** Optional upper bound (>= intervalValue) defining an approximate min–max window in Tasks. */
+  /** Optional upper bound (>= intervalValue) defining an approximate min–max window. */
   maxIntervalValue?: number | null;
   intervalUnit: IntervalUnit;
   /** Recurring calendar date windows (MM-DD to MM-DD) when type === 'annual_window'. */

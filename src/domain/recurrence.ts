@@ -599,7 +599,8 @@ export function isRecurring(task: Pick<Task, 'recurrence'>): boolean {
 }
 
 /**
- * Annual calendar-window periodic routine (shown in Tasks, off-calendar).
+ * Annual calendar-window routine. It stays off the calendar grid.
+ * Soon lists it while the window is open; Recurring lists it with the other routines.
  * Matches `type === 'annual_window'` with at least one configured annual window.
  */
 export function isAnnualWindow(task: Pick<Task, 'recurrence'>): boolean {
@@ -613,8 +614,9 @@ export function isAnnualWindow(task: Pick<Task, 'recurrence'>): boolean {
 }
 
 /**
- * Window-based approximate periodic routine (shown in Tasks, off-calendar).
- * Matches `type === 'after_completion'` (legacy normalized to [N, N]),
+ * Approximate periodic routine. It stays off the calendar grid.
+ * Soon lists it while the window is open; Recurring lists it with the other routines.
+ * Matches `type === 'after_completion'` (legacy rules normalized to a tight [N, N] window),
  * `type === 'annual_window'`, or any rule with `maxIntervalValue >= intervalValue`.
  */
 export function isWindowPeriodic(task: Pick<Task, 'recurrence'>): boolean {
@@ -635,7 +637,7 @@ export function isSomedayTask(task: Pick<Task, 'someday' | 'dueAt' | 'recurrence
   return Boolean(task.someday) && !task.dueAt && !task.recurrence;
 }
 
-/** Undated one-time task belonging in Soon / Tasks > One-Time. */
+/** Undated one-time task belonging in the Soon view's One-Time section. */
 export function isUndatedOneTime(task: Pick<Task, 'dueAt' | 'recurrence' | 'someday'>): boolean {
   return !task.dueAt && !task.recurrence && !task.someday;
 }
@@ -688,6 +690,7 @@ export type WindowStage =
 
 export interface WindowProgress {
   stage: WindowStage;
+  /** True while this routine belongs in the Soon list. */
   visibleInTasks: boolean;
   sortScore: number;
   /** 0..1 clockwise fill amount for the radial progress ring (steady, no pulsing). */
@@ -1145,7 +1148,7 @@ function applyWindowSnooze(
 }
 
 /**
- * Compute continuous progress, visibility in Tasks, sort score, and radial ring fill
+ * Compute continuous progress, Soon-list visibility, sort score, and radial ring fill
  * for an approximate min–max periodic task or annual time-of-year window task.
  * Returns null for non-window tasks.
  */

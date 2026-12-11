@@ -1,5 +1,6 @@
 import { useRef, type RefObject } from 'react';
 import { Check, Cloud } from 'lucide-react';
+import { openNativeDateInput } from '../ui/openNativeDateInput';
 import {
   dateChoiceMenuPosition,
   handleMenuArrowKeyDown,
@@ -85,18 +86,7 @@ export function DateChoiceMenu({
   };
 
   const openDatePicker = () => {
-    const input = dateInputRef.current;
-    if (!input) return;
-    if (typeof input.showPicker === 'function') {
-      try {
-        input.showPicker();
-        return;
-      } catch {
-        /* Fall back to focus + click when showPicker throws */
-      }
-    }
-    input.focus({ preventScroll: true });
-    input.click();
+    openNativeDateInput(dateInputRef.current);
   };
 
   return (

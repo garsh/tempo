@@ -1579,29 +1579,47 @@ export function App() {
   const syncNeedsAuth = Boolean(syncStatus.authPrompt);
   const syncAttention = getSyncAttention(syncPhaseForUi, syncNeedsAuth);
 
-  const selectCalendarView = () => {
+  const selectMainView = (view: ActiveMainView) => {
     setIsSearchOpen(false);
     setOverflowAnchor(null);
-    setActiveView('calendar');
+    setActiveView(view);
   };
 
-  const selectSoonView = () => {
-    setIsSearchOpen(false);
-    setOverflowAnchor(null);
-    setActiveView('soon');
-  };
+  const renderNavMenuButton = () => (
+    <NavMenuButton
+      buttonRef={navMenuButtonRef}
+      onClick={() => setIsNavDrawerOpen(true)}
+      expanded={isNavDrawerOpen}
+      syncAttention={syncAttention}
+    />
+  );
 
-  const selectSomedayView = () => {
-    setIsSearchOpen(false);
-    setOverflowAnchor(null);
-    setActiveView('someday');
-  };
-
-  const selectRecurringView = () => {
-    setIsSearchOpen(false);
-    setOverflowAnchor(null);
-    setActiveView('recurring');
-  };
+  const renderSoonTaskList = (
+    layoutMode: 'stacked' | 'two-column',
+    surfaceClassName?: string,
+  ) => (
+    <TasksView
+      periodicTasks={visiblePeriodicTasks}
+      oneTimeTasks={undatedOneTimeTasks}
+      showDetails={prefs.showDetails}
+      collapsedGroups={collapsedGroups}
+      layoutMode={layoutMode}
+      selectedTaskId={selectedTaskId}
+      surfaceClassName={surfaceClassName}
+      onToggleGroup={toggleGroup}
+      onDragActiveChange={handleDragActiveChange}
+      onReorderOneTime={handleReorder}
+      onSelect={handleEdit}
+      onComplete={handleComplete}
+      onUncomplete={handleUncomplete}
+      onEdit={handleEdit}
+      onDelete={handleDelete}
+      onRequestChangeDate={handleRequestChangeDate}
+      onRequestLogDate={handleRequestLogDate}
+      onRequestSnooze={handleRequestSnooze}
+      onRequestDelete={setDeleteConfirmTask}
+    />
+  );
 
   const handleSyncNow = () => {
     void syncNow(true);
@@ -1617,10 +1635,10 @@ export function App() {
           syncNeedsAuth={syncNeedsAuth}
           isSignedIn={Boolean(syncStatus.account)}
           snoozedCount={snoozedCount}
-          onSelectCalendar={selectCalendarView}
-          onSelectSoon={selectSoonView}
-          onSelectSomeday={selectSomedayView}
-          onSelectRecurring={selectRecurringView}
+          onSelectCalendar={() => selectMainView('calendar')}
+          onSelectSoon={() => selectMainView('soon')}
+          onSelectSomeday={() => selectMainView('someday')}
+          onSelectRecurring={() => selectMainView('recurring')}
           onSelectSearch={openSearch}
           onNewTask={() => openCapture()}
           onSignIn={() => openSettings('account')}
@@ -1661,12 +1679,7 @@ export function App() {
               {!layout.isDesktop ? (
                 <header className="shrink-0 flex items-center justify-between gap-1 sm:gap-2 h-14 sm:h-16 compact-landscape:h-12 px-2.5 sm:px-5 bg-canvas border-b border-line text-ink z-20">
                   <div className="flex items-center gap-1 sm:gap-2 min-w-0">
-                    <NavMenuButton
-                      buttonRef={navMenuButtonRef}
-                      onClick={() => setIsNavDrawerOpen(true)}
-                      expanded={isNavDrawerOpen}
-                      syncAttention={syncAttention}
-                    />
+                    {renderNavMenuButton()}
                     <h1 className="px-1 text-[20px] sm:text-[22px] compact-landscape:text-[18px] font-bold tracking-tight text-ink">
                       Soon
                     </h1>
@@ -1689,26 +1702,7 @@ export function App() {
 
               <div className="flex-1 flex min-h-0 relative">
                 <main className="flex-1 min-w-0 flex flex-col min-h-0 bg-canvas desktop:bg-surface">
-                  <TasksView
-                    periodicTasks={visiblePeriodicTasks}
-                    oneTimeTasks={undatedOneTimeTasks}
-                    showDetails={prefs.showDetails}
-                    collapsedGroups={collapsedGroups}
-                    layoutMode={layout.isSplit ? 'two-column' : 'stacked'}
-                    selectedTaskId={selectedTaskId}
-                    onToggleGroup={toggleGroup}
-                    onDragActiveChange={handleDragActiveChange}
-                    onReorderOneTime={handleReorder}
-                    onSelect={handleEdit}
-                    onComplete={handleComplete}
-                    onUncomplete={handleUncomplete}
-                    onEdit={handleEdit}
-                    onDelete={handleDelete}
-                    onRequestChangeDate={handleRequestChangeDate}
-                    onRequestLogDate={handleRequestLogDate}
-                    onRequestSnooze={handleRequestSnooze}
-                    onRequestDelete={setDeleteConfirmTask}
-                  />
+                  {renderSoonTaskList(layout.isSplit ? 'two-column' : 'stacked')}
                 </main>
               </div>
             </>
@@ -1717,16 +1711,7 @@ export function App() {
               tasks={somedayTasks}
               showDetails={prefs.showDetails}
               embedded={layout.isDesktop}
-              headerLeft={
-                !layout.isDesktop ? (
-                  <NavMenuButton
-                    buttonRef={navMenuButtonRef}
-                    onClick={() => setIsNavDrawerOpen(true)}
-                    expanded={isNavDrawerOpen}
-                    syncAttention={syncAttention}
-                  />
-                ) : undefined
-              }
+              headerLeft={!layout.isDesktop ? renderNavMenuButton() : undefined}
               headerRight={
                 layout.isDesktop ? renderDesktopOverflowButton() : renderMobileOverflowButton()
               }
@@ -1747,16 +1732,7 @@ export function App() {
               showDetails={prefs.showDetails}
               embedded={layout.isDesktop}
               compactHeader={!layout.isSplit}
-              headerLeft={
-                !layout.isDesktop ? (
-                  <NavMenuButton
-                    buttonRef={navMenuButtonRef}
-                    onClick={() => setIsNavDrawerOpen(true)}
-                    expanded={isNavDrawerOpen}
-                    syncAttention={syncAttention}
-                  />
-                ) : undefined
-              }
+              headerLeft={!layout.isDesktop ? renderNavMenuButton() : undefined}
               headerRight={
                 layout.isDesktop ? renderDesktopOverflowButton() : renderMobileOverflowButton()
               }
@@ -1779,12 +1755,7 @@ export function App() {
               {!layout.isDesktop && (
                 <header className="shrink-0 flex items-center justify-between gap-1 sm:gap-2 h-14 sm:h-16 compact-landscape:h-12 px-2.5 sm:px-5 bg-canvas border-b border-line text-ink z-20">
                   <div className="flex items-center gap-1 sm:gap-2 min-w-0">
-                    <NavMenuButton
-                      buttonRef={navMenuButtonRef}
-                      onClick={() => setIsNavDrawerOpen(true)}
-                      expanded={isNavDrawerOpen}
-                      syncAttention={syncAttention}
-                    />
+                    {renderNavMenuButton()}
                     {renderMonthTitleSelector()}
                   </div>
 
@@ -1820,27 +1791,7 @@ export function App() {
                             )}
                           </div>
                         </div>
-                        <TasksView
-                          periodicTasks={visiblePeriodicTasks}
-                          oneTimeTasks={undatedOneTimeTasks}
-                          showDetails={prefs.showDetails}
-                          collapsedGroups={collapsedGroups}
-                          layoutMode="stacked"
-                          selectedTaskId={selectedTaskId}
-                          surfaceClassName="bg-transparent"
-                          onToggleGroup={toggleGroup}
-                          onDragActiveChange={handleDragActiveChange}
-                          onReorderOneTime={handleReorder}
-                          onSelect={handleEdit}
-                          onComplete={handleComplete}
-                          onUncomplete={handleUncomplete}
-                          onEdit={handleEdit}
-                          onDelete={handleDelete}
-                          onRequestChangeDate={handleRequestChangeDate}
-                          onRequestLogDate={handleRequestLogDate}
-                          onRequestSnooze={handleRequestSnooze}
-                          onRequestDelete={setDeleteConfirmTask}
-                        />
+                        {renderSoonTaskList('stacked', 'bg-transparent')}
                       </section>
                     </div>
                   ) : layout.isSplit ? (
@@ -2009,10 +1960,10 @@ export function App() {
           isSignedIn={Boolean(syncStatus.account)}
           snoozedCount={snoozedCount}
           onClose={() => setIsNavDrawerOpen(false)}
-          onSelectCalendar={selectCalendarView}
-          onSelectSoon={selectSoonView}
-          onSelectSomeday={selectSomedayView}
-          onSelectRecurring={selectRecurringView}
+          onSelectCalendar={() => selectMainView('calendar')}
+          onSelectSoon={() => selectMainView('soon')}
+          onSelectSomeday={() => selectMainView('someday')}
+          onSelectRecurring={() => selectMainView('recurring')}
           onSelectSearch={openSearch}
           onSignIn={() => openSettings('account')}
           onUnsnoozeAll={handleUnsnoozeAll}

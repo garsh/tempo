@@ -79,14 +79,14 @@ export class TempoDatabase extends Dexie {
         await tx.table('tasks').clear();
       });
 
-    // v3: Folders (Phase 2)
+    // v3: Add folders and a folderId index on lists.
     this.version(3).stores({
       tasks: 'id, listId, dueAt, updatedAt, deletedAt, completedAt',
       lists: 'id, folderId, sortOrder, updatedAt, deletedAt',
       folders: 'id, sortOrder, updatedAt, deletedAt',
     });
 
-    // v4: Saved filters (Phase 4)
+    // v4: Add savedFilters.
     this.version(4).stores({
       tasks: 'id, listId, dueAt, updatedAt, deletedAt, completedAt',
       lists: 'id, folderId, sortOrder, updatedAt, deletedAt',
@@ -94,7 +94,7 @@ export class TempoDatabase extends Dexie {
       savedFilters: 'id, updatedAt, deletedAt',
     });
 
-    // v5: Drop savedFilters (Item 7)
+    // v5: Drop savedFilters.
     this.version(5).stores({
       savedFilters: null,
     });
@@ -1038,7 +1038,7 @@ export async function completeTask(id: string, dateStr?: string): Promise<Task |
           ? { skippedDateUpdatedAt }
           : { skippedDateUpdatedAt: undefined }),
         updatedAt: now,
-        // Reset check items for the next cycle
+        // Clear stored subtask checks so the next occurrence starts unchecked.
         subtasks: (task.subtasks || []).map((s) => ({ ...s, completed: false })),
       };
       recordDiagEvent(
@@ -1090,8 +1090,8 @@ export async function completeTask(id: string, dateStr?: string): Promise<Task |
 
 /**
  * Skip a specific scheduled occurrence of a recurring task on `dateStr` (YYYY-MM-DD).
- * Item A & C: Records `dateStr` in `skippedDates` so that date is suppressed without wiping out
- * prior or intermediate days. Does NOT advance master dueAt if a future occurrence was skipped.
+ * Records `dateStr` in `skippedDates` so that date is suppressed without removing earlier or
+ * later occurrences. Does not advance the series due date when a future occurrence is skipped.
  */
 export async function skipTaskOccurrence(id: string, dateStr: string): Promise<Task | null> {
   return db.transaction('rw', db.tasks, async () => {

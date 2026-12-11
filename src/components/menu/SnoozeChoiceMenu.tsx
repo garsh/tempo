@@ -1,6 +1,7 @@
 import { useRef, type RefObject } from 'react';
 import { BellOff, Check } from 'lucide-react';
 import { addDays, formatDate, parseDate } from '../../domain/recurrence';
+import { openNativeDateInput } from '../ui/openNativeDateInput';
 import { handleMenuArrowKeyDown, useAnchoredMenu } from './useAnchoredMenu';
 
 export interface SnoozeChoiceMenuProps {
@@ -76,18 +77,7 @@ export function SnoozeChoiceMenu({
   };
 
   const openDatePicker = () => {
-    const input = dateInputRef.current;
-    if (!input) return;
-    if (typeof input.showPicker === 'function') {
-      try {
-        input.showPicker();
-        return;
-      } catch {
-        /* Fall back to focus + click when showPicker throws */
-      }
-    }
-    input.focus({ preventScroll: true });
-    input.click();
+    openNativeDateInput(dateInputRef.current);
   };
 
   return (

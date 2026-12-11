@@ -129,8 +129,7 @@ function renderOneTimeTasks({
 }
 
 /**
- * Collapsible Recurring (approximate window) and One-Time (undated) sections shared between
- * the standalone Tasks view and the inline Calendar undated feed.
+ * Collapsible Recurring and One-Time sections shared by the Soon view and the calendar's Soon column.
  */
 export function OffCalendarTaskSections({
   periodicTasks,
@@ -213,9 +212,9 @@ export function OffCalendarTaskSections({
 }
 
 /**
- * Off-calendar Tasks view displaying:
- * 1. Recurring: approximate window routines currently inside/past their window (or "Not done yet").
- * 2. One-Time: undated one-time tasks in user-defined drag-to-reorder order.
+ * Soon view:
+ * 1. Recurring: approximate routines currently inside or past their window (or not done yet).
+ * 2. One-Time: undated one-time tasks in manual order.
  */
 export function TasksView({
   periodicTasks,

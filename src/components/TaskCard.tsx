@@ -157,7 +157,7 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
   const showMoveToSoonAction = someday && !!onMoveToSoon;
   const canSkip = fixedRecurring && !completed && !fixedSnoozed && !!onRequestSkipOccurrence;
   const urgency = getTaskUrgency(task.dueAt);
-  const borderColor = 'var(--priority-none, #c7c7cc)';
+  const borderColor = 'var(--checkbox-border, #c7c7cc)';
   const dueLabel = windowPeriodic ? null : formatRowDue(task.dueAt, urgency);
 
   useEffect(() => {
@@ -695,8 +695,8 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
           title={completed ? 'Mark incomplete' : recurring ? 'Complete this occurrence' : 'Complete'}
           className={`relative flex-shrink-0 w-[21px] h-[21px] mt-[2.5px] desktop:mt-[1px] rounded-[5px] border-[1.5px] flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:ring-offset-surface after:absolute after:-inset-2 after:content-[''] ${contentOpacityClass}`}
           style={{
-            borderColor: completed || justCompleted ? '#34C759' : borderColor,
-            backgroundColor: completed || justCompleted ? '#34C759' : 'transparent',
+            borderColor: completed || justCompleted ? 'var(--success)' : borderColor,
+            backgroundColor: completed || justCompleted ? 'var(--success)' : 'transparent',
             color: '#fff',
           }}
         >

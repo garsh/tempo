@@ -69,7 +69,7 @@
   --muted: light-dark(#68696e, #8c8c94);
 
   --overdue: light-dark(#d42626, #f87171);
-  --priority-none: light-dark(#c7c7cc, #5c5c60);
+  --checkbox-border: light-dark(#c7c7cc, #5c5c60);
   --success: #34c759;
   --success-text: light-dark(#15803d, #4ade80);
   --warning-text: light-dark(#b45309, #fbbf24);
@@ -137,7 +137,6 @@
   --color-secondary: var(--secondary);
   --color-muted: var(--muted);
   --color-overdue: var(--overdue);
-  --color-priority-none: var(--priority-none);
   --color-success: var(--success);
   --color-success-text: var(--success-text);
   --color-warning-text: var(--warning-text);

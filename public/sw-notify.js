@@ -42,6 +42,10 @@ async function readBodyTextCapped(request, maxBytes) {
   return text;
 }
 
+function redirectTo(path) {
+  return Response.redirect(new URL(path, self.location.origin).href, 303);
+}
+
 /** OS share is `none`. A Tempo page is `same-origin`. `same-site` is another *.bot.nu host. */
 function isTrustedShareSite(request) {
   const fetchSite = (request.headers.get('sec-fetch-site') || '').toLowerCase();
@@ -50,14 +54,14 @@ function isTrustedShareSite(request) {
 
 async function handleShare(request) {
   if (!isTrustedShareSite(request)) {
-    return Response.redirect(new URL('/', self.location.origin).href, 303);
+    return redirectTo('/');
   }
 
   let combined = '';
   try {
     const bodyText = await readBodyTextCapped(request, SHARE_BODY_MAX);
     if (bodyText === null) {
-      return Response.redirect(new URL('/', self.location.origin).href, 303);
+      return redirectTo('/');
     }
     const params = new URLSearchParams(bodyText);
     combined = shareTextFromForm(params.get('title'), params.get('text'), params.get('url'));
@@ -66,7 +70,7 @@ async function handleShare(request) {
   }
 
   if (!combined) {
-    return Response.redirect(new URL('/', self.location.origin).href, 303);
+    return redirectTo('/');
   }
 
   const cache = await caches.open(SHARE_CACHE);
@@ -76,7 +80,7 @@ async function handleShare(request) {
       headers: { 'Content-Type': 'application/json' },
     })
   );
-  return Response.redirect(new URL('/?share=1', self.location.origin).href, 303);
+  return redirectTo('/?share=1');
 }
 
 self.addEventListener('fetch', (event) => {

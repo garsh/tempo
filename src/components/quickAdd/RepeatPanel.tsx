@@ -16,6 +16,7 @@ import {
   startOfDay,
 } from '../../domain/recurrence';
 import { usePrefs } from '../../prefs/prefs';
+import { openNativeDateInput } from '../ui/openNativeDateInput';
 
 export type EndMode = 'never' | 'on_date' | 'after_count';
 
@@ -130,18 +131,7 @@ export function RepeatPanel({
   }, [monthDay]);
   const logDateInputRef = useRef<HTMLInputElement>(null);
   const openLogDatePicker = () => {
-    const input = logDateInputRef.current;
-    if (!input) return;
-    if (typeof input.showPicker === 'function') {
-      try {
-        input.showPicker();
-        return;
-      } catch {
-        /* Fall back to focus + click */
-      }
-    }
-    input.focus({ preventScroll: true });
-    input.click();
+    openNativeDateInput(logDateInputRef.current);
   };
   const seasonPresets = getSeasonPresets(prefs.hemisphere);
   const currentAnnualWindow = {

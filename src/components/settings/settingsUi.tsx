@@ -58,10 +58,6 @@ export function Card({ children, className = '' }: { children: ReactNode; classN
   return <div className={`mx-4 mb-4 rounded-[12px] bg-elevated overflow-hidden ${className}`}>{children}</div>;
 }
 
-export function Note({ children }: { children: ReactNode }) {
-  return <p className="px-8 -mt-2 mb-4 text-[12px] leading-relaxed text-secondary">{children}</p>;
-}
-
 const rowBase = 'w-full min-h-[50px] flex items-center pl-[16px] pr-[18px] gap-[12px] text-left';
 
 /** Row with icon + label + optional value + chevron. Renders as a button (or <a> with href). */
@@ -99,20 +95,6 @@ export function NavRow({
     <button type="button" onClick={onClick} className={`${rowBase} active:bg-hover hover:bg-hover cursor-pointer`}>
       {inner}
     </button>
-  );
-}
-
-/** Static row with a right-side control (switch, select, input). */
-export function ControlRow({ icon, label, sub, children }: { icon?: ReactNode; label: ReactNode; sub?: ReactNode; children: ReactNode }) {
-  return (
-    <div className={rowBase}>
-      {icon && <span className="w-5 h-5 shrink-0 flex items-center justify-center">{icon}</span>}
-      <span className="flex-1 min-w-0 py-2">
-        <span className="block text-[17px] desktop:text-[15px] text-ink">{label}</span>
-        {sub && <span className="block text-[12px] text-secondary leading-snug mt-0.5">{sub}</span>}
-      </span>
-      {children}
-    </div>
   );
 }
 
