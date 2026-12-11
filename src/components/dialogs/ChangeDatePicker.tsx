@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type Ref } from 'react';
 import type { Task } from '../../types/task';
 import { formatDate, getDueDatePart } from '../../domain/recurrence';
 import { openNativeDateInput } from '../ui/openNativeDateInput';
@@ -49,6 +49,12 @@ export function ChangeDatePicker({
     completedMaxDateRef.current = completedMaxDate;
   });
 
+  useLayoutEffect(() => {
+    if (inputRef.current && !pendingRef.current) {
+      inputRef.current.max = maxDate ?? '';
+    }
+  }, [maxDate]);
+
   useEffect(() => {
     const input = inputRef.current;
     if (!input) return;
@@ -57,6 +63,7 @@ export function ChangeDatePicker({
       const pickedDate = input.value;
       const pending = pendingRef.current;
       if (!pending || !pickedDate) return;
+      if (input.max && pickedDate > input.max) return;
       if (onSaveTaskRef.current) {
         void onSaveTaskRef.current(pending.task, pickedDate);
       } else {
@@ -120,7 +127,6 @@ export function ChangeDatePicker({
     <input
       ref={inputRef}
       type="date"
-      max={maxDate}
       tabIndex={-1}
       aria-hidden="true"
       aria-label={ariaLabel}

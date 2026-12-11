@@ -98,7 +98,6 @@ vi.mock('../../hooks/useAutoSync', () => ({
 
 vi.mock('../../pwa/shareText', () => ({
   takeSharedText: vi.fn().mockResolvedValue(''),
-  shareTextFromParts: vi.fn().mockReturnValue(''),
 }));
 
 vi.mock('../PwaUpdatePrompt', () => ({

@@ -1,6 +1,12 @@
 import { addDays, formatDate } from './recurrence';
 import { shiftMonth, startOfWeek, type CalendarDayCell } from './calendar';
 import type { NewTaskDefaultDate } from '../prefs/prefs';
+import {
+  readLocalStorage,
+  writeLocalStorage,
+  type ReadableStorage,
+  type WritableStorage,
+} from './storage';
 
 /** Month + year title for the calendar header (e.g. "November 2026"). */
 export function calendarHeaderTitle(
@@ -65,19 +71,6 @@ export function resolveNewTaskDefaults(params: {
     return { dueAt: null, someday: false };
   }
   return { dueAt: params.selectedDateStr ?? undefined, someday: false };
-}
-
-/**
- * Resolve the default `dueAt` passed to QuickAddSheet when opening a new task.
- */
-export function resolveNewTaskDefaultDueAt(params: {
-  activeView: ActiveMainView;
-  showDated?: boolean;
-  showUndated: boolean;
-  newTaskDefaultDate: NewTaskDefaultDate;
-  selectedDateStr: string | null | undefined;
-}): string | null | undefined {
-  return resolveNewTaskDefaults(params).dueAt;
 }
 
 export interface ShiftCalendarResult {
@@ -213,31 +206,18 @@ export const CALENDAR_EXPANDED_STORAGE_KEY = 'tempo_calendar_expanded';
  * Accepts 'month' | 'week', or boolean string representations ('true' | 'false', '1' | '0').
  * Defaults to false (week view) if not set or invalid.
  */
-export function readStoredCalendarExpanded(storage?: Pick<Storage, 'getItem'>): boolean {
-  try {
-    const s = storage ?? (typeof localStorage !== 'undefined' ? localStorage : undefined);
-    const raw = s?.getItem(CALENDAR_EXPANDED_STORAGE_KEY);
-    if (raw === 'month' || raw === 'true' || raw === '1') return true;
-    if (raw === 'week' || raw === 'false' || raw === '0') return false;
-  } catch {
-    /* ignore storage access errors */
-  }
+export function readStoredCalendarExpanded(storage?: ReadableStorage): boolean {
+  const raw = readLocalStorage(CALENDAR_EXPANDED_STORAGE_KEY, storage);
+  if (raw === 'month' || raw === 'true' || raw === '1') return true;
+  if (raw === 'week' || raw === 'false' || raw === '0') return false;
   return false;
 }
 
 /**
  * Saves whether the calendar is showing month view (expanded) or week view (collapsed).
  */
-export function saveStoredCalendarExpanded(
-  expanded: boolean,
-  storage?: Pick<Storage, 'setItem'>
-): void {
-  try {
-    const s = storage ?? (typeof localStorage !== 'undefined' ? localStorage : undefined);
-    s?.setItem(CALENDAR_EXPANDED_STORAGE_KEY, expanded ? 'month' : 'week');
-  } catch {
-    /* ignore storage errors */
-  }
+export function saveStoredCalendarExpanded(expanded: boolean, storage?: WritableStorage): void {
+  writeLocalStorage(CALENDAR_EXPANDED_STORAGE_KEY, expanded ? 'month' : 'week', storage);
 }
 
 export type ActiveMainView = 'calendar' | 'soon' | 'someday' | 'recurring';
@@ -248,33 +228,20 @@ export const ACTIVE_VIEW_STORAGE_KEY = 'tempo_active_view';
  * Reads which primary view ('calendar' | 'soon' | 'someday' | 'recurring') was last active.
  * Maps legacy 'tasks' to 'calendar' and defaults to 'calendar' if unset or invalid.
  */
-export function readStoredActiveView(storage?: Pick<Storage, 'getItem'>): ActiveMainView {
-  try {
-    const s = storage ?? (typeof localStorage !== 'undefined' ? localStorage : undefined);
-    const raw = s?.getItem(ACTIVE_VIEW_STORAGE_KEY);
-    if (raw === 'recurring') return 'recurring';
-    if (raw === 'soon') return 'soon';
-    if (raw === 'someday') return 'someday';
-    if (raw === 'calendar' || raw === 'tasks') return 'calendar';
-  } catch {
-    /* ignore storage access errors */
-  }
+export function readStoredActiveView(storage?: ReadableStorage): ActiveMainView {
+  const raw = readLocalStorage(ACTIVE_VIEW_STORAGE_KEY, storage);
+  if (raw === 'recurring') return 'recurring';
+  if (raw === 'soon') return 'soon';
+  if (raw === 'someday') return 'someday';
+  if (raw === 'calendar' || raw === 'tasks') return 'calendar';
   return 'calendar';
 }
 
 /**
  * Persists which primary view ('calendar' | 'soon' | 'someday' | 'recurring') is currently active.
  */
-export function saveStoredActiveView(
-  view: ActiveMainView,
-  storage?: Pick<Storage, 'setItem'>
-): void {
-  try {
-    const s = storage ?? (typeof localStorage !== 'undefined' ? localStorage : undefined);
-    s?.setItem(ACTIVE_VIEW_STORAGE_KEY, view);
-  } catch {
-    /* ignore storage errors */
-  }
+export function saveStoredActiveView(view: ActiveMainView, storage?: WritableStorage): void {
+  writeLocalStorage(ACTIVE_VIEW_STORAGE_KEY, view, storage);
 }
 
 export const CALENDAR_SELECTED_DATE_STORAGE_KEY = 'tempo_calendar_selected_date';
@@ -294,16 +261,11 @@ function isValidIsoDate(value: string): boolean {
  */
 export function readStoredCalendarSelectedDate(
   todayKey: string,
-  storage?: Pick<Storage, 'getItem'>
+  storage?: ReadableStorage
 ): string {
-  try {
-    const s = storage ?? (typeof localStorage !== 'undefined' ? localStorage : undefined);
-    const raw = s?.getItem(CALENDAR_SELECTED_DATE_STORAGE_KEY);
-    if (!raw || raw === CALENDAR_SELECTED_TODAY_SENTINEL) return todayKey;
-    if (isValidIsoDate(raw)) return raw;
-  } catch {
-    /* ignore storage access errors */
-  }
+  const raw = readLocalStorage(CALENDAR_SELECTED_DATE_STORAGE_KEY, storage);
+  if (!raw || raw === CALENDAR_SELECTED_TODAY_SENTINEL) return todayKey;
+  if (isValidIsoDate(raw)) return raw;
   return todayKey;
 }
 
@@ -314,18 +276,13 @@ export function readStoredCalendarSelectedDate(
 export function saveStoredCalendarSelectedDate(
   selectedDateStr: string | null | undefined,
   todayKey: string,
-  storage?: Pick<Storage, 'setItem'>
+  storage?: WritableStorage
 ): void {
-  try {
-    const s = storage ?? (typeof localStorage !== 'undefined' ? localStorage : undefined);
-    const value =
-      !selectedDateStr || selectedDateStr === todayKey || !isValidIsoDate(selectedDateStr)
-        ? CALENDAR_SELECTED_TODAY_SENTINEL
-        : selectedDateStr;
-    s?.setItem(CALENDAR_SELECTED_DATE_STORAGE_KEY, value);
-  } catch {
-    /* ignore storage errors */
-  }
+  const value =
+    !selectedDateStr || selectedDateStr === todayKey || !isValidIsoDate(selectedDateStr)
+      ? CALENDAR_SELECTED_TODAY_SENTINEL
+      : selectedDateStr;
+  writeLocalStorage(CALENDAR_SELECTED_DATE_STORAGE_KEY, value, storage);
 }
 
 export const CALENDAR_COMPLETED_COLLAPSED_STORAGE_KEY = 'tempo_calendar_completed_collapsed';
@@ -334,17 +291,10 @@ export const CALENDAR_COMPLETED_COLLAPSED_STORAGE_KEY = 'tempo_calendar_complete
  * Reads whether the Calendar day list's "Completed" group should start collapsed.
  * Accepts 'true' | '1' as true and 'false' | '0' as false. Defaults to false otherwise or on error.
  */
-export function readStoredCalendarCompletedCollapsed(
-  storage?: Pick<Storage, 'getItem'>
-): boolean {
-  try {
-    const s = storage ?? (typeof localStorage !== 'undefined' ? localStorage : undefined);
-    const raw = s?.getItem(CALENDAR_COMPLETED_COLLAPSED_STORAGE_KEY);
-    if (raw === 'true' || raw === '1') return true;
-    if (raw === 'false' || raw === '0') return false;
-  } catch {
-    /* ignore storage access errors */
-  }
+export function readStoredCalendarCompletedCollapsed(storage?: ReadableStorage): boolean {
+  const raw = readLocalStorage(CALENDAR_COMPLETED_COLLAPSED_STORAGE_KEY, storage);
+  if (raw === 'true' || raw === '1') return true;
+  if (raw === 'false' || raw === '0') return false;
   return false;
 }
 
@@ -353,14 +303,13 @@ export function readStoredCalendarCompletedCollapsed(
  */
 export function saveStoredCalendarCompletedCollapsed(
   collapsed: boolean,
-  storage?: Pick<Storage, 'setItem'>
+  storage?: WritableStorage
 ): void {
-  try {
-    const s = storage ?? (typeof localStorage !== 'undefined' ? localStorage : undefined);
-    s?.setItem(CALENDAR_COMPLETED_COLLAPSED_STORAGE_KEY, collapsed ? 'true' : 'false');
-  } catch {
-    /* ignore storage errors */
-  }
+  writeLocalStorage(
+    CALENDAR_COMPLETED_COLLAPSED_STORAGE_KEY,
+    collapsed ? 'true' : 'false',
+    storage
+  );
 }
 
 export const CALENDAR_COLLAPSED_SECTIONS_STORAGE_KEY = 'tempo_calendar_collapsed_sections';
@@ -382,12 +331,11 @@ const PERSISTED_CALENDAR_SECTION_KEYS: readonly PersistedCalendarSectionKey[] = 
  * Reads persisted collapsed states for Calendar sections (excluding Completed, which has its own key).
  */
 export function readStoredCalendarCollapsedSections(
-  storage?: Pick<Storage, 'getItem'>
+  storage?: ReadableStorage
 ): Partial<Record<PersistedCalendarSectionKey, boolean>> {
+  const raw = readLocalStorage(CALENDAR_COLLAPSED_SECTIONS_STORAGE_KEY, storage);
+  if (!raw) return {};
   try {
-    const s = storage ?? (typeof localStorage !== 'undefined' ? localStorage : undefined);
-    const raw = s?.getItem(CALENDAR_COLLAPSED_SECTIONS_STORAGE_KEY);
-    if (!raw) return {};
     const parsed = JSON.parse(raw) as unknown;
     if (!parsed || typeof parsed !== 'object') return {};
     const record = parsed as Record<string, unknown>;
@@ -399,9 +347,8 @@ export function readStoredCalendarCollapsedSections(
     }
     return result;
   } catch {
-    /* ignore storage/parse errors */
+    return {};
   }
-  return {};
 }
 
 /**
@@ -409,20 +356,15 @@ export function readStoredCalendarCollapsedSections(
  */
 export function saveStoredCalendarCollapsedSections(
   collapsed: Record<string, boolean>,
-  storage?: Pick<Storage, 'setItem'>
+  storage?: WritableStorage
 ): void {
-  try {
-    const s = storage ?? (typeof localStorage !== 'undefined' ? localStorage : undefined);
-    const payload: Partial<Record<PersistedCalendarSectionKey, boolean>> = {};
-    for (const key of PERSISTED_CALENDAR_SECTION_KEYS) {
-      if (collapsed[key]) {
-        payload[key] = true;
-      }
+  const payload: Partial<Record<PersistedCalendarSectionKey, boolean>> = {};
+  for (const key of PERSISTED_CALENDAR_SECTION_KEYS) {
+    if (collapsed[key]) {
+      payload[key] = true;
     }
-    s?.setItem(CALENDAR_COLLAPSED_SECTIONS_STORAGE_KEY, JSON.stringify(payload));
-  } catch {
-    /* ignore storage errors */
   }
+  writeLocalStorage(CALENDAR_COLLAPSED_SECTIONS_STORAGE_KEY, JSON.stringify(payload), storage);
 }
 
 export type CalendarSwipeEvent =
@@ -484,7 +426,7 @@ export function shortMonthNames(locale?: string): string[] {
 export const PICKER_YEAR_COLUMNS = 4;
 export const PICKER_PAST_YEARS = 56;
 export const PICKER_FUTURE_YEARS = 47;
-export const PICKER_DEFAULT_VISIBLE_FUTURE_YEARS = 12;
+const PICKER_DEFAULT_VISIBLE_FUTURE_YEARS = 12;
 
 /**
  * Build the scrollable year grid list so `currentYear` always starts at column 0 of its row,
@@ -529,5 +471,3 @@ export function pickerDefaultScrollYear(selectedYear: number, currentYear: numbe
     Math.floor((selectedYear - currentYear) / PICKER_YEAR_COLUMNS) * PICKER_YEAR_COLUMNS;
   return currentYear + rowOffset;
 }
-
-export { shiftMonth };

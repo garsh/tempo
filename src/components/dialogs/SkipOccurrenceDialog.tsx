@@ -1,12 +1,12 @@
-import { useRef, type FC } from 'react';
+import { useEffect, useRef, useState, type FC } from 'react';
 import { SkipForward, X, ArrowRight, AlertCircle } from 'lucide-react';
 import type { Task } from '../../types/task';
 import {
-  formatDate,
   getDueDatePart,
   getSkipOccurrenceDate,
   isFixedRecurring,
 } from '../../domain/recurrence';
+import { useTodayKey } from '../../hooks/useTodayKey';
 import { ModalDialog } from '../ui/ModalDialog';
 
 interface SkipOccurrenceDialogProps {
@@ -23,19 +23,31 @@ export const SkipOccurrenceDialog: FC<SkipOccurrenceDialogProps> = ({
   onConfirm,
 }) => {
   const cancelBtnRef = useRef<HTMLButtonElement>(null);
+  const todayKey = useTodayKey();
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    setIsSubmitting(false);
+  }, [isOpen, task?.id]);
 
   if (!isOpen || !task) return null;
 
   const recurring = isFixedRecurring(task);
-  const curDateStr = task.dueAt ? getDueDatePart(task.dueAt) : formatDate(new Date());
+  const curDateStr = task.dueAt ? getDueDatePart(task.dueAt) : todayKey;
   const nextOccurrenceDueAt = recurring ? getSkipOccurrenceDate(task, curDateStr) : null;
 
   const currentLabel = curDateStr;
   const nextLabel = nextOccurrenceDueAt ?? 'End of recurrence';
 
   const handleConfirm = async () => {
-    await onConfirm(task, curDateStr);
-    onClose();
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+    try {
+      await onConfirm(task, curDateStr);
+      onClose();
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -125,8 +137,9 @@ export const SkipOccurrenceDialog: FC<SkipOccurrenceDialogProps> = ({
           {recurring && (
             <button
               type="button"
+              disabled={isSubmitting}
               onClick={handleConfirm}
-              className="px-7 py-3 text-[17px] sm:text-[18px] font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-2xl shadow-lg transition-colors active:scale-95 cursor-pointer"
+              className="px-7 py-3 text-[17px] sm:text-[18px] font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-2xl shadow-lg transition-colors active:scale-95 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Skip Occurrence
             </button>

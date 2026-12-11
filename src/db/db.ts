@@ -680,22 +680,24 @@ export async function saveTask(task: TaskInput, options?: SaveTaskOptions): Prom
   return fullTask;
 }
 
-function capSortOrderByDate(map: Record<string, number>): Record<string, number> | undefined {
+function capDateKeyedMap<V>(
+  map: Record<string, V>,
+  predicate: (key: string, value: V) => boolean
+): Record<string, V> | undefined {
   const entries = Object.entries(map)
-    .filter(([, v]) => typeof v === 'number' && Number.isFinite(v))
+    .filter(([k, v]) => predicate(k, v))
     .sort(([a], [b]) => a.localeCompare(b));
   if (entries.length === 0) return undefined;
   const capped = entries.length > MAX_HISTORY ? entries.slice(-MAX_HISTORY) : entries;
   return Object.fromEntries(capped);
 }
 
+function capSortOrderByDate(map: Record<string, number>): Record<string, number> | undefined {
+  return capDateKeyedMap(map, (_, v) => typeof v === 'number' && Number.isFinite(v));
+}
+
 function capDateTimestamps(map: Record<string, number>): Record<string, number> | undefined {
-  const entries = Object.entries(map)
-    .filter(([, v]) => typeof v === 'number' && Number.isFinite(v) && v > 0)
-    .sort(([a], [b]) => a.localeCompare(b));
-  if (entries.length === 0) return undefined;
-  const capped = entries.length > MAX_HISTORY ? entries.slice(-MAX_HISTORY) : entries;
-  return Object.fromEntries(capped);
+  return capDateKeyedMap(map, (_, v) => typeof v === 'number' && Number.isFinite(v) && v > 0);
 }
 
 function latestDateKey(map: Record<string, number> | undefined): string | null {
@@ -1038,8 +1040,10 @@ export async function completeTask(id: string, dateStr?: string): Promise<Task |
           ? { skippedDateUpdatedAt }
           : { skippedDateUpdatedAt: undefined }),
         updatedAt: now,
-        // Clear stored subtask checks so the next occurrence starts unchecked.
-        subtasks: (task.subtasks || []).map((s) => ({ ...s, completed: false })),
+        // Clear stored legacy subtask checks so the next occurrence starts unchecked.
+        ...(task.subtasks && task.subtasks.length > 0
+          ? { subtasks: task.subtasks.map((s) => ({ ...s, completed: false })) }
+          : {}),
       };
       recordDiagEvent(
         'complete_recurring',
@@ -1248,12 +1252,7 @@ function removeFromSkippedTombstones(
 }
 
 function capRescheduledDates(map: Record<string, string>): Record<string, string> | undefined {
-  const entries = Object.entries(map)
-    .filter(([k, v]) => k !== v)
-    .sort(([a], [b]) => a.localeCompare(b));
-  if (entries.length === 0) return undefined;
-  const capped = entries.length > MAX_HISTORY ? entries.slice(-MAX_HISTORY) : entries;
-  return Object.fromEntries(capped);
+  return capDateKeyedMap(map, (k, v) => k !== v);
 }
 
 export interface MoveRecurringResult {

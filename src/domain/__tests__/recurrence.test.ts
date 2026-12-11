@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
   addDays,
-  calculateNextDueDate,
   completionTimestampForDate,
   formatDate,
   formatRecurrenceLabel,
@@ -15,6 +14,7 @@ import {
   isRecurrenceFinished,
   isRecurring,
   isSkippedOnDate,
+  nextMonthDayAfter,
   parseDate,
   projectTaskForDate,
   taskOccursOnDate,
@@ -32,80 +32,12 @@ describe('Recurrence Engine', () => {
     expect(parsed.getDate()).toBe(25);
   });
 
-  describe('calculateNextDueDate', () => {
-    it('calculates after_completion cadence from completion date', () => {
-      const task = {
-        recurrence: {
-          type: 'after_completion' as const,
-          intervalValue: 3,
-          intervalUnit: 'days' as const,
-        },
-        dueAt: '2026-09-20',
-      };
-      const completionDate = new Date(2026, 8, 25);
-      expect(calculateNextDueDate(task, completionDate)).toBe('2026-09-28');
-    });
-
-    it('returns date-only string when rolling a task with legacy time-of-day', () => {
-      const task = {
-        recurrence: {
-          type: 'after_completion' as const,
-          intervalValue: 1,
-          intervalUnit: 'weeks' as const,
-        },
-        dueAt: '2026-09-20T09:00',
-      };
-      const completionDate = new Date(2026, 8, 25, 18, 0);
-      expect(calculateNextDueDate(task, completionDate)).toBe('2026-10-02');
-    });
-
-    it('calculates after_completion with weeks and months', () => {
-      const taskWeeks = {
-        recurrence: {
-          type: 'after_completion' as const,
-          intervalValue: 2,
-          intervalUnit: 'weeks' as const,
-        },
-        dueAt: '2026-09-01',
-      };
-      const completionDate = new Date(2026, 8, 10);
-      expect(calculateNextDueDate(taskWeeks, completionDate)).toBe('2026-09-24');
-
-      const taskMonths = {
-        recurrence: {
-          type: 'after_completion' as const,
-          intervalValue: 1,
-          intervalUnit: 'months' as const,
-        },
-        dueAt: '2026-09-01',
-      };
-      expect(calculateNextDueDate(taskMonths, completionDate)).toBe('2026-10-10');
-    });
-
-    it('advances fixed_interval from current due date', () => {
-      const task = {
-        recurrence: {
-          type: 'fixed_interval' as const,
-          intervalValue: 7,
-          intervalUnit: 'days' as const,
-        },
-        dueAt: '2026-09-25',
-      };
-      const completionDate = new Date(2026, 8, 25);
-      expect(calculateNextDueDate(task, completionDate)).toBe('2026-10-02');
-    });
-
-    it('catches up overdue fixed_interval tasks past completion date', () => {
-      const task = {
-        recurrence: {
-          type: 'fixed_interval' as const,
-          intervalValue: 7,
-          intervalUnit: 'days' as const,
-        },
-        dueAt: '2026-09-01',
-      };
-      const completionDate = new Date(2026, 8, 25);
-      expect(calculateNextDueDate(task, completionDate)).toBe('2026-09-29');
+  describe('nextMonthDayAfter', () => {
+    it('clamps monthly-by-date occurrences to the end of short months', () => {
+      const jan31 = new Date(2026, 0, 31);
+      const next = nextMonthDayAfter(jan31, 31, 1);
+      expect(next.getMonth()).toBe(1);
+      expect(next.getDate()).toBe(28);
     });
   });
 
@@ -582,104 +514,23 @@ describe('Per-day recurrence occurrences & completion', () => {
       expect(getNextUncompletedOccurrenceDate(monthlyDay1, new Date(2026, 10, 23, 9, 0))).toBe('2026-12-01');
     });
 
-    it('handles extreme far-past or invalid dueAt without hanging on catch-up loops', () => {
-      const completionDate = new Date(2026, 10, 27, 10, 0);
-
+    it('formats weekday and monthDay recurrence labels', () => {
       expect(
-        calculateNextDueDate(
-          {
-            dueAt: '0100-01-01',
-            recurrence: { type: 'fixed_interval', intervalValue: 1, intervalUnit: 'days' },
-          },
-          completionDate
-        )
-      ).toBe('2026-11-28');
-
+        formatRecurrenceLabel({
+          type: 'fixed_interval',
+          intervalValue: 1,
+          intervalUnit: 'weeks',
+          weekdays: [1, 2, 3, 4, 5],
+        })
+      ).toContain('Mon');
       expect(
-        calculateNextDueDate(
-          {
-            dueAt: '-200000-01-01T09:15',
-            recurrence: { type: 'fixed_interval', intervalValue: 1, intervalUnit: 'days' },
-          },
-          completionDate
-        )
-      ).toBe('2026-11-28');
-
-      expect(
-        calculateNextDueDate(
-          {
-            dueAt: '0100-01-01',
-            startDate: '0100-01-01',
-            recurrence: {
-              type: 'fixed_interval',
-              intervalValue: 2,
-              intervalUnit: 'weeks',
-              weekdays: [5],
-            },
-          },
-          completionDate
-        )
-      ).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-
-      expect(
-        calculateNextDueDate(
-          {
-            dueAt: '0100-01-15',
-            recurrence: {
-              type: 'fixed_interval',
-              intervalValue: 1,
-              intervalUnit: 'months',
-              monthDay: 15,
-            },
-          },
-          completionDate
-        )
-      ).toBe('2026-12-15');
-
-      expect(
-        calculateNextDueDate(
-          {
-            dueAt: '1950-01-15',
-            recurrence: {
-              type: 'fixed_interval',
-              intervalValue: 1,
-              intervalUnit: 'months',
-              monthDay: 15,
-            },
-          },
-          completionDate
-        )
-      ).toBe('2026-12-15');
-
-      expect(
-        calculateNextDueDate(
-          {
-            dueAt: '1950-01-01',
-            recurrence: { type: 'fixed_interval', intervalValue: 1, intervalUnit: 'months' },
-          },
-          completionDate
-        )
-      ).toBe('2026-12-01');
-
-      expect(
-        calculateNextDueDate(
-          {
-            dueAt: '0100-01-01',
-            recurrence: { type: 'fixed_interval', intervalValue: 1, intervalUnit: 'months' },
-          },
-          completionDate
-        )
-      ).toBe('2026-12-27');
-
-      expect(
-        calculateNextDueDate(
-          {
-            dueAt: 'not-a-date',
-            recurrence: { type: 'fixed_interval', intervalValue: 1, intervalUnit: 'days' },
-          },
-          completionDate
-        )
-      ).toBe('2026-11-28');
+        formatRecurrenceLabel({
+          type: 'fixed_interval',
+          intervalValue: 1,
+          intervalUnit: 'months',
+          monthDay: 1,
+        })
+      ).toContain('day 1');
     });
   });
 });

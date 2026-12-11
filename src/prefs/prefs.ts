@@ -139,7 +139,7 @@ export function hasSyncedPrefs(synced: SyncedPrefs | null | undefined): boolean 
   );
 }
 
-export function syncedPrefsEqual(a: SyncedPrefs, b: SyncedPrefs): boolean {
+function syncedPrefsEqual(a: SyncedPrefs, b: SyncedPrefs): boolean {
   return PREF_KEYS.every(
     (k) => a.values[k] === b.values[k] && (a.updatedAt[k] ?? 0) === (b.updatedAt[k] ?? 0)
   );

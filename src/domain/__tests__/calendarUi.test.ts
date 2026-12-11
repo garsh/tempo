@@ -25,7 +25,6 @@ import {
   readStoredCalendarCompletedCollapsed,
   readStoredCalendarExpanded,
   readStoredCalendarSelectedDate,
-  resolveNewTaskDefaultDueAt,
   resolveNewTaskDefaults,
   saveStoredActiveView,
   saveStoredCalendarCollapsedSections,
@@ -657,16 +656,8 @@ describe('header arrow stepping and month/year picker helpers', () => {
     expect(pickerDefaultScrollYear(2040, 2026)).toBe(2038);
   });
 
-  describe('resolveNewTaskDefaults & resolveNewTaskDefaultDueAt', () => {
+  describe('resolveNewTaskDefaults', () => {
     it('returns selectedDateStr when preference is dated in calendar view with Soon visible', () => {
-      expect(
-        resolveNewTaskDefaultDueAt({
-          activeView: 'calendar',
-          showUndated: true,
-          newTaskDefaultDate: 'dated',
-          selectedDateStr: '2026-11-23',
-        })
-      ).toBe('2026-11-23');
       expect(
         resolveNewTaskDefaults({
           activeView: 'calendar',
@@ -679,12 +670,12 @@ describe('header arrow stepping and month/year picker helpers', () => {
 
     it('returns null (Soon) when preference is undated in calendar view with Soon visible', () => {
       expect(
-        resolveNewTaskDefaultDueAt({
+        resolveNewTaskDefaults({
           activeView: 'calendar',
           showUndated: true,
           newTaskDefaultDate: 'undated',
           selectedDateStr: '2026-11-23',
-        })
+        }).dueAt
       ).toBeNull();
     });
 
@@ -712,31 +703,31 @@ describe('header arrow stepping and month/year picker helpers', () => {
 
     it('uses selectedDateStr in calendar view when Soon is hidden even when preference is undated', () => {
       expect(
-        resolveNewTaskDefaultDueAt({
+        resolveNewTaskDefaults({
           activeView: 'calendar',
           showUndated: false,
           newTaskDefaultDate: 'undated',
           selectedDateStr: '2026-11-23',
-        })
+        }).dueAt
       ).toBe('2026-11-23');
     });
 
     it('respects newTaskDefaultDate in recurring view', () => {
       expect(
-        resolveNewTaskDefaultDueAt({
+        resolveNewTaskDefaults({
           activeView: 'recurring',
           showUndated: true,
           newTaskDefaultDate: 'dated',
           selectedDateStr: '2026-11-23',
-        })
+        }).dueAt
       ).toBe('2026-11-23');
       expect(
-        resolveNewTaskDefaultDueAt({
+        resolveNewTaskDefaults({
           activeView: 'recurring',
           showUndated: false,
           newTaskDefaultDate: 'undated',
           selectedDateStr: '2026-11-23',
-        })
+        }).dueAt
       ).toBeNull();
     });
   });

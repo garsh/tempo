@@ -15,8 +15,10 @@ import {
 } from '../domain/syncPayload';
 import {
   getLocalSyncedBeforeForFile,
+  getRememberedDriveFileId,
   getTombstonesPrunedBefore,
   recordSyncedFile,
+  setRememberedDriveFileId,
   setTombstonesPrunedBefore,
 } from './syncWatermark';
 import {
@@ -31,7 +33,6 @@ import type { SyncData, Task } from '../types/task';
 const BACKUP_FILENAME = 'tempo_backup.json';
 const DRIVE_API_URL = 'https://www.googleapis.com/drive/v3';
 const UPLOAD_API_URL = 'https://www.googleapis.com/upload/drive/v3';
-const DRIVE_FILE_ID_KEY = 'tempo_drive_backup_file_id';
 const DRIVE_FILE_ID_RE = /^[A-Za-z0-9_-]+$/;
 const DRIVE_META_TIMEOUT_MS = 25_000;
 const DRIVE_DATA_TIMEOUT_MS = 60_000;
@@ -129,24 +130,6 @@ export function orderBackupFileIdsNewestFirst(
     .map((file) => file.id ?? '');
 }
 
-function readRememberedFileId(): string | null {
-  try {
-    if (typeof localStorage === 'undefined') return null;
-    return localStorage.getItem(DRIVE_FILE_ID_KEY);
-  } catch {
-    return null;
-  }
-}
-
-function rememberFileId(fileId: string): void {
-  try {
-    if (typeof localStorage === 'undefined') return;
-    localStorage.setItem(DRIVE_FILE_ID_KEY, fileId);
-  } catch {
-    /* private mode */
-  }
-}
-
 export function driveFileResourcePath(fileId: string): string {
   if (!isSafeDriveFileId(fileId)) throw new Error('Invalid Drive file id');
   return `/files/${encodeURIComponent(fileId)}`;
@@ -185,10 +168,10 @@ export async function getOrCreateAppDataFile(
     files?: { id?: string; modifiedTime?: string }[];
   };
   const ids = orderBackupFileIdsNewestFirst(searchData.files ?? []);
-  const chosen = selectBackupFileId(readRememberedFileId(), ids);
+  const chosen = selectBackupFileId(getRememberedDriveFileId(), ids);
   if (chosen) {
     if (isCancelled?.()) throw new SyncCancelledError();
-    rememberFileId(chosen);
+    setRememberedDriveFileId(chosen);
     recordDiagEvent('drive_file', `chosen=${chosen} matches=${ids.filter(isSafeDriveFileId).length}`);
     return chosen;
   }
@@ -223,7 +206,7 @@ export async function getOrCreateAppDataFile(
     throw new Error('Drive returned an invalid file id');
   }
   if (isCancelled?.()) throw new SyncCancelledError();
-  rememberFileId(createdFile.id);
+  setRememberedDriveFileId(createdFile.id);
   recordDiagEvent('drive_file', `created=${createdFile.id}`);
   return createdFile.id;
 }

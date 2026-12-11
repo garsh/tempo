@@ -80,21 +80,13 @@ export function completedTasksOnDate(tasks: Task[], dateStr: string): Task[] {
   return tasks
     .filter((t) => {
       if (t.deletedAt) return false;
-      if (isWindowPeriodic(t)) {
-        return isCompletedOnDate(t, dateStr);
-      }
-      if (!t.dueAt && !isFixedRecurring(t)) {
-        return (
-          !t.recurrence &&
-          !!t.completedAt &&
-          t.completedAt >= dayStartMs &&
-          t.completedAt < dayEndMs
-        );
-      }
       if (!t.recurrence) {
         return !!t.completedAt && t.completedAt >= dayStartMs && t.completedAt < dayEndMs;
       }
-      return isCompletedOnDate(t, dateStr);
+      if (isWindowPeriodic(t) || isFixedRecurring(t)) {
+        return isCompletedOnDate(t, dateStr);
+      }
+      return false;
     })
     .map((t) => (!t.recurrence ? t : projectTaskForDate(t, dateStr)));
 }

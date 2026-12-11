@@ -1,3 +1,5 @@
+import { removeLocalStorage } from '../domain/storage';
+
 // Google Identity Services OAuth Helper
 
 declare global {
@@ -67,12 +69,7 @@ export function getStoredClientId(): string {
 }
 
 function forgetLegacyCustomClientId(): void {
-  try {
-    if (typeof localStorage === 'undefined') return;
-    localStorage.removeItem(CLIENT_ID_KEY);
-  } catch {
-    /* private mode */
-  }
+  removeLocalStorage(CLIENT_ID_KEY);
 }
 
 function forgetLegacySessionToken(): void {

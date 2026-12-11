@@ -34,7 +34,7 @@ export const ANNUAL_MONTH_SHORT = [
   'Dec',
 ] as const;
 
-export const ANNUAL_MONTH_LONG = [
+const ANNUAL_MONTH_LONG = [
   '',
   'January',
   'February',
@@ -116,20 +116,21 @@ export function formatAnnualWindowRange(w: AnnualWindow): string {
 
 const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Keep a YYYY-MM-DD first-open date, an explicit clear, or "not present" (undefined). */
-export function normalizeFirstOpenDate(value: unknown): string | null | undefined {
+function normalizeIsoDateField(value: unknown): string | null | undefined {
   if (value === undefined) return undefined;
   if (value === null) return null;
   if (typeof value === 'string' && DATE_ONLY_RE.test(value)) return value;
   return null;
 }
 
+/** Keep a YYYY-MM-DD first-open date, an explicit clear, or "not present" (undefined). */
+export function normalizeFirstOpenDate(value: unknown): string | null | undefined {
+  return normalizeIsoDateField(value);
+}
+
 /** Keep a YYYY-MM-DD snooze boundary date, an explicit clear, or "not present" (undefined). */
 export function normalizeSnoozedDate(value: unknown): string | null | undefined {
-  if (value === undefined) return undefined;
-  if (value === null) return null;
-  if (typeof value === 'string' && DATE_ONLY_RE.test(value)) return value;
-  return null;
+  return normalizeIsoDateField(value);
 }
 
 export function formatDate(date: Date): string {
@@ -182,85 +183,10 @@ export function addInterval(baseDate: Date, value: number, unit: IntervalUnit): 
   return result;
 }
 
-export type NextDueInput = {
-  recurrence: RecurrenceRule;
-  dueAt?: string | null;
-  startDate?: string | null;
-  completionHistory?: number[];
-};
-
 function clampMonthDay(year: number, monthIndex: number, day: number): Date {
   // monthIndex 0-based; day requested 1-31
   const lastDay = new Date(year, monthIndex + 1, 0).getDate();
   return new Date(year, monthIndex, Math.min(day, lastDay));
-}
-
-/**
- * Next occurrence on one of the given weekdays, strictly after `fromDay` (midnight).
- * `intervalWeeks` controls how many weeks to skip when wrapping past an active week block,
- * aligned to the first matching weekday cycle at or after `anchorDate` (defaulting to `fromDay`).
- */
-export function nextWeekdayAfter(
-  fromDay: Date,
-  weekdays: Weekday[],
-  intervalWeeks: number = 1,
-  anchorDate?: Date
-): Date {
-  const sorted = [...new Set(weekdays)].sort((a, b) => a - b) as Weekday[];
-  if (sorted.length === 0) {
-    return addDays(fromDay, Math.max(1, intervalWeeks * 7));
-  }
-
-  const start = startOfDay(fromDay);
-  const stepWeeks = Math.max(1, Math.floor(intervalWeeks || 1));
-
-  if (stepWeeks <= 1) {
-    for (let i = 1; i <= 7; i++) {
-      const candidate = addDays(start, i);
-      if (sorted.includes(candidate.getDay() as Weekday)) {
-        return candidate;
-      }
-    }
-    return addDays(start, 7);
-  }
-
-  let cycleStart = start;
-  if (anchorDate) {
-    const anchorDay = startOfDay(anchorDate);
-    for (let i = 0; i < 7; i++) {
-      const candidate = addDays(anchorDay, i);
-      if (sorted.includes(candidate.getDay() as Weekday)) {
-        cycleStart = candidate;
-        break;
-      }
-    }
-  }
-
-  if (start < cycleStart) {
-    return cycleStart;
-  }
-
-  const daysSince = localDaysBetween(cycleStart, start);
-  const w = Math.floor(daysSince / 7);
-  if (w % stepWeeks === 0) {
-    const blockEndOffset = (w + 1) * 7 - 1;
-    for (let offset = daysSince + 1; offset <= blockEndOffset; offset++) {
-      const candidate = addDays(cycleStart, offset);
-      if (sorted.includes(candidate.getDay() as Weekday)) {
-        return candidate;
-      }
-    }
-  }
-
-  const nextActiveWeek = (Math.floor(w / stepWeeks) + 1) * stepWeeks;
-  for (let k = 0; k < 7; k++) {
-    const candidate = addDays(cycleStart, nextActiveWeek * 7 + k);
-    if (sorted.includes(candidate.getDay() as Weekday)) {
-      return candidate;
-    }
-  }
-
-  return addDays(start, stepWeeks * 7);
 }
 
 /**
@@ -292,142 +218,6 @@ export function nextMonthDayAfter(
   } while (candidate <= startOfDay(fromDay));
 
   return candidate;
-}
-
-const MAX_CATCHUP_ITERATIONS = 10_000;
-
-function safeDueBase(dueAt: string | null | undefined, fallback: Date): Date {
-  if (!dueAt) return fallback;
-  const datePart = getDueDatePart(dueAt);
-  if (!DATE_ONLY_RE.test(datePart)) return fallback;
-  const parsed = parseDate(datePart);
-  const year = parsed.getFullYear();
-  if (Number.isNaN(parsed.getTime()) || year < 1900 || year > 2199) return fallback;
-  return parsed;
-}
-
-function safeAnchorBase(startDate: string | null | undefined, fallback: Date): Date {
-  if (!startDate) return fallback;
-  const parsed = parseDate(startDate);
-  const year = parsed.getFullYear();
-  return Number.isNaN(parsed.getTime()) || year < 1900 || year > 2199 ? fallback : parsed;
-}
-
-function computeRawNextDue(task: NextDueInput, completionDate: Date): Date {
-  const { recurrence } = task;
-  const completionDay = startOfDay(completionDate);
-  const weekdays = recurrence.weekdays?.length ? recurrence.weekdays : undefined;
-  const monthDay = recurrence.monthDay;
-  const intervalValue = Math.max(1, Math.floor(recurrence.intervalValue || 1));
-
-  // Weekday pattern (typically with weeks unit)
-  if (weekdays && weekdays.length > 0) {
-    const intervalWeeks = recurrence.intervalUnit === 'weeks' ? intervalValue : 1;
-
-    if (recurrence.type === 'after_completion') {
-      return nextWeekdayAfter(completionDay, weekdays, intervalWeeks);
-    }
-
-    // fixed_interval: advance from prior due
-    const dueBase = safeDueBase(task.dueAt, completionDay);
-    const anchorBase = safeAnchorBase(task.startDate, dueBase);
-    const searchFrom = dueBase < completionDay ? completionDay : dueBase;
-    let next = nextWeekdayAfter(searchFrom, weekdays, intervalWeeks, anchorBase);
-    for (let steps = 0; steps < MAX_CATCHUP_ITERATIONS && next <= completionDay; steps++) {
-      next = nextWeekdayAfter(next, weekdays, intervalWeeks, anchorBase);
-    }
-    return next <= completionDay
-      ? nextWeekdayAfter(completionDay, weekdays, intervalWeeks, anchorBase)
-      : next;
-  }
-
-  // Monthly-by-date
-  if (monthDay != null && recurrence.intervalUnit === 'months') {
-    const intervalMonths = intervalValue;
-    if (recurrence.type === 'after_completion') {
-      return nextMonthDayAfter(completionDay, monthDay, intervalMonths);
-    }
-    const dueBase = safeDueBase(task.dueAt, completionDay);
-    let next = nextMonthDayAfter(dueBase, monthDay, intervalMonths);
-    if (next <= completionDay) {
-      const monthsDiff =
-        (completionDay.getFullYear() - next.getFullYear()) * 12 +
-        (completionDay.getMonth() - next.getMonth());
-      if (monthsDiff > intervalMonths) {
-        const jumpMonths = Math.floor((monthsDiff - 1) / intervalMonths) * intervalMonths;
-        next = clampMonthDay(next.getFullYear(), next.getMonth() + jumpMonths, monthDay);
-      }
-      for (let steps = 0; steps < MAX_CATCHUP_ITERATIONS && next <= completionDay; steps++) {
-        next = nextMonthDayAfter(next, monthDay, intervalMonths);
-      }
-    }
-    return next <= completionDay
-      ? nextMonthDayAfter(completionDay, monthDay, intervalMonths)
-      : next;
-  }
-
-  // Default interval advance
-  if (recurrence.type === 'after_completion') {
-    return addInterval(completionDay, intervalValue, recurrence.intervalUnit);
-  }
-
-  const dueBase = safeDueBase(task.dueAt, completionDay);
-  let nextDue = addInterval(dueBase, intervalValue, recurrence.intervalUnit);
-  const completionDayEnd = new Date(completionDay);
-  completionDayEnd.setHours(23, 59, 59, 999);
-
-  if (nextDue <= completionDayEnd) {
-    if (recurrence.intervalUnit === 'days' || recurrence.intervalUnit === 'weeks') {
-      const stepDays = recurrence.intervalUnit === 'weeks' ? intervalValue * 7 : intervalValue;
-      const diffDays = localDaysBetween(startOfDay(nextDue), completionDay);
-      if (diffDays > stepDays) {
-        const jumpDays = Math.floor((diffDays - 1) / stepDays) * stepDays;
-        nextDue.setDate(nextDue.getDate() + jumpDays);
-      }
-    } else if (recurrence.intervalUnit === 'months' || recurrence.intervalUnit === 'years') {
-      const stepMonths = recurrence.intervalUnit === 'years' ? intervalValue * 12 : intervalValue;
-      const monthsDiff =
-        (completionDay.getFullYear() - nextDue.getFullYear()) * 12 +
-        (completionDay.getMonth() - nextDue.getMonth());
-      if (monthsDiff > stepMonths * 120) {
-        const jumpSteps = Math.floor((monthsDiff - 1) / stepMonths);
-        nextDue = addInterval(dueBase, (jumpSteps + 1) * intervalValue, recurrence.intervalUnit);
-      }
-    }
-
-    for (let steps = 0; steps < MAX_CATCHUP_ITERATIONS && nextDue <= completionDayEnd; steps++) {
-      nextDue = addInterval(nextDue, intervalValue, recurrence.intervalUnit);
-    }
-  }
-
-  if (nextDue <= completionDayEnd) {
-    return addInterval(completionDay, intervalValue, recurrence.intervalUnit);
-  }
-  return nextDue;
-}
-
-/**
- * True when this completion should end the recurrence (no further due dates).
- */
-export function willEndRecurrence(
-  task: Pick<NextDueInput, 'recurrence' | 'completionHistory'>,
-  nextDueDateStr: string,
-  completionCountAfter: number
-): boolean {
-  const rule = task.recurrence;
-  if (!rule) return true;
-
-  if (rule.endAfterCount != null && rule.endAfterCount > 0) {
-    if (completionCountAfter >= rule.endAfterCount) return true;
-  }
-
-  if (rule.endOnDate) {
-    const end = parseDate(rule.endOnDate);
-    const next = parseDate(getDueDatePart(nextDueDateStr));
-    if (next > end) return true;
-  }
-
-  return false;
 }
 
 /**
@@ -490,35 +280,8 @@ export function isRecurrenceFinished(
   return false;
 }
 
-/**
- * Calculate the next due date (YYYY-MM-DD) when a recurring task is completed.
- * Returns null when recurrence should end (caller should finalize as completed).
- */
-export function calculateNextDueDate(
-  task: NextDueInput,
-  completionDate: Date = new Date()
-): string | null {
-  const nextDate = computeRawNextDue(task, completionDate);
-  const nextStr = formatDate(nextDate);
-  const completionCountAfter = (task.completionHistory?.length ?? 0) + 1;
-
-  if (willEndRecurrence(task, nextStr, completionCountAfter)) {
-    return null;
-  }
-
-  return nextStr;
-}
-
 export function getDaysDifference(dueAtStr: string, referenceDate: Date = new Date()): number {
-  const target = parseDate(getDueDatePart(dueAtStr)).getTime();
-  const ref = new Date(
-    referenceDate.getFullYear(),
-    referenceDate.getMonth(),
-    referenceDate.getDate()
-  ).getTime();
-
-  const msPerDay = 1000 * 60 * 60 * 24;
-  return Math.round((target - ref) / msPerDay);
+  return localDaysBetween(startOfDay(referenceDate), parseDate(getDueDatePart(dueAtStr)));
 }
 
 export function getTaskUrgency(
@@ -1661,7 +1424,7 @@ export function getRuleActiveOnDate(
 /**
  * Earliest base schedule start date across `scheduleHistory` segments and the active recurrence anchor.
  */
-export function getEarliestBaseStart(
+function getEarliestBaseStart(
   task: Pick<Task, 'startDate' | 'dueAt' | 'createdAt' | 'completionHistory' | 'scheduleHistory'>
 ): string {
   let minStr = getRecurrenceAnchor(task);
@@ -1837,7 +1600,7 @@ function scheduleMatchesDate(
  * Whether `dateStr` matches the task's base recurring schedule (prior `scheduleHistory` segments
  * or the current recurrence rule from `getRecurrenceAnchor`), ignoring single-occurrence overrides.
  */
-export function baseScheduleMatchesDate(
+function baseScheduleMatchesDate(
   task: Pick<
     Task,
     'startDate' | 'dueAt' | 'recurrence' | 'completionHistory' | 'createdAt' | 'scheduleHistory'

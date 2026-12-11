@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useId, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import {
   buildPickerYears,
@@ -6,6 +6,7 @@ import {
   pickerDefaultScrollYear,
   shortMonthNames,
 } from '../../domain/calendarUi';
+import { ModalDialog } from '../ui/ModalDialog';
 
 export interface MonthYearPickerDialogProps {
   isOpen: boolean;
@@ -15,11 +16,6 @@ export interface MonthYearPickerDialogProps {
   onSelect: (year: number, monthIndex: number) => void;
   onJumpToToday: () => void;
   onClose: () => void;
-}
-
-function isOutsideDialog(e: PointerEvent, dialog: HTMLDialogElement): boolean {
-  const r = dialog.getBoundingClientRect();
-  return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
 }
 
 /**
@@ -38,8 +34,6 @@ export function MonthYearPickerDialog({
   const headingId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const yearListRef = useRef<HTMLDivElement>(null);
-  const isOpenRef = useRef(isOpen);
-  const onCloseRef = useRef(onClose);
 
   const [draft, setDraft] = useState<{ year: number; monthIndex: number } | null>(null);
   const draftYear = draft?.year ?? year;
@@ -52,81 +46,26 @@ export function MonthYearPickerDialog({
   const years = useMemo(() => buildPickerYears(currentYear, year), [currentYear, year]);
   const months = useMemo(() => shortMonthNames(), []);
 
-  useEffect(() => {
-    onCloseRef.current = onClose;
+  const handleOpen = useCallback(() => {
+    setDraft(null);
+    const list = yearListRef.current;
+    if (!list) return;
+
+    const selectedBtn = list.querySelector<HTMLButtonElement>(`button[data-year="${year}"]`);
+    selectedBtn?.focus({ preventScroll: true });
+
+    const anchorYear = pickerDefaultScrollYear(year, currentYear);
+    const anchorBtn = list.querySelector<HTMLButtonElement>(`button[data-year="${anchorYear}"]`);
+    if (anchorBtn) {
+      const paddingTop = Number.parseFloat(getComputedStyle(list).paddingTop) || 0;
+      list.scrollTop = Math.max(0, anchorBtn.offsetTop - list.offsetTop - paddingTop);
+    }
+  }, [year, currentYear]);
+
+  const handleClose = useCallback(() => {
+    setDraft(null);
+    onClose();
   }, [onClose]);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-
-    const handleNativeClose = () => {
-      dialog.returnValue = '';
-      setDraft(null);
-      if (isOpenRef.current) {
-        onCloseRef.current();
-      }
-    };
-    dialog.addEventListener('close', handleNativeClose);
-
-    // Light-dismiss fallback where <dialog closedby> is unsupported (e.g. Safari, happy-dom).
-    let cleanupDismissFallback: (() => void) | undefined;
-    if (!('closedBy' in HTMLDialogElement.prototype)) {
-      let pressedOutside = false;
-      const onPointerDown = (e: PointerEvent) => {
-        pressedOutside = dialog.open && isOutsideDialog(e, dialog);
-      };
-      const onPointerUp = (e: PointerEvent) => {
-        const shouldClose = pressedOutside && dialog.open && isOutsideDialog(e, dialog);
-        pressedOutside = false;
-        if (shouldClose) {
-          dialog.close();
-        }
-      };
-      const onPointerCancel = () => {
-        pressedOutside = false;
-      };
-      dialog.addEventListener('pointerdown', onPointerDown);
-      dialog.addEventListener('pointerup', onPointerUp);
-      dialog.addEventListener('pointercancel', onPointerCancel);
-      cleanupDismissFallback = () => {
-        dialog.removeEventListener('pointerdown', onPointerDown);
-        dialog.removeEventListener('pointerup', onPointerUp);
-        dialog.removeEventListener('pointercancel', onPointerCancel);
-      };
-    }
-
-    return () => {
-      dialog.removeEventListener('close', handleNativeClose);
-      cleanupDismissFallback?.();
-    };
-  }, []);
-
-  useLayoutEffect(() => {
-    isOpenRef.current = isOpen;
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-
-    if (isOpen) {
-      if (!dialog.open) {
-        dialog.showModal();
-      }
-      const list = yearListRef.current;
-      if (list) {
-        const selectedBtn = list.querySelector<HTMLButtonElement>(`button[data-year="${year}"]`);
-        selectedBtn?.focus({ preventScroll: true });
-
-        const anchorYear = pickerDefaultScrollYear(year, currentYear);
-        const anchorBtn = list.querySelector<HTMLButtonElement>(`button[data-year="${anchorYear}"]`);
-        if (anchorBtn) {
-          const paddingTop = Number.parseFloat(getComputedStyle(list).paddingTop) || 0;
-          list.scrollTop = Math.max(0, anchorBtn.offsetTop - list.offsetTop - paddingTop);
-        }
-      }
-    } else if (dialog.open) {
-      dialog.close();
-    }
-  }, [isOpen, year, currentYear]);
 
   const handleCancel = () => {
     dialogRef.current?.close();
@@ -143,10 +82,13 @@ export function MonthYearPickerDialog({
   };
 
   return (
-    <dialog
+    <ModalDialog
       ref={dialogRef}
-      aria-labelledby={headingId}
-      {...({ closedby: 'any' } as Record<string, string>)}
+      open={isOpen}
+      keepMounted
+      onOpen={handleOpen}
+      onClose={handleClose}
+      ariaLabelledBy={headingId}
       className="m-auto p-0 w-[min(calc(100dvw-2rem),340px)] split:w-[min(calc(100dvw-2rem),520px)] max-w-none max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-3xl bg-elevated border border-line shadow-2xl text-ink"
     >
       <div className="flex flex-col">
@@ -271,6 +213,6 @@ export function MonthYearPickerDialog({
           </div>
         </div>
       </div>
-    </dialog>
+    </ModalDialog>
   );
 }

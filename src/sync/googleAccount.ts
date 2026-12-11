@@ -1,3 +1,5 @@
+import { readLocalStorage, removeLocalStorage, writeLocalStorage } from '../domain/storage';
+
 /**
  * The signed-in Google account shown in the drawer header + Settings account card.
  * Fetched from Drive `about` after a successful sync (works with the drive.appdata
@@ -34,9 +36,9 @@ function normalizeGoogleAccount(account: GoogleAccount): GoogleAccount {
 }
 
 export function getGoogleAccount(): GoogleAccount | null {
+  const raw = readLocalStorage(ACCOUNT_KEY);
+  if (!raw) return null;
   try {
-    const raw = localStorage.getItem(ACCOUNT_KEY);
-    if (!raw) return null;
     const v = JSON.parse(raw) as GoogleAccount;
     if (!v || typeof v.email !== 'string' || !v.email) return null;
     return normalizeGoogleAccount(v);
@@ -46,16 +48,11 @@ export function getGoogleAccount(): GoogleAccount | null {
 }
 
 export function setGoogleAccount(account: GoogleAccount | null): void {
-  try {
-    if (typeof localStorage === 'undefined') return;
-    if (!account) {
-      localStorage.removeItem(ACCOUNT_KEY);
-      return;
-    }
-    localStorage.setItem(ACCOUNT_KEY, JSON.stringify(normalizeGoogleAccount(account)));
-  } catch {
-    /* private mode / unavailable storage */
+  if (!account) {
+    removeLocalStorage(ACCOUNT_KEY);
+    return;
   }
+  writeLocalStorage(ACCOUNT_KEY, JSON.stringify(normalizeGoogleAccount(account)));
 }
 
 const ACCOUNT_FETCH_TIMEOUT_MS = 15_000;

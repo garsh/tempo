@@ -19,7 +19,7 @@ import {
 import { useTodayKey } from '../hooks/useTodayKey';
 
 export const CALENDAR_ROW_HEIGHT = 36;
-export const CALENDAR_WEEK_COUNT = 6;
+const CALENDAR_WEEK_COUNT = 6;
 export const CALENDAR_EXPAND_DELTA = CALENDAR_ROW_HEIGHT * (CALENDAR_WEEK_COUNT - 1);
 
 export type CalendarMonthHandle = {
@@ -274,8 +274,8 @@ export function CalendarMonthView({
             customHandler();
           } else {
             const shifted = effectiveExpanded
-              ? shiftMonthView(year, monthIndex, selectedDateStr, target)
-              : shiftWeek(selectedDateStr, target);
+              ? shiftMonthView(year, monthIndex, selectedDateStr, target, todayDate)
+              : shiftWeek(selectedDateStr, target, todayDate);
             onSelectDate(shifted.dateStr);
             if (shifted.year !== year || shifted.monthIndex !== monthIndex) {
               monthWillChange = true;
@@ -295,7 +295,7 @@ export function CalendarMonthView({
         }, 100);
       }, SNAP_DURATION);
     },
-    [effectiveExpanded, year, monthIndex, selectedDateStr, onSwipeLeft, onSwipeRight, onSelectDate, onMonthChange, resetHorizontalTrack]
+    [effectiveExpanded, year, monthIndex, selectedDateStr, todayDate, onSwipeLeft, onSwipeRight, onSelectDate, onMonthChange, resetHorizontalTrack]
   );
 
   useEffect(() => {

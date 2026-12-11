@@ -1,5 +1,5 @@
 import type { Task } from '../types/task';
-import { formatDate } from '../domain/recurrence';
+import { addDays, formatDate } from '../domain/recurrence';
 
 /** Prefix shared by every sample task id. */
 export const SAMPLE_ID_PREFIX = 'demo-';
@@ -15,8 +15,8 @@ export function isSampleId(id: string): boolean {
 export function buildSampleData(nowDate: Date = new Date()): Task[] {
   const now = nowDate.getTime();
   const today = formatDate(nowDate);
-  const tomorrow = formatDate(new Date(now + 86400000));
-  const inThree = formatDate(new Date(now + 86400000 * 3));
+  const tomorrow = formatDate(addDays(nowDate, 1));
+  const inThree = formatDate(addDays(nowDate, 3));
 
   return [
     {

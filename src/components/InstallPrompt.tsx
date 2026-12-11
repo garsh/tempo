@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Download, X } from 'lucide-react';
 import { useBottomBannerSlot } from '../domain/bottomBannerCoordinator';
+import { readLocalStorage, removeLocalStorage, writeLocalStorage } from '../domain/storage';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -8,33 +9,6 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 const DISMISS_KEY = 'tempo_install_prompt_dismissed';
-
-function readStorage(key: string): string | null {
-  try {
-    if (typeof localStorage === 'undefined') return null;
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function writeStorage(key: string, value: string): void {
-  try {
-    if (typeof localStorage === 'undefined') return;
-    localStorage.setItem(key, value);
-  } catch {
-    /* private mode */
-  }
-}
-
-function removeStorage(key: string): void {
-  try {
-    if (typeof localStorage === 'undefined') return;
-    localStorage.removeItem(key);
-  } catch {
-    /* private mode */
-  }
-}
 
 /** Chrome colors via theme CSS variables — follows prefers-color-scheme (light default). */
 const S = {
@@ -105,7 +79,7 @@ export function InstallPrompt() {
   const bannerAllowed = useBottomBannerSlot('install', visible);
 
   useEffect(() => {
-    if (readStorage(DISMISS_KEY) === '1') return;
+    if (readLocalStorage(DISMISS_KEY) === '1') return;
     const isStandalone =
       (typeof window.matchMedia === 'function' &&
         window.matchMedia('(display-mode: standalone)').matches) ||
@@ -127,7 +101,7 @@ export function InstallPrompt() {
     // Dev / static-preview helper: show light prompt once if never dismissed
     // (beforeinstallprompt often never fires on http.server).
     const params = new URLSearchParams(window.location.search);
-    if (params.get('installPrompt') === '1' || readStorage('tempo_force_install_prompt') === '1') {
+    if (params.get('installPrompt') === '1' || readLocalStorage('tempo_force_install_prompt') === '1') {
       setVisible(true);
     }
 
@@ -142,8 +116,8 @@ export function InstallPrompt() {
   const canInstall = Boolean(deferred);
 
   const dismiss = () => {
-    writeStorage(DISMISS_KEY, '1');
-    removeStorage('tempo_force_install_prompt');
+    writeLocalStorage(DISMISS_KEY, '1');
+    removeLocalStorage('tempo_force_install_prompt');
     setVisible(false);
   };
 

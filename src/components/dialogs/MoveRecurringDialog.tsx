@@ -1,8 +1,9 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useId, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Calendar, CalendarClock, RefreshCw, X } from 'lucide-react';
 import type { Task } from '../../types/task';
 import { isFixedRecurring, parseDate } from '../../domain/recurrence';
 import { analyzeRecurringDateMove } from '../../domain/moveRecurring';
+import { ModalDialog } from '../ui/ModalDialog';
 
 export interface MoveRecurringDialogProps {
   isOpen: boolean;
@@ -14,11 +15,6 @@ export interface MoveRecurringDialogProps {
   onClose: () => void;
   onMoveOccurrence: () => Promise<void> | void;
   onMoveSeries: () => Promise<void> | void;
-}
-
-function isOutsideDialog(e: PointerEvent, dialog: HTMLDialogElement): boolean {
-  const r = dialog.getBoundingClientRect();
-  return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
 }
 
 function formatShortDate(dateStr: string, includeYear: boolean): string {
@@ -49,74 +45,17 @@ export function MoveRecurringDialog({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const cancelBtnRef = useRef<HTMLButtonElement>(null);
   const isOpenRef = useRef(isOpen);
-  const onCloseRef = useRef(onClose);
+  isOpenRef.current = isOpen;
   const [isApplying, setIsApplying] = useState(false);
 
-  useEffect(() => {
-    onCloseRef.current = onClose;
-  }, [onClose]);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-
-    const handleNativeClose = () => {
-      dialog.returnValue = '';
-      setIsApplying(false);
-      if (isOpenRef.current) {
-        onCloseRef.current();
-      }
-    };
-    dialog.addEventListener('close', handleNativeClose);
-
-    // Light-dismiss fallback where <dialog closedby> is unsupported (e.g. Safari, happy-dom).
-    let cleanupDismissFallback: (() => void) | undefined;
-    if (!('closedBy' in HTMLDialogElement.prototype)) {
-      let pressedOutside = false;
-      const onPointerDown = (e: PointerEvent) => {
-        pressedOutside = dialog.open && isOutsideDialog(e, dialog);
-      };
-      const onPointerUp = (e: PointerEvent) => {
-        const shouldClose = pressedOutside && dialog.open && isOutsideDialog(e, dialog);
-        pressedOutside = false;
-        if (shouldClose) {
-          dialog.close();
-        }
-      };
-      const onPointerCancel = () => {
-        pressedOutside = false;
-      };
-      dialog.addEventListener('pointerdown', onPointerDown);
-      dialog.addEventListener('pointerup', onPointerUp);
-      dialog.addEventListener('pointercancel', onPointerCancel);
-      cleanupDismissFallback = () => {
-        dialog.removeEventListener('pointerdown', onPointerDown);
-        dialog.removeEventListener('pointerup', onPointerUp);
-        dialog.removeEventListener('pointercancel', onPointerCancel);
-      };
-    }
-
-    return () => {
-      dialog.removeEventListener('close', handleNativeClose);
-      cleanupDismissFallback?.();
-    };
+  const handleOpen = useCallback(() => {
+    setIsApplying(false);
   }, []);
 
-  useLayoutEffect(() => {
-    isOpenRef.current = isOpen;
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-
-    if (isOpen) {
-      setIsApplying(false);
-      if (!dialog.open) {
-        dialog.showModal();
-      }
-      cancelBtnRef.current?.focus({ preventScroll: true });
-    } else if (dialog.open) {
-      dialog.close();
-    }
-  }, [isOpen]);
+  const handleClose = useCallback(() => {
+    setIsApplying(false);
+    onClose();
+  }, [onClose]);
 
   const analysis = useMemo(() => {
     if (!task || !fromDate || !toDate || !isFixedRecurring(task) || !task.recurrence) {
@@ -148,10 +87,14 @@ export function MoveRecurringDialog({
   };
 
   return (
-    <dialog
+    <ModalDialog
       ref={dialogRef}
-      aria-labelledby={headingId}
-      {...({ closedby: 'any' } as Record<string, string>)}
+      open={isOpen}
+      keepMounted
+      onOpen={handleOpen}
+      onClose={handleClose}
+      ariaLabelledBy={headingId}
+      initialFocusRef={cancelBtnRef}
       className="m-auto p-0 w-[min(calc(100dvw-2rem),32rem)] compact-landscape:w-[min(calc(100dvw-2rem),40rem)] max-w-none max-h-[calc(100dvh-1.5rem)] bg-elevated border border-line rounded-3xl shadow-2xl text-ink overflow-y-auto"
     >
       {task && analysis && fromDate && toDate && (
@@ -285,7 +228,7 @@ export function MoveRecurringDialog({
           </div>
         </div>
       )}
-    </dialog>
+    </ModalDialog>
   );
 }
 

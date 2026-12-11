@@ -14,9 +14,9 @@ import {
 } from '../calendar/SwipeableMonthTitle';
 import { ReorderableTaskList } from '../ReorderableTaskList';
 import { SWIPE_DRAWER_WIDTH_WITHOUT_SKIP, SWIPE_DRAWER_WIDTH_WITH_SKIP, TaskCard } from '../TaskCard';
+import { shiftMonth } from '../../domain/calendar';
 import {
   calendarHeaderTitle,
-  shiftMonth,
   shiftWeek,
   type CalendarSwipeEvent,
 } from '../../domain/calendarUi';

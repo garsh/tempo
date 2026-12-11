@@ -429,4 +429,100 @@ describe('ChangeDatePicker', () => {
     expect(onLogDate).not.toHaveBeenCalled();
     windowCompletedCard.unmount();
   });
+
+  it('rejects manually typed dates greater than active `max` without calling `onSaveTask` or `onSave`', () => {
+    const onSave = vi.fn();
+    const onSaveTask = vi.fn();
+    const pickerRef = createRef<ChangeDatePickerHandle>();
+    const view = mount(
+      <ChangeDatePicker
+        ref={pickerRef}
+        maxDate="2026-11-25"
+        completedMaxDate="2026-11-28"
+        onSave={onSave}
+        onSaveTask={onSaveTask}
+      />,
+    );
+    const input = getNativeInput(view.container);
+    setShowPicker(input, vi.fn());
+
+    // Test open task with maxDate
+    act(() => {
+      pickerRef.current?.open(makeTask({ id: 't1', dueAt: '2026-11-20' }));
+    });
+    expect(input.max).toBe('2026-11-25');
+
+    act(() => {
+      input.value = '2026-11-26';
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(onSave).not.toHaveBeenCalled();
+
+    // Test completed task with completedMaxDate
+    const completedTask = makeTask({
+      id: 'c1',
+      dueAt: '2026-11-27T09:30',
+      completedAt: new Date(2026, 10, 28, 11, 0, 0).getTime(),
+    });
+
+    act(() => {
+      pickerRef.current?.open(completedTask);
+    });
+    expect(input.max).toBe('2026-11-28');
+
+    act(() => {
+      input.value = '2026-11-29';
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(onSaveTask).not.toHaveBeenCalled();
+
+    view.unmount();
+  });
+
+  it('keeps `input.max` set to `completedMaxDate` across parent re-renders while a completed task picker is open', () => {
+    const onSaveTask = vi.fn();
+    const pickerRef = createRef<ChangeDatePickerHandle>();
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root: Root = createRoot(container);
+
+    act(() => {
+      root.render(
+        <ChangeDatePicker
+          ref={pickerRef}
+          maxDate="2026-12-31"
+          completedMaxDate="2026-11-28"
+          onSaveTask={onSaveTask}
+        />,
+      );
+    });
+    const input = getNativeInput(container);
+    setShowPicker(input, vi.fn());
+
+    const completedTask = makeTask({
+      id: 'c1',
+      dueAt: '2026-11-27T09:30',
+      completedAt: new Date(2026, 10, 28, 11, 0, 0).getTime(),
+    });
+
+    act(() => {
+      pickerRef.current?.open(completedTask);
+    });
+    expect(input.max).toBe('2026-11-28');
+
+    act(() => {
+      root.render(
+        <ChangeDatePicker
+          ref={pickerRef}
+          maxDate="2026-12-30"
+          completedMaxDate="2026-11-28"
+          onSaveTask={onSaveTask}
+        />,
+      );
+    });
+    expect(input.max).toBe('2026-11-28');
+
+    act(() => root.unmount());
+    container.remove();
+  });
 });

@@ -18,36 +18,10 @@ import {
 } from './googleDrive';
 import { fetchDriveAccount, getGoogleAccount, setGoogleAccount, type GoogleAccount } from './googleAccount';
 import { clearSyncWatermarkState } from './syncWatermark';
+import { readLocalStorage, removeLocalStorage, writeLocalStorage } from '../domain/storage';
 
 const LAST_SYNC_KEY = 'tempo_last_synced_at';
 const LAST_ERROR_KEY = 'tempo_last_sync_error';
-
-function readStorage(key: string): string | null {
-  try {
-    if (typeof localStorage === 'undefined') return null;
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function writeStorage(key: string, value: string): void {
-  try {
-    if (typeof localStorage === 'undefined') return;
-    localStorage.setItem(key, value);
-  } catch {
-    /* private mode / unavailable storage */
-  }
-}
-
-function removeStorage(key: string): void {
-  try {
-    if (typeof localStorage === 'undefined') return;
-    localStorage.removeItem(key);
-  } catch {
-    /* private mode / unavailable storage */
-  }
-}
 
 /** Default interval for background sync while the app is open. */
 export const AUTO_SYNC_INTERVAL_MS = 10 * 60 * 1000;
@@ -123,29 +97,29 @@ export function formatSyncErrorMessage(err: unknown): string {
 }
 
 export function getLastSyncedAt(): number | null {
-  const raw = readStorage(LAST_SYNC_KEY);
+  const raw = readLocalStorage(LAST_SYNC_KEY);
   if (!raw) return null;
   const n = Number(raw);
   return Number.isFinite(n) ? n : null;
 }
 
 export function getLastSyncError(): string | null {
-  return readStorage(LAST_ERROR_KEY);
+  return readLocalStorage(LAST_ERROR_KEY);
 }
 
 export function recordSyncSuccess(syncedAt: number): void {
-  writeStorage(LAST_SYNC_KEY, String(syncedAt));
-  removeStorage(LAST_ERROR_KEY);
+  writeLocalStorage(LAST_SYNC_KEY, String(syncedAt));
+  removeLocalStorage(LAST_ERROR_KEY);
   notifySyncListeners();
 }
 
 export function recordSyncError(message: string): void {
-  writeStorage(LAST_ERROR_KEY, message);
+  writeLocalStorage(LAST_ERROR_KEY, message);
   notifySyncListeners();
 }
 
 export function clearSyncError(): void {
-  removeStorage(LAST_ERROR_KEY);
+  removeLocalStorage(LAST_ERROR_KEY);
   notifySyncListeners();
 }
 
@@ -160,7 +134,7 @@ export function readSyncStatusSnapshot(phase: SyncPhase = 'idle'): SyncStatusSna
 }
 
 /** Cache the Drive account (email/avatar) for the drawer + Settings. Never throws. */
-export async function refreshGoogleAccount(
+async function refreshGoogleAccount(
   accessToken: string,
   isCancelled?: () => boolean
 ): Promise<void> {

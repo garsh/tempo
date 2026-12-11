@@ -79,6 +79,29 @@ export function sortWindowTasks(
   });
 }
 
+function findSortOrderExtreme(
+  tasks: readonly Pick<Task, 'sortOrder' | 'sortOrderByDate' | 'deletedAt'>[],
+  mode: 'min' | 'max'
+): number {
+  let extreme = mode === 'min' ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY;
+  const isBetter = (val: number) => (mode === 'min' ? val < extreme : val > extreme);
+
+  for (const t of tasks) {
+    if (t.deletedAt) continue;
+    if (typeof t.sortOrder === 'number' && Number.isFinite(t.sortOrder) && isBetter(t.sortOrder)) {
+      extreme = t.sortOrder;
+    }
+    if (t.sortOrderByDate) {
+      for (const ord of Object.values(t.sortOrderByDate)) {
+        if (typeof ord === 'number' && Number.isFinite(ord) && isBetter(ord)) {
+          extreme = ord;
+        }
+      }
+    }
+  }
+  return extreme;
+}
+
 /**
  * Compute a `sortOrder` strictly smaller than every non-deleted task's finite `sortOrder`
  * (or `0` when no task has a `sortOrder` yet), leaving a 1000-unit gap for midpoint reorders.
@@ -86,20 +109,7 @@ export function sortWindowTasks(
 export function computeTopSortOrder(
   tasks: readonly Pick<Task, 'sortOrder' | 'sortOrderByDate' | 'deletedAt'>[]
 ): number {
-  let minSortOrder = Number.POSITIVE_INFINITY;
-  for (const t of tasks) {
-    if (t.deletedAt) continue;
-    if (typeof t.sortOrder === 'number' && Number.isFinite(t.sortOrder)) {
-      if (t.sortOrder < minSortOrder) minSortOrder = t.sortOrder;
-    }
-    if (t.sortOrderByDate) {
-      for (const ord of Object.values(t.sortOrderByDate)) {
-        if (typeof ord === 'number' && Number.isFinite(ord) && ord < minSortOrder) {
-          minSortOrder = ord;
-        }
-      }
-    }
-  }
+  const minSortOrder = findSortOrderExtreme(tasks, 'min');
   return Number.isFinite(minSortOrder) ? minSortOrder - 1000 : 0;
 }
 
@@ -110,20 +120,7 @@ export function computeTopSortOrder(
 export function computeBottomSortOrder(
   tasks: readonly Pick<Task, 'sortOrder' | 'sortOrderByDate' | 'deletedAt'>[]
 ): number {
-  let maxSortOrder = Number.NEGATIVE_INFINITY;
-  for (const t of tasks) {
-    if (t.deletedAt) continue;
-    if (typeof t.sortOrder === 'number' && Number.isFinite(t.sortOrder)) {
-      if (t.sortOrder > maxSortOrder) maxSortOrder = t.sortOrder;
-    }
-    if (t.sortOrderByDate) {
-      for (const ord of Object.values(t.sortOrderByDate)) {
-        if (typeof ord === 'number' && Number.isFinite(ord) && ord > maxSortOrder) {
-          maxSortOrder = ord;
-        }
-      }
-    }
-  }
+  const maxSortOrder = findSortOrderExtreme(tasks, 'max');
   return Number.isFinite(maxSortOrder) ? maxSortOrder + 1000 : 1000;
 }
 
@@ -162,7 +159,11 @@ interface RecurringSortKey {
   tertiary: number;
 }
 
-function getRecurringSortKey(entry: RecurringSortEntry, now: Date): RecurringSortKey {
+function getRecurringSortKey(
+  entry: RecurringSortEntry,
+  now: Date,
+  todayStr: string
+): RecurringSortKey {
   if (entry.kind === 'window') {
     const { progress } = entry;
     switch (progress.stage) {
@@ -199,7 +200,6 @@ function getRecurringSortKey(entry: RecurringSortEntry, now: Date): RecurringSor
     }
   }
 
-  const todayStr = formatDate(startOfDay(now));
   const daysUntilDue = entry.nextDate ? getDaysDifference(entry.nextDate, now) : null;
   if (isFixedTaskActivelySnoozed(entry.raw, todayStr) && entry.raw.snoozedUntil) {
     const daysUntilSnooze = Math.max(1, getDaysDifference(entry.raw.snoozedUntil, now));
@@ -243,9 +243,10 @@ export function sortRecurringByDueProximity(
   entries: readonly RecurringSortEntry[],
   now: Date = new Date()
 ): RecurringSortEntry[] {
+  const todayStr = formatDate(startOfDay(now));
   const keys = new Map<RecurringSortEntry, RecurringSortKey>();
   for (const entry of entries) {
-    keys.set(entry, getRecurringSortKey(entry, now));
+    keys.set(entry, getRecurringSortKey(entry, now, todayStr));
   }
   return [...entries].sort((a, b) => {
     const ka = keys.get(a)!;

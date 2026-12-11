@@ -2,7 +2,7 @@
 import { act, type MutableRefObject } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { useUndoToast, type PendingUndo } from './useUndoToast';
+import { useUndoToast, type PendingUndo } from '../useUndoToast';
 
 function mountHarness() {
   const api: { current: ReturnType<typeof useUndoToast> | null } = { current: null };

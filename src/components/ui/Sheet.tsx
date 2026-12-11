@@ -1,38 +1,6 @@
 import { useRef, type ReactNode } from 'react';
 import { ModalDialog } from './ModalDialog';
 
-export function Switch({
-  checked,
-  onChange,
-  label,
-  disabled,
-}: {
-  checked: boolean;
-  onChange: (next: boolean) => void;
-  label: string;
-  disabled?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      disabled={disabled}
-      onClick={() => onChange(!checked)}
-      className={`relative shrink-0 w-[44px] h-[26px] rounded-full transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-        checked ? 'bg-accent' : 'bg-zinc-300 dark:bg-zinc-700'
-      }`}
-    >
-      <span
-        className={`absolute top-[3px] left-[3px] w-5 h-5 rounded-full bg-white shadow-sm transition-transform ${
-          checked ? 'translate-x-[18px]' : ''
-        }`}
-      />
-    </button>
-  );
-}
-
 /** Confirm dialog with optional multi-section details (destructive or primary confirmation). */
 export function ConfirmDialog({
   open,

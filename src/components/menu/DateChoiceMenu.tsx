@@ -60,6 +60,7 @@ export function DateChoiceMenu({
   const showSoonOption = Boolean(allowNoDate && onNoDate);
   const showSomedayOption = Boolean(allowSomeday && onSomeday);
   const showHorizonDivider = mode === 'due' && (showSoonOption || showSomedayOption);
+  const effectiveMax = mode === 'last_done' || mode === 'completed' ? maxDate : undefined;
   const dueItemCount =
     2 + (onTomorrow ? 1 : 0) + (showSoonOption ? 1 : 0) + (showSomedayOption ? 1 : 0);
   const itemCount =
@@ -278,9 +279,9 @@ export function DateChoiceMenu({
           aria-label="Select"
           tabIndex={-1}
           value={dateValue}
-          max={mode === 'last_done' || mode === 'completed' ? maxDate : undefined}
+          max={effectiveMax}
           onChange={(e) => {
-            if (!e.target.value) return;
+            if (!e.target.value || (effectiveMax && e.target.value > effectiveMax)) return;
             onDatePicked(e.target.value);
             onClose();
           }}

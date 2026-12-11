@@ -49,7 +49,7 @@ export function recurrenceRulesEqual(
 }
 
 /** Return a copy of `rule` without series-global end bounds for historical segments. */
-export function stripSegmentEndBounds(rule: RecurrenceRule): RecurrenceRule {
+function stripSegmentEndBounds(rule: RecurrenceRule): RecurrenceRule {
   const copy: RecurrenceRule = { ...rule };
   delete copy.endOnDate;
   delete copy.endAfterCount;
@@ -149,7 +149,7 @@ function appendEndSuffix(base: string, rule: RecurrenceRule): string {
  * Format a schedule label that includes the concrete weekday/monthday derived from `anchorDateStr`
  * when the rule omits explicit `weekdays` or `monthDay`.
  */
-export function formatSchedulePreview(rule: RecurrenceRule, anchorDateStr: string): string {
+function formatSchedulePreview(rule: RecurrenceRule, anchorDateStr: string): string {
   if (rule.weekdays && rule.weekdays.length > 0) {
     return formatRecurrenceLabel(rule);
   }

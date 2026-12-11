@@ -1,8 +1,19 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+} from 'react';
 
 interface ModalDialogProps {
   open: boolean;
   onClose: () => void;
+  onOpen?: () => void;
+  keepMounted?: boolean;
+  ref?: Ref<HTMLDialogElement>;
   ariaLabelledBy?: string;
   ariaLabel?: string;
   role?: 'alertdialog';
@@ -24,6 +35,9 @@ function isOutsideDialog(e: PointerEvent, dialog: HTMLDialogElement): boolean {
 export function ModalDialog({
   open,
   onClose,
+  onOpen,
+  keepMounted = false,
+  ref,
   ariaLabelledBy,
   ariaLabel,
   role,
@@ -33,20 +47,33 @@ export function ModalDialog({
   children,
 }: ModalDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const externalRef = useRef(ref);
+  externalRef.current = ref;
+  const openRef = useRef(open);
+  openRef.current = open;
   const onCloseRef = useRef(onClose);
-  const closingFromUnmountRef = useRef(false);
+  onCloseRef.current = onClose;
+  const onOpenRef = useRef(onOpen);
+  onOpenRef.current = onOpen;
+  const closingFromEffectRef = useRef(false);
 
-  useEffect(() => {
-    onCloseRef.current = onClose;
-  }, [onClose]);
+  const setDialogElement = useCallback((node: HTMLDialogElement | null) => {
+    dialogRef.current = node;
+    const target = externalRef.current;
+    if (typeof target === 'function') {
+      target(node);
+    } else if (target && 'current' in target) {
+      target.current = node;
+    }
+  }, []);
 
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (!dialog || !open) return;
+    if (!dialog || (!open && !keepMounted)) return;
 
     const handleNativeClose = () => {
       dialog.returnValue = '';
-      if (!closingFromUnmountRef.current) {
+      if (!closingFromEffectRef.current && openRef.current) {
         onCloseRef.current();
       }
     };
@@ -84,7 +111,7 @@ export function ModalDialog({
     // reach the topmost native modal before page-level Escape handlers.
     // Real user Esc presses (`e.isTrusted === true`) are handled natively by `<dialog>`.
     const handleSyntheticEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.isTrusted && dialog.open) {
+      if (e.key === 'Escape' && !e.isTrusted && openRef.current && dialog.open) {
         e.preventDefault();
         e.stopImmediatePropagation();
         dialog.close();
@@ -97,31 +124,32 @@ export function ModalDialog({
       cleanupDismissFallback?.();
       window.removeEventListener('keydown', handleSyntheticEscape, true);
     };
-  }, [open]);
+  }, [open, keepMounted]);
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog || !open) return;
 
-    closingFromUnmountRef.current = false;
+    closingFromEffectRef.current = false;
     if (!dialog.open) {
       dialog.showModal();
     }
+    onOpenRef.current?.();
     initialFocusRef?.current?.focus({ preventScroll: true });
 
     return () => {
-      closingFromUnmountRef.current = true;
+      closingFromEffectRef.current = true;
       if (dialog.open) {
         dialog.close();
       }
     };
   }, [open, initialFocusRef]);
 
-  if (!open) return null;
+  if (!open && !keepMounted) return null;
 
   return (
     <dialog
-      ref={dialogRef}
+      ref={setDialogElement}
       role={role}
       aria-labelledby={ariaLabelledBy}
       aria-label={ariaLabel}

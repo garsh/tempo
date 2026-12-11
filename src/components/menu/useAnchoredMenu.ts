@@ -1,7 +1,7 @@
 import { useLayoutEffect, useState, type RefObject } from 'react';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 
-export const MENU_MARGIN = 8;
+const MENU_MARGIN = 8;
 const DEFAULT_MENU_WIDTH = 188;
 const DEFAULT_MENU_HEIGHT = 44 * 3 + 19;
 const GAP = 6;
@@ -45,7 +45,7 @@ export function dateChoiceMenuPosition(
   return { top, left };
 }
 
-export function currentViewport(): ViewportBox {
+function currentViewport(): ViewportBox {
   const vv = window.visualViewport;
   return {
     width: vv?.width ?? window.innerWidth,
@@ -138,7 +138,9 @@ export function useAnchoredMenu({
   useLayoutEffect(() => {
     if (open) {
       cardRef.current
-        ?.querySelector<HTMLElement>('[role="menuitemradio"], [role="menuitem"]')
+        ?.querySelector<HTMLElement>(
+          '[role="menuitemradio"]:not([disabled]):not([aria-disabled="true"]), [role="menuitemcheckbox"]:not([disabled]):not([aria-disabled="true"]), [role="menuitem"]:not([disabled]):not([aria-disabled="true"])'
+        )
         ?.focus({ preventScroll: true });
     }
   }, [open, cardRef]);
