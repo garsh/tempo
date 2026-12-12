@@ -1,14 +1,10 @@
 import { useRef, type RefObject } from 'react';
 import {
   BellOff,
-  Calendar,
-  Cloud,
   CloudSync,
   Download,
-  ListChecks,
   LogIn,
   Menu,
-  RefreshCw,
   Search,
   Settings,
   X,
@@ -16,6 +12,7 @@ import {
 import type { SyncStatusSnapshot } from '../../sync/autoSync';
 import { ModalDialog } from '../ui/ModalDialog';
 import type { DesktopNavItem } from './DesktopSidebar';
+import { MAIN_NAV_DESTINATIONS } from './navDestinations';
 
 export type NavSyncAttention = 'error' | 'syncing' | 'auth' | null;
 
@@ -155,17 +152,12 @@ export function NavigationDrawer({
         : 'text-ink hover:bg-hover font-medium'
     }`;
 
-  const destinations: ReadonlyArray<{
-    id: Exclude<DesktopNavItem, 'search'>;
-    label: string;
-    Icon: typeof Calendar;
-    onSelect: () => void;
-  }> = [
-    { id: 'calendar', label: 'Calendar', Icon: Calendar, onSelect: onSelectCalendar },
-    { id: 'soon', label: 'Soon', Icon: ListChecks, onSelect: onSelectSoon },
-    { id: 'someday', label: 'Someday', Icon: Cloud, onSelect: onSelectSomeday },
-    { id: 'recurring', label: 'Recurring', Icon: RefreshCw, onSelect: onSelectRecurring },
-  ];
+  const onSelectDestination = {
+    calendar: onSelectCalendar,
+    soon: onSelectSoon,
+    someday: onSelectSomeday,
+    recurring: onSelectRecurring,
+  } as const;
 
   const handleAction = (fn: () => void) => () => {
     onClose();
@@ -201,11 +193,11 @@ export function NavigationDrawer({
         </div>
 
         <nav aria-label="Main navigation" className="flex-1 overflow-y-auto py-2 px-2 space-y-0.5">
-          {destinations.map(({ id, label, Icon, onSelect }) => (
+          {MAIN_NAV_DESTINATIONS.map(({ id, label, Icon }) => (
             <button
               key={id}
               type="button"
-              onClick={handleAction(onSelect)}
+              onClick={handleAction(onSelectDestination[id])}
               aria-current={activeNav === id ? 'page' : undefined}
               className={navBtn(activeNav === id)}
             >

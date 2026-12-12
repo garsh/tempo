@@ -1,19 +1,16 @@
 import {
   BellOff,
-  Calendar,
-  Cloud,
   CloudSync,
   Download,
   Keyboard,
-  ListChecks,
   LogIn,
   Plus,
-  RefreshCw,
   Search,
   Settings,
 } from 'lucide-react';
 import type { SyncStatusSnapshot } from '../../sync/autoSync';
 import { getSyncAttention, syncAttentionDotClass, TempoBrandIcon } from './NavigationDrawer';
+import { MAIN_NAV_DESTINATIONS } from './navDestinations';
 
 export type DesktopNavItem = 'calendar' | 'soon' | 'someday' | 'recurring' | 'search';
 
@@ -77,6 +74,12 @@ export function DesktopSidebar({
     }`;
   const keycapClass = (active: boolean) =>
     `kbd-key ${active ? 'kbd-key-active ' : ''}min-w-[26px] h-[25px] px-2 text-[13px]`;
+  const onSelectDestination = {
+    calendar: onSelectCalendar,
+    soon: onSelectSoon,
+    someday: onSelectSomeday,
+    recurring: onSelectRecurring,
+  } as const;
 
   return (
     <aside
@@ -129,85 +132,31 @@ export function DesktopSidebar({
         aria-label="Main navigation"
         className="flex-1 overflow-y-auto py-1 space-y-0.5 px-2"
       >
-        <button
-          type="button"
-          onClick={onSelectCalendar}
-          aria-label={wide ? undefined : 'Calendar'}
-          aria-current={activeNav === 'calendar' ? 'page' : undefined}
-          aria-keyshortcuts="1"
-          title={wide ? undefined : 'Calendar (1)'}
-          className={navBtn(activeNav === 'calendar')}
-        >
-          <Calendar className="w-5 h-5 shrink-0" strokeWidth={2} />
-          {wide && (
-            <>
-              <span className="flex-1 text-left truncate">Calendar</span>
-              <kbd aria-hidden="true" className={keycapClass(activeNav === 'calendar')}>
-                1
-              </kbd>
-            </>
-          )}
-        </button>
-
-        <button
-          type="button"
-          onClick={onSelectSoon}
-          aria-label={wide ? undefined : 'Soon'}
-          aria-current={activeNav === 'soon' ? 'page' : undefined}
-          aria-keyshortcuts="2"
-          title={wide ? undefined : 'Soon (2)'}
-          className={navBtn(activeNav === 'soon')}
-        >
-          <ListChecks className="w-5 h-5 shrink-0" strokeWidth={2} />
-          {wide && (
-            <>
-              <span className="flex-1 text-left truncate">Soon</span>
-              <kbd aria-hidden="true" className={keycapClass(activeNav === 'soon')}>
-                2
-              </kbd>
-            </>
-          )}
-        </button>
-
-        <button
-          type="button"
-          onClick={onSelectSomeday}
-          aria-label={wide ? undefined : 'Someday'}
-          aria-current={activeNav === 'someday' ? 'page' : undefined}
-          aria-keyshortcuts="3"
-          title={wide ? undefined : 'Someday (3)'}
-          className={navBtn(activeNav === 'someday')}
-        >
-          <Cloud className="w-5 h-5 shrink-0" strokeWidth={2} />
-          {wide && (
-            <>
-              <span className="flex-1 text-left truncate">Someday</span>
-              <kbd aria-hidden="true" className={keycapClass(activeNav === 'someday')}>
-                3
-              </kbd>
-            </>
-          )}
-        </button>
-
-        <button
-          type="button"
-          onClick={onSelectRecurring}
-          aria-label={wide ? undefined : 'Recurring'}
-          aria-current={activeNav === 'recurring' ? 'page' : undefined}
-          aria-keyshortcuts="4"
-          title={wide ? undefined : 'Recurring (4)'}
-          className={navBtn(activeNav === 'recurring')}
-        >
-          <RefreshCw className="w-5 h-5 shrink-0" strokeWidth={2} />
-          {wide && (
-            <>
-              <span className="flex-1 text-left truncate">Recurring</span>
-              <kbd aria-hidden="true" className={keycapClass(activeNav === 'recurring')}>
-                4
-              </kbd>
-            </>
-          )}
-        </button>
+        {MAIN_NAV_DESTINATIONS.map(({ id, label, shortcut, Icon }) => {
+          const active = activeNav === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={onSelectDestination[id]}
+              aria-label={wide ? undefined : label}
+              aria-current={active ? 'page' : undefined}
+              aria-keyshortcuts={shortcut}
+              title={wide ? undefined : `${label} (${shortcut})`}
+              className={navBtn(active)}
+            >
+              <Icon className="w-5 h-5 shrink-0" strokeWidth={2} />
+              {wide && (
+                <>
+                  <span className="flex-1 text-left truncate">{label}</span>
+                  <kbd aria-hidden="true" className={keycapClass(active)}>
+                    {shortcut}
+                  </kbd>
+                </>
+              )}
+            </button>
+          );
+        })}
 
         <div className="my-2 mx-1 h-px bg-line/60" role="separator" />
 

@@ -428,6 +428,58 @@ describe('Per-day recurrence occurrences & completion', () => {
       expect(getNextUncompletedOccurrenceDate(rescheduledEarlier, new Date(2026, 5, 16, 9, 0))).toBe('2027-03-01');
     });
 
+    it('reports a multi-year miss that is more than a year overdue', () => {
+      const biennial = recurringTask({
+        id: '2y-late',
+        title: 'Replace filters',
+        startDate: '2023-06-01',
+        dueAt: '2023-06-01',
+        recurrence: { type: 'fixed_interval', intervalValue: 2, intervalUnit: 'years' },
+        completionHistory: [completionTimestampForDate('2023-06-01')],
+      });
+      const askedOn = new Date(2026, 11, 12, 9, 0);
+      expect(getNextUncompletedOccurrenceDate(biennial, askedOn)).toBe('2025-06-01');
+
+      const twoMisses = recurringTask({
+        id: '2y-two-misses',
+        title: 'Replace filters',
+        startDate: '2021-06-01',
+        dueAt: '2021-06-01',
+        recurrence: { type: 'fixed_interval', intervalValue: 2, intervalUnit: 'years' },
+        completionHistory: [completionTimestampForDate('2021-06-01')],
+      });
+      expect(getNextUncompletedOccurrenceDate(twoMisses, askedOn)).toBe('2025-06-01');
+
+      const skippedMiss = recurringTask({
+        ...biennial,
+        id: '2y-skipped',
+        skippedDates: ['2025-06-01'],
+      });
+      expect(getNextUncompletedOccurrenceDate(skippedMiss, askedOn)).toBe('2027-06-01');
+
+      const daily = recurringTask({
+        id: 'daily-gap',
+        title: 'Daily',
+        startDate: '2025-11-07',
+        dueAt: '2025-11-07',
+        recurrence: { type: 'fixed_interval', intervalValue: 1, intervalUnit: 'days' },
+        completionHistory: [completionTimestampForDate('2025-11-07')],
+      });
+      // Today is still an open occurrence, so a long gap does not surface the first missed day.
+      expect(getNextUncompletedOccurrenceDate(daily, askedOn)).toBe('2026-12-12');
+
+      const weekly = recurringTask({
+        id: 'weekly-gap',
+        title: 'Weekly',
+        startDate: '2025-11-09',
+        dueAt: '2025-11-09',
+        recurrence: { type: 'fixed_interval', intervalValue: 1, intervalUnit: 'weeks' },
+        completionHistory: [completionTimestampForDate('2025-11-09')],
+      });
+      // Saturday is not this task's day. The owed date stays the latest one inside the year.
+      expect(getNextUncompletedOccurrenceDate(weekly, askedOn)).toBe('2026-12-06');
+    });
+
     it('excludes skippedDates from endAfterCount budget, invalidates cache, and steps long queries fast (Item J)', () => {
       const series = recurringTask({
         id: 'count-with-skip',

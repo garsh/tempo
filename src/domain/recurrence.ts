@@ -2070,6 +2070,38 @@ function findNextUncompletedForward(
 }
 
 /**
+ * Latest open occurrence strictly before `windowStartStr`.
+ * The caller already scanned that day through yesterday.
+ */
+function latestOpenOccurrenceBefore(
+  task: Task,
+  notBeforeStr: string,
+  windowStartStr: string
+): string | null {
+  if (notBeforeStr >= windowStartStr) return null;
+  let lo = parseDate(notBeforeStr);
+  let hi = addDays(parseDate(windowStartStr), -1);
+
+  let best: string | null = null;
+  for (let steps = 0; steps < 48 && lo.getTime() <= hi.getTime(); steps++) {
+    const span = localDaysBetween(lo, hi);
+    const mid = span > 0 ? addDays(lo, Math.floor(span / 2)) : lo;
+    const hit = findNextUncompletedForward(task, mid);
+    if (hit && hit < windowStartStr) {
+      best = hit;
+      const next = addDays(parseDate(hit), 1);
+      if (next.getTime() <= lo.getTime()) break;
+      lo = next;
+    } else if (mid.getTime() <= lo.getTime()) {
+      break;
+    } else {
+      hi = addDays(mid, -1);
+    }
+  }
+  return best;
+}
+
+/**
  * Find the next (or currently overdue) uncompleted occurrence date (YYYY-MM-DD) for `task`,
  * relative to `fromDate`. Returns null if the task is completed or its recurrence has ended.
  */
@@ -2112,10 +2144,14 @@ export function getNextUncompletedOccurrenceDate(
   if (!isCompletedOnDate(task, todayStr) && !isSkippedOnDate(task, todayStr) && earliestStr < todayStr) {
     const earliestDate = parseDate(earliestStr);
     const minLookback = addDays(today, -365);
-    const earliest = earliestDate > minLookback ? earliestDate : minLookback;
-    for (let cursor = addDays(today, -1); cursor >= earliest; cursor = addDays(cursor, -1)) {
+    const windowStart = earliestDate > minLookback ? earliestDate : minLookback;
+    let stoppedOnCompletion = false;
+    for (let cursor = addDays(today, -1); cursor >= windowStart; cursor = addDays(cursor, -1)) {
       const dStr = formatDate(cursor);
-      if (completedDates.has(dStr) || (latestCompletedStr && dStr <= latestCompletedStr)) break;
+      if (completedDates.has(dStr) || (latestCompletedStr && dStr <= latestCompletedStr)) {
+        stoppedOnCompletion = true;
+        break;
+      }
       if (
         !isCompletedOnDate(task, dStr) &&
         !isSkippedOnDate(task, dStr) &&
@@ -2124,6 +2160,15 @@ export function getNextUncompletedOccurrenceDate(
       ) {
         return dStr;
       }
+    }
+    // A miss older than a year is outside this walk. That is normal for a
+    // multi-year interval, and for a short interval whose recent days are closed.
+    if (!stoppedOnCompletion) {
+      const notBeforeStr = latestCompletedStr
+        ? formatDate(addDays(parseDate(latestCompletedStr), 1))
+        : earliestStr;
+      const older = latestOpenOccurrenceBefore(task, notBeforeStr, formatDate(windowStart));
+      if (older) return older;
     }
   }
 
