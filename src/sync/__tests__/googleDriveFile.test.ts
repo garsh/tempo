@@ -4,6 +4,8 @@ import {
   isSafeDriveFileId,
   orderBackupFileIdsNewestFirst,
   selectBackupFileId,
+  planCreatedBackupReconcile,
+  chooseCreatedBackupWinner,
 } from '../googleDrive';
 
 describe('Drive backup file id', () => {
@@ -53,5 +55,60 @@ describe('Drive backup file id', () => {
     expect(
       orderBackupFileIdsNewestFirst([{ id: 'first' }, { id: 'second' }, { id: 'third' }])
     ).toEqual(['first', 'second', 'third']);
+  });
+
+  it('keeps the earlier race file and deletes the later one from either device', () => {
+    const files = [
+      { id: 'later-file', createdTime: '2026-12-13T12:00:02.000Z' },
+      { id: 'earlier-file', createdTime: '2026-12-13T12:00:00.000Z' },
+    ];
+    expect(planCreatedBackupReconcile('later-file', files)).toEqual({ keepId: 'earlier-file', deleteIds: ['later-file'] });
+    expect(planCreatedBackupReconcile('earlier-file', files)).toEqual({ keepId: 'earlier-file', deleteIds: ['later-file'] });
+  });
+
+  it('tie-breaks equal createdTime by the lower file id', () => {
+    const files = [
+      { id: 'b-file', createdTime: '2026-12-13T12:00:00.000Z' },
+      { id: 'a-file', createdTime: '2026-12-13T12:00:00.000Z' },
+    ];
+    expect(planCreatedBackupReconcile('b-file', files)).toEqual({ keepId: 'a-file', deleteIds: ['b-file'] });
+    expect(planCreatedBackupReconcile('a-file', files)).toEqual({ keepId: 'a-file', deleteIds: ['b-file'] });
+  });
+
+  it('drops only the file just created when an older backup already exists', () => {
+    const files = [
+      { id: 'our-file', createdTime: '2026-12-13T12:00:00.000Z', modifiedTime: '2026-12-13T12:00:00.000Z' },
+      { id: 'old-quiet', createdTime: '2026-11-01T00:00:00.000Z', modifiedTime: '2026-11-02T00:00:00.000Z' },
+      { id: 'old-active', createdTime: '2026-10-01T00:00:00.000Z', modifiedTime: '2026-12-12T00:00:00.000Z' },
+    ];
+    expect(planCreatedBackupReconcile('our-file', files)).toEqual({ keepId: 'old-active', deleteIds: ['our-file'] });
+  });
+
+  it('treats a file created exactly two minutes earlier as already established', () => {
+    const files = [
+      { id: 'our-file', createdTime: '2026-12-13T12:02:00.000Z', modifiedTime: '2026-12-13T12:02:00.000Z' },
+      { id: 'old-file', createdTime: '2026-12-13T12:00:00.000Z', modifiedTime: '2026-12-13T12:00:00.000Z' },
+      { id: 'race-file', createdTime: '2026-12-13T12:01:59.000Z', modifiedTime: '2026-12-13T12:01:59.000Z' },
+    ];
+    expect(planCreatedBackupReconcile('our-file', files)).toEqual({ keepId: 'old-file', deleteIds: ['our-file'] });
+  });
+
+  it('keeps a single rechecked file and does not delete when this device file is already gone', () => {
+    expect(planCreatedBackupReconcile('our-file', [{ id: 'our-file', createdTime: '2026-12-13T12:00:00.000Z' }])).toEqual({ keepId: 'our-file', deleteIds: [] });
+    expect(planCreatedBackupReconcile('our-file', [{ id: 'peer-file', createdTime: '2026-12-13T12:00:00.000Z' }])).toEqual({ keepId: 'peer-file', deleteIds: [] });
+  });
+
+  it('does not delete a peer whose createdTime is missing', () => {
+    expect(planCreatedBackupReconcile('our-file', [
+      { id: 'our-file', createdTime: '2026-12-13T12:00:00.000Z' },
+      { id: 'undated-peer' },
+    ])).toEqual({ keepId: 'undated-peer', deleteIds: ['our-file'] });
+  });
+
+  it('chooses the dated file over one with no createdTime', () => {
+    expect(chooseCreatedBackupWinner([
+      { id: 'undated' },
+      { id: 'dated', createdTime: '2026-12-13T12:00:00.000Z' },
+    ])).toBe('dated');
   });
 });

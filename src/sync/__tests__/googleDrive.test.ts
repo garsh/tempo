@@ -131,11 +131,28 @@ describe('googleDrive', () => {
         .mockResolvedValueOnce({
           ok: true,
           json: async () => ({ id: 'newly-created-file-id' }),
+        })
+        // 3rd call: recheck finds only the file just created
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            files: [
+              {
+                id: 'newly-created-file-id',
+                createdTime: '2026-12-13T12:00:00.000Z',
+                modifiedTime: '2026-12-13T12:00:00.000Z',
+              },
+            ],
+          }),
         });
       vi.stubGlobal('fetch', mockFetch);
 
       const fileId = await getOrCreateAppDataFile('test-access-token');
       expect(fileId).toBe('newly-created-file-id');
+      expect(mockFetch).toHaveBeenCalledTimes(3);
+      expect(
+        mockFetch.mock.calls.some((call) => (call[1] as RequestInit | undefined)?.method === 'DELETE')
+      ).toBe(false);
 
       // Verify POST call
       expect(mockFetch).toHaveBeenNthCalledWith(
@@ -216,6 +233,183 @@ describe('googleDrive', () => {
       expect(fileId).toBe('newest-file');
       expect(store.get('tempo_drive_backup_file_id')).toBe('newest-file');
       expect(mockFetch).toHaveBeenCalledTimes(2);
+    });
+
+    it('deletes the later race file and keeps the earlier one when this device created the later file', async () => {
+      const store = new Map<string, string>();
+      vi.stubGlobal('localStorage', {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => store.set(k, v),
+      });
+
+      const mockFetch = vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ files: [] }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ id: 'later-file' }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            files: [
+              { id: 'later-file', createdTime: '2026-12-13T12:00:02.000Z', modifiedTime: '2026-12-13T12:00:02.000Z' },
+              { id: 'earlier-file', createdTime: '2026-12-13T12:00:00.000Z', modifiedTime: '2026-12-13T12:00:00.000Z' },
+            ],
+          }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 204,
+        });
+      vi.stubGlobal('fetch', mockFetch);
+
+      const fileId = await getOrCreateAppDataFile('test-token');
+      expect(fileId).toBe('earlier-file');
+      expect(store.get('tempo_drive_backup_file_id')).toBe('earlier-file');
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        'https://www.googleapis.com/drive/v3/files/later-file',
+        expect.objectContaining({ method: 'DELETE' })
+      );
+
+      expect(mockFetch.mock.calls.filter((call) => call[0].includes('/earlier-file')).length).toBe(0);
+    });
+
+    it('deletes the later race file when this device created the earlier file', async () => {
+      const store = new Map<string, string>();
+      vi.stubGlobal('localStorage', {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => store.set(k, v),
+      });
+
+      const mockFetch = vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ files: [] }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ id: 'earlier-file' }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            files: [
+              { id: 'later-file', createdTime: '2026-12-13T12:00:02.000Z', modifiedTime: '2026-12-13T12:00:02.000Z' },
+              { id: 'earlier-file', createdTime: '2026-12-13T12:00:00.000Z', modifiedTime: '2026-12-13T12:00:00.000Z' },
+            ],
+          }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 204,
+        });
+      vi.stubGlobal('fetch', mockFetch);
+
+      const fileId = await getOrCreateAppDataFile('test-token');
+      expect(fileId).toBe('earlier-file');
+      expect(store.get('tempo_drive_backup_file_id')).toBe('earlier-file');
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        'https://www.googleapis.com/drive/v3/files/later-file',
+        expect.objectContaining({ method: 'DELETE' })
+      );
+
+      expect(mockFetch.mock.calls.filter((call) => call[0].includes('/earlier-file')).length).toBe(0);
+    });
+
+    it('treats a 404 duplicate delete as already removed', async () => {
+      const store = new Map<string, string>();
+      vi.stubGlobal('localStorage', {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => store.set(k, v),
+      });
+
+      const mockFetch = vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ files: [] }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ id: 'later-file' }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            files: [
+              { id: 'later-file', createdTime: '2026-12-13T12:00:02.000Z', modifiedTime: '2026-12-13T12:00:02.000Z' },
+              { id: 'earlier-file', createdTime: '2026-12-13T12:00:00.000Z', modifiedTime: '2026-12-13T12:00:00.000Z' },
+            ],
+          }),
+        })
+        .mockResolvedValueOnce({
+          ok: false,
+          status: 404,
+          statusText: 'Not Found',
+        });
+      vi.stubGlobal('fetch', mockFetch);
+
+      const fileId = await getOrCreateAppDataFile('test-token');
+      expect(fileId).toBe('earlier-file');
+      expect(store.get('tempo_drive_backup_file_id')).toBe('earlier-file');
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        'https://www.googleapis.com/drive/v3/files/later-file',
+        expect.objectContaining({ method: 'DELETE' })
+      );
+
+      expect(mockFetch.mock.calls.filter((call) => call[0].includes('/earlier-file')).length).toBe(0);
+    });
+
+    it('removes only the new file when recheck finds an established backup', async () => {
+      const store = new Map<string, string>();
+      vi.stubGlobal('localStorage', {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => store.set(k, v),
+      });
+
+      const mockFetch = vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ files: [] }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ id: 'our-file' }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            files: [
+              { id: 'our-file', createdTime: '2026-12-13T12:00:00.000Z', modifiedTime: '2026-12-13T12:00:00.000Z' },
+              { id: 'established-file', createdTime: '2026-12-01T00:00:00.000Z', modifiedTime: '2026-12-12T00:00:00.000Z' },
+            ],
+          }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 204,
+        });
+      vi.stubGlobal('fetch', mockFetch);
+
+      const fileId = await getOrCreateAppDataFile('test-token');
+      expect(fileId).toBe('established-file');
+      expect(store.get('tempo_drive_backup_file_id')).toBe('established-file');
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        'https://www.googleapis.com/drive/v3/files/our-file',
+        expect.objectContaining({ method: 'DELETE' })
+      );
+
+      expect(mockFetch.mock.calls.filter((call) => call[0].includes('/established-file')).length).toBe(0);
     });
   });
 

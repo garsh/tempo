@@ -3,9 +3,10 @@ import { useLatest } from '../hooks/useLatest';
 import { ArrowLeft, BellOff, Moon } from 'lucide-react';
 import type { Task } from '../types/task';
 import {
+  formatFixedRecurringListSubtitle,
   formatFixedSnoozedSubtitle,
-  formatRecurrenceLabel,
   formatRecurringDueSubtitle,
+  formatRecurringListSubtitle,
   getNextUncompletedOccurrenceDate,
   getWindowProgress,
   isAnnualWindow,
@@ -101,7 +102,11 @@ export function RecurringTasksView({
           kind: 'window',
           raw: t,
           progress,
-          subtitle: formatRecurringDueSubtitle(t, progress, now),
+          subtitle: formatRecurringListSubtitle(
+            t,
+            formatRecurringDueSubtitle(t, progress, now),
+            now
+          ),
         });
         continue;
       }
@@ -119,7 +124,7 @@ export function RecurringTasksView({
           nextDate,
           subtitle: fixedSnoozed
             ? formatFixedSnoozedSubtitle(t, now)
-            : formatRecurrenceLabel(t.recurrence),
+            : formatFixedRecurringListSubtitle(t, nextDate, now),
         });
       }
     }

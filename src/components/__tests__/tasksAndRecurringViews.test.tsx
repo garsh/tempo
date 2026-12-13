@@ -462,7 +462,9 @@ describe('Tasks, Recurring, Progress Ring, Delete Dialog & QuickAddSheet History
       expect(list.textContent).not.toContain('Seasonal gutter check');
       expect(list.textContent).not.toContain('Old vitamin course');
       expect(list.textContent).toContain('Every Fri');
-      expect(list.textContent).toContain('Opens in 4 days · every 5–8 days');
+      expect(list.textContent).toContain(
+        'Last done yesterday · Opens in 4 days · every 5–8 days'
+      );
       view.unmount();
     });
 

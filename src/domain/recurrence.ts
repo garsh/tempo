@@ -1195,19 +1195,81 @@ export function isFixedOccurrenceSnoozed(
   return !isCompletedOnDate(task, dateStr);
 }
 
+/**
+ * Relative last-completion phrase for the Recurring list.
+ * Matches the window detail wording: "Done today", "Last done yesterday", "Last done 4 days ago".
+ * Returns null when the routine has never been completed.
+ */
+export function formatLastDonePhrase(
+  task: Pick<Task, 'completionHistory'>,
+  now: Date = new Date()
+): string | null {
+  const lastDoneMs = getLatestCompletionMs(task);
+  if (lastDoneMs == null) return null;
+  const elapsedDays = localDaysBetween(startOfDay(new Date(lastDoneMs)), startOfDay(now));
+  return formatExpandedElapsed(elapsedDays < 0 ? 0 : elapsedDays);
+}
+
+/**
+ * Recurring-list subtitle. Last done leads, except a snooze clause stays first so the row
+ * still explains why the routine is paused. `status` is the existing cadence / countdown line.
+ */
+export function formatRecurringListSubtitle(
+  task: Pick<Task, 'completionHistory'>,
+  status: string,
+  now: Date = new Date()
+): string {
+  const lastDone = formatLastDonePhrase(task, now);
+  if (!lastDone) return status;
+  if (!status) return lastDone;
+  if (status.startsWith('Snoozed')) {
+    const splitAt = status.indexOf(' · ');
+    if (splitAt === -1) return `${status} · ${lastDone}`;
+    return `${status.slice(0, splitAt)} · ${lastDone} · ${status.slice(splitAt + 3)}`;
+  }
+  return `${lastDone} · ${status}`;
+}
+
+/**
+ * Fixed-routine row: last done, days past the next occurrence, and the cadence.
+ * Future occurrences stay on the cadence alone; lateness is the extra fact.
+ */
+export function formatFixedRecurringListSubtitle(
+  task: Pick<Task, 'recurrence' | 'completionHistory'>,
+  nextDate: string | null,
+  now: Date = new Date()
+): string {
+  if (!task.recurrence) return '';
+  const cadence = formatRecurrenceLabel(task.recurrence);
+  let overdue: string | null = null;
+  if (nextDate) {
+    const delta = localDaysBetween(startOfDay(now), parseDate(nextDate));
+    if (delta < 0) {
+      const days = -delta;
+      overdue = days === 1 ? '1 day overdue' : `${days} days overdue`;
+    }
+  }
+  const status = [overdue, cadence].filter((part): part is string => Boolean(part)).join(' · ');
+  return formatRecurringListSubtitle(task, status, now);
+}
+
 /** Concise countdown + cadence subtitle for an actively snoozed fixed recurring task in Recurring view. */
 export function formatFixedSnoozedSubtitle(
-  task: Pick<Task, 'recurrence' | 'snoozedUntil'>,
+  task: Pick<Task, 'recurrence' | 'snoozedUntil' | 'completionHistory'>,
   now: Date = new Date()
 ): string {
   if (!task.recurrence) return '';
   const cadence = formatRecurrenceLabel(task.recurrence);
   const snoozedUntil = normalizeSnoozedDate(task.snoozedUntil);
-  if (!snoozedUntil) return cadence;
+  if (!snoozedUntil) return formatRecurringListSubtitle(task, cadence, now);
   const today = startOfDay(now);
   const until = Math.max(1, localDaysBetween(today, parseDate(snoozedUntil)));
   const label = formatShortSnoozeDate(snoozedUntil, now);
-  return `Snoozed until ${label} (in ${formatDurationSpan(until)}) · ${cadence}`;
+  return formatRecurringListSubtitle(
+    task,
+    `Snoozed until ${label} (in ${formatDurationSpan(until)}) · ${cadence}`,
+    now
+  );
 }
 
 /** Whether any recurring task (window-periodic or fixed) is actively snoozed as of `now`. */
