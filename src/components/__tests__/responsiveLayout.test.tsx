@@ -593,6 +593,11 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
     expect(todayPane).toBeTruthy();
     expect(undatedPane).toBeTruthy();
     expect(undatedPane!.querySelector('h2')?.textContent).toBe('Soon');
+    expect(undatedPane!.querySelector('h2')?.parentElement?.textContent?.trim()).toBe('Soon');
+    const monthPane = threePane!.querySelector('section[aria-label="Calendar month"]');
+    expect(monthPane?.textContent).not.toMatch(/tasks? scheduled/);
+    expect(monthPane?.textContent).not.toMatch(/\d+ overdue/);
+    expect(monthPane?.textContent).not.toMatch(/\d+ completed/);
     expect(undatedPane!.querySelector('button[aria-label="Open full Tasks view"]')).toBeNull();
     for (const pane of [todayPane!, undatedPane!]) {
       expect(pane.className).toContain('flex-1');

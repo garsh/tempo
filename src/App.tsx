@@ -1446,7 +1446,7 @@ export function App() {
           {renderCalendarNavButtons(false)}
         </div>
       </div>
-      <div className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain px-3 py-3 space-y-4">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain px-3 py-3">
         <CalendarMonthView
           ref={monthViewRef}
           year={calYear}
@@ -1464,28 +1464,6 @@ export function App() {
             setCalMonth(m);
           }}
         />
-        {calSelectedDate && (() => {
-          const daySubtitle = formatSelectedDaySubtitle(calSelectedDate);
-          return (
-            <div className="rounded-xl border border-line bg-sidebar/60 px-3.5 py-2.5 text-xs text-secondary space-y-1">
-              <div className="font-semibold text-ink text-[13px]">
-                {formatCalendarDayHeading(calSelectedDate)}
-                {daySubtitle ? ` · ${daySubtitle}` : ''}
-              </div>
-              <div className="tabular-nums">
-                {calOverdueTasks.length > 0 && (
-                  <span className="text-overdue font-medium">{calOverdueTasks.length} overdue · </span>
-                )}
-                <span>
-                  {displayedTasks.length} {displayedTasks.length === 1 ? 'task' : 'tasks'} scheduled
-                </span>
-                {calCompletedTasks.length > 0 && (
-                  <span> · {calCompletedTasks.length} completed</span>
-                )}
-              </div>
-            </div>
-          );
-        })()}
       </div>
     </section>
   );
@@ -1556,7 +1534,6 @@ export function App() {
     );
   };
 
-  const tasksCount = visiblePeriodicTasks.length + undatedOneTimeTasks.length;
   const resolvedDefaults = resolveNewTaskDefaults({
     activeView,
     showUndated: prefs.showUndated,
@@ -1775,15 +1752,8 @@ export function App() {
                         aria-label="Soon tasks"
                         className="flex-1 min-w-0 flex flex-col min-h-0 bg-canvas/50 dark:bg-canvas/60"
                       >
-                        <div className="shrink-0 h-14 px-4 border-b border-line flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <h2 className="text-[16px] font-bold text-ink">Soon</h2>
-                            {tasksCount > 0 && (
-                              <span className="text-[12px] text-muted tabular-nums">
-                                {tasksCount}
-                              </span>
-                            )}
-                          </div>
+                        <div className="shrink-0 h-14 px-4 border-b border-line flex items-center">
+                          <h2 className="text-[16px] font-bold text-ink min-w-0">Soon</h2>
                         </div>
                         {renderSoonTaskList('stacked', 'bg-transparent')}
                       </section>
