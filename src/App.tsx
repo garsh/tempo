@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLatest } from './hooks/useLatest';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   completeTask,
@@ -108,13 +109,14 @@ import { SyncReconnectPrompt } from './components/SyncReconnectPrompt';
 import { UndoToast } from './components/ui/UndoToast';
 import { TaskGroupHeader } from './components/shell/TaskGroupHeader';
 import { DesktopSidebar, type DesktopNavItem } from './components/shell/DesktopSidebar';
-import { NavigationDrawer, NavMenuButton, getSyncAttention } from './components/shell/NavigationDrawer';
+import { NavigationDrawer, NavMenuButton } from './components/shell/NavigationDrawer';
+import { getSyncAttention } from './components/shell/syncAttention';
 import { OverflowMenu } from './components/menu/OverflowMenu';
 import { TaskSearchView } from './components/search/TaskSearchView';
 import { OffCalendarTaskSections, TasksView } from './components/TasksView';
 import { SomedayTasksView } from './components/SomedayTasksView';
 import { RecurringTasksView } from './components/RecurringTasksView';
-import { triggerAppUpdate } from './components/PwaUpdatePrompt';
+import { triggerAppUpdate } from './components/triggerAppUpdate';
 import {
   ChevronDown,
   ChevronLeft,
@@ -198,22 +200,13 @@ export function App() {
     prefs.showUndated;
   const selectedTaskId = layout.isDesktop && isTaskModalOpen ? (editingTask?.id ?? null) : null;
 
-  useEffect(() => {
-    if (layout.isDesktop) {
-      setIsNavDrawerOpen(false);
-    }
-  }, [layout.isDesktop]);
+  if (layout.isDesktop && isNavDrawerOpen) setIsNavDrawerOpen(false);
 
-  const calViewRef = useRef({
+  const calViewRef = useLatest({
     year: calYear,
     monthIndex: calMonth,
     selectedDateStr: calSelectedDate,
   });
-  calViewRef.current = {
-    year: calYear,
-    monthIndex: calMonth,
-    selectedDateStr: calSelectedDate,
-  };
 
   useEffect(() => {
     saveStoredCalendarExpanded(calExpanded);
@@ -249,7 +242,7 @@ export function App() {
       setCalMonth(next.monthIndex);
       setCalSelectedDate(next.dateStr);
     },
-    []
+    [calViewRef]
   );
 
   const handleStepCalendar = useCallback(
@@ -265,7 +258,7 @@ export function App() {
       });
       applyCalendarTarget(next);
     },
-    [effectiveExpanded, applyCalendarTarget]
+    [effectiveExpanded, applyCalendarTarget, calViewRef]
   );
 
   const handleJumpToToday = useCallback(() => {
@@ -326,7 +319,8 @@ export function App() {
     isCalUndatedPeriodicCollapsed,
     isCalUndatedOnetimeCollapsed,
   ]);
-  const [pendingScrollTaskId, setPendingScrollTaskId] = useState<string | null>(null);
+  const pendingScrollTaskIdRef = useRef<string | null>(null);
+  const [scrollAttempt, setScrollAttempt] = useState(0);
 
   const openSettings = useCallback((page: SettingsPageId = 'root') => {
     setSettingsPage(page);
@@ -520,19 +514,15 @@ export function App() {
     setEditingTask(null);
   }, []);
 
-  const activeTasksRef = useRef(activeTasks);
-  activeTasksRef.current = activeTasks;
-  const todayKeyRef = useRef(todayKey);
-  todayKeyRef.current = todayKey;
-  const hideCompletedRef = useRef(prefs.hideCompleted);
-  hideCompletedRef.current = prefs.hideCompleted;
-  const activeViewRef = useRef(activeView);
-  activeViewRef.current = activeView;
-  const isSearchOpenRef = useRef(isSearchOpen);
-  isSearchOpenRef.current = isSearchOpen;
+  const activeTasksRef = useLatest(activeTasks);
+  const todayKeyRef = useLatest(todayKey);
+  const hideCompletedRef = useLatest(prefs.hideCompleted);
+  const activeViewRef = useLatest(activeView);
+  const isSearchOpenRef = useLatest(isSearchOpen);
 
   const handleComplete = useCallback(async (id: string, dateStr?: string) => {
-    const target = activeTasksRef.current.find((t) => t.id === id) ?? (await db.tasks.get(id));
+    const activeTasksNow = activeTasksRef.current;
+    const target = activeTasksNow.find((t) => t.id === id) ?? (await db.tasks.get(id));
     const written = await completeTask(id, dateStr);
     scheduleSync();
     if (!target || !written) return;
@@ -571,7 +561,7 @@ export function App() {
         }, meta);
       }
     }
-  }, [scheduleSync, showUndoToast]);
+  }, [scheduleSync, showUndoToast, activeTasksRef, todayKeyRef, hideCompletedRef, activeViewRef, isSearchOpenRef]);
 
   const handleUncomplete = useCallback(async (id: string, dateStr?: string) => {
     await uncompleteTask(id, dateStr);
@@ -584,7 +574,8 @@ export function App() {
   }, []);
 
   const handleDelete = useCallback(async (id: string) => {
-    const previousTask = activeTasksRef.current.find((t) => t.id === id) ?? (await db.tasks.get(id));
+    const activeTasksNow = activeTasksRef.current;
+    const previousTask = activeTasksNow.find((t) => t.id === id) ?? (await db.tasks.get(id));
     const written = await softDeleteTask(id);
     scheduleSync();
     if (!previousTask) return;
@@ -598,7 +589,7 @@ export function App() {
       title: previousTask.title,
       baselineUpdatedAt: liveAfter.updatedAt,
     });
-  }, [scheduleSync, showUndoToast]);
+  }, [scheduleSync, showUndoToast, activeTasksRef]);
 
   const handleReorder = useCallback(
     (taskIds: string[], dateStr?: string) => {
@@ -719,21 +710,23 @@ export function App() {
           prev['cal-day'] ? { ...prev, 'cal-day': false } : prev
         );
       }
-      setPendingScrollTaskId(saved.id);
+      pendingScrollTaskIdRef.current = saved.id;
+      setScrollAttempt((attempt) => attempt + 1);
     }
     return true;
   };
 
   useEffect(() => {
+    const pendingScrollTaskId = pendingScrollTaskIdRef.current;
     if (!pendingScrollTaskId) return;
     if (!allTasks.some((t) => t.id === pendingScrollTaskId)) return;
-    setPendingScrollTaskId(null);
+    pendingScrollTaskIdRef.current = null;
     const taskEl = findTaskElementById(pendingScrollTaskId);
     if (taskEl) {
       scrollTaskElementIntoView(taskEl);
     }
   }, [
-    pendingScrollTaskId,
+    scrollAttempt,
     allTasks,
     activeView,
     prefs.showDated,
@@ -780,7 +773,7 @@ export function App() {
         }
       );
     },
-    [scheduleSync, showUndoToast]
+    [scheduleSync, showUndoToast, todayKeyRef]
   );
 
   const handleSnoozeAllRecurring = useCallback(
@@ -816,7 +809,7 @@ export function App() {
         }
       );
     },
-    [scheduleSync, showInfoToast, showUndoToast]
+    [scheduleSync, showInfoToast, showUndoToast, todayKeyRef]
   );
 
   const handleUnsnoozeAll = useCallback(async () => {
@@ -846,12 +839,13 @@ export function App() {
         })),
       }
     );
-  }, [scheduleSync, showUndoToast]);
+  }, [scheduleSync, showUndoToast, todayKeyRef]);
 
   const handleMoveToSoon = useCallback(
     async (task: Task) => {
+      const activeTasksNow = activeTasksRef.current;
       const previousTask =
-        activeTasksRef.current.find((t) => t.id === task.id) ?? (await db.tasks.get(task.id));
+        activeTasksNow.find((t) => t.id === task.id) ?? (await db.tasks.get(task.id));
       if (!previousTask) return;
       const written = await saveTask(
         {
@@ -879,7 +873,7 @@ export function App() {
         }
       );
     },
-    [prefs.newTaskPosition, scheduleSync, showUndoToast]
+    [prefs.newTaskPosition, scheduleSync, showUndoToast, activeTasksRef]
   );
 
   const handleConfirmChangeDateTask = useCallback(async (task: Task, newDueAt: string | null) => {

@@ -12,4 +12,4 @@ try {
       m.content = color;
     }
   }
-} catch (e) {}
+} catch { /* keep the default theme if stored prefs are unreadable */ }

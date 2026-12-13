@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, type MutableRefObject } from 'react';
+import { act, useEffect, type MutableRefObject } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useUndoToast, type PendingUndo } from '../useUndoToast';
@@ -12,7 +12,9 @@ function mountHarness() {
 
   function Harness() {
     const value = useUndoToast();
-    api.current = value;
+    useEffect(() => {
+      api.current = value;
+    });
     return (
       <div>
         <span data-testid="toast">{value.undoToast?.message ?? ''}</span>

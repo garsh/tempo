@@ -1,4 +1,5 @@
 import { useCallback, useImperativeHandle, useLayoutEffect, useRef, type Ref } from 'react';
+import { useLatest } from '../../hooks/useLatest';
 import {
   computeMonthTitleSwipeState,
   type CalendarSwipeEvent,
@@ -40,8 +41,7 @@ export function SwipeableMonthTitle({
   const prevRef = useRef<HTMLSpanElement>(null);
   const currentRef = useRef<HTMLSpanElement>(null);
   const nextRef = useRef<HTMLSpanElement>(null);
-  const capabilitiesRef = useRef({ canSwipePrev, canSwipeNext });
-  capabilitiesRef.current = { canSwipePrev, canSwipeNext };
+  const capabilitiesRef = useLatest({ canSwipePrev, canSwipeNext });
 
   const applyState = useCallback(
     (state: MonthTitleSwipeState, snapping: boolean, durationMs?: number) => {
@@ -91,7 +91,7 @@ export function SwipeableMonthTitle({
         );
       },
     }),
-    [applyState, resetTrack]
+    [applyState, resetTrack, capabilitiesRef]
   );
 
   return (

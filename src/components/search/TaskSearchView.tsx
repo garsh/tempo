@@ -18,6 +18,7 @@ import {
 } from '../../domain/search';
 import { parseDate } from '../../domain/recurrence';
 import { useTodayKey } from '../../hooks/useTodayKey';
+
 import { TaskCard } from '../TaskCard';
 import { TaskGroupHeader } from '../shell/TaskGroupHeader';
 
@@ -73,16 +74,15 @@ export function TaskSearchView({
   const inputId = useId();
   const localInputRef = useRef<HTMLInputElement | null>(null);
   const resolvedInputRef = inputRef ?? localInputRef;
-  const rowRefs = useRef(new Map<string, HTMLDivElement>());
-  const rowRefCallbacksRef = useRef(new Map<string, (el: HTMLDivElement | null) => void>());
-  const itemsByKeyRef = useRef(new Map<string, SearchResultItem>());
+  const [rowNodes] = useState(() => new Map<string, HTMLDivElement>());
+  const [rowRefCallbacks] = useState(() => new Map<string, (el: HTMLDivElement | null) => void>());
 
   const [completedCollapsed, setCompletedCollapsed] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
 
   const deferredQuery = useDeferredValue(query);
-  const cacheRef = useRef(createNextOccurrenceCache());
+  const [occurrenceCache] = useState(createNextOccurrenceCache);
   const todayKey = useTodayKey();
 
   useEffect(() => {
@@ -90,8 +90,8 @@ export function TaskSearchView({
   }, [resolvedInputRef]);
 
   const results = useMemo(
-    () => searchTasks(tasks, deferredQuery, parseDate(todayKey), cacheRef.current),
-    [tasks, deferredQuery, todayKey]
+    () => searchTasks(tasks, deferredQuery, parseDate(todayKey), occurrenceCache),
+    [tasks, deferredQuery, todayKey, occurrenceCache]
   );
 
   const visibleItems = useMemo(
@@ -102,9 +102,11 @@ export function TaskSearchView({
     [results.active, results.completed, completedCollapsed]
   );
 
-  useEffect(() => {
+  const [seenDeferredQuery, setSeenDeferredQuery] = useState(deferredQuery);
+  if (seenDeferredQuery !== deferredQuery) {
+    setSeenDeferredQuery(deferredQuery);
     setActiveIndex(-1);
-  }, [deferredQuery]);
+  }
 
   const effectiveActiveIndex =
     visibleItems.length === 0
@@ -118,25 +120,28 @@ export function TaskSearchView({
     const item = visibleItems[effectiveActiveIndex];
     if (!item) return;
     const rowKey = `${item.status}:${item.id}:${item.task.dueAt ?? ''}`;
-    rowRefs.current.get(rowKey)?.scrollIntoView?.({ block: 'nearest' });
-  }, [effectiveActiveIndex, visibleItems]);
+    rowNodes.get(rowKey)?.scrollIntoView?.({ block: 'nearest' });
+  }, [effectiveActiveIndex, visibleItems, rowNodes]);
+
+  const announceQuery = deferredQuery.trim();
+  const [seenAnnounceQuery, setSeenAnnounceQuery] = useState(announceQuery);
+  if (seenAnnounceQuery !== announceQuery) {
+    setSeenAnnounceQuery(announceQuery);
+    if (!announceQuery) setLiveAnnouncement('');
+  }
 
   useEffect(() => {
-    const trimmed = deferredQuery.trim();
-    if (!trimmed) {
-      setLiveAnnouncement('');
-      return;
-    }
+    if (!announceQuery) return;
     const total = results.active.length + results.completed.length;
     const timer = window.setTimeout(() => {
       if (total === 0) {
-        setLiveAnnouncement(`No tasks matching "${trimmed}"`);
+        setLiveAnnouncement(`No tasks matching "${announceQuery}"`);
       } else {
         setLiveAnnouncement(`${total} ${total === 1 ? 'task' : 'tasks'} found`);
       }
     }, 350);
     return () => window.clearTimeout(timer);
-  }, [deferredQuery, results.active.length, results.completed.length]);
+  }, [announceQuery, results.active.length, results.completed.length]);
 
   const activateItem = useCallback(
     (item: SearchResultItem) => {
@@ -181,34 +186,35 @@ export function TaskSearchView({
   };
 
   const getRowRefCallback = useCallback((rowKey: string) => {
-    let cb = rowRefCallbacksRef.current.get(rowKey);
+    let cb = rowRefCallbacks.get(rowKey);
     if (!cb) {
       cb = (el: HTMLDivElement | null) => {
-        if (el) rowRefs.current.set(rowKey, el);
-        else rowRefs.current.delete(rowKey);
+        if (el) rowNodes.set(rowKey, el);
+        else rowNodes.delete(rowKey);
       };
-      rowRefCallbacksRef.current.set(rowKey, cb);
+      rowRefCallbacks.set(rowKey, cb);
     }
     return cb;
-  }, []);
+  }, [rowRefCallbacks, rowNodes]);
 
-  itemsByKeyRef.current = new Map(
-    visibleItems.map((item) => [`${item.id}::${item.task.dueAt ?? ''}`, item])
+  const itemsByKey = useMemo(
+    () => new Map(visibleItems.map((item) => [`${item.id}::${item.task.dueAt ?? ''}`, item])),
+    [visibleItems],
   );
 
   useEffect(() => {
     const keep = new Set(visibleItems.map((item) => `${item.status}:${item.id}:${item.task.dueAt ?? ''}`));
-    for (const k of rowRefCallbacksRef.current.keys()) {
-      if (!keep.has(k)) rowRefCallbacksRef.current.delete(k);
+    for (const k of rowRefCallbacks.keys()) {
+      if (!keep.has(k)) rowRefCallbacks.delete(k);
     }
-  }, [visibleItems]);
+  }, [visibleItems, rowRefCallbacks]);
 
   const handleSelectRow = useCallback(
     (task: Task) => {
-      const item = itemsByKeyRef.current.get(`${task.id}::${task.dueAt ?? ''}`);
+      const item = itemsByKey.get(`${task.id}::${task.dueAt ?? ''}`);
       if (item) activateItem(item);
     },
-    [activateItem]
+    [activateItem, itemsByKey]
   );
 
   const trimmedDeferred = deferredQuery.trim();
@@ -229,7 +235,7 @@ export function TaskSearchView({
           notesSnippet={item.notesSnippet}
           highlightTokens={results.tokens}
           reorderEnabled={false}
-          rowRef={getRowRefCallback(rowKey)}
+          attachRow={getRowRefCallback(rowKey)}
           onSelect={handleSelectRow}
           onEdit={item.jumpDateStr ? undefined : onEdit}
           onComplete={item.completable ? onComplete : NOOP_COMPLETE}

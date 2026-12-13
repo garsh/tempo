@@ -810,7 +810,7 @@ describe('googleDrive', () => {
       expect(result.success).toBe(true);
       expect(result.tasksCount).toBe(2);
 
-      const uploadedBody = JSON.parse(String((mockFetch.mock.calls[2]?.[1] as RequestInit).body));
+      const uploadedBody = JSON.parse(String((mockFetch.mock.calls[2][1] as RequestInit).body));
       expect(uploadedBody.tombstonesPrunedBefore).toBe(now - TOMBSTONE_TTL_MS);
       expect(uploadedBody.tasks.map((t: Task) => t.id)).toEqual(['active-1', 'recent-del-task']);
       expect(uploadedBody).not.toHaveProperty('lists');
@@ -905,7 +905,7 @@ describe('googleDrive', () => {
       const result = await syncWithGoogleDrive('token-123');
       expect(result.tasksCount).toBe(2);
 
-      const uploadedBody = JSON.parse(String((mockFetch.mock.calls[2]?.[1] as RequestInit).body));
+      const uploadedBody = JSON.parse(String((mockFetch.mock.calls[2][1] as RequestInit).body));
       expect(uploadedBody.tombstonesPrunedBefore).toBe(pruneAt);
       expect(uploadedBody.tasks.map((t: Task) => t.id)).toEqual(['kept-task', 'offline-edit']);
       expect(Array.from(stores.tasks.keys())).toEqual(['kept-task', 'offline-edit']);
@@ -1065,7 +1065,7 @@ describe('googleDrive', () => {
       expect(stores.tasks.get('local-only')?.title).toBe('Only on this device');
       expect(stores.tasks.get('remote-only')?.title).toBe('Remote');
 
-      const uploadedBody = JSON.parse(String((mockFetch.mock.calls[2]?.[1] as RequestInit).body));
+      const uploadedBody = JSON.parse(String((mockFetch.mock.calls[2][1] as RequestInit).body));
       expect(uploadedBody.tasks.map((t: Task) => t.id).sort()).toEqual([
         'local-only',
         'remote-only',
@@ -1118,7 +1118,7 @@ describe('googleDrive', () => {
 
       await syncWithGoogleDrive('token-123');
       expect(stores.tasks.get('local-only')?.title).toBe('Only on this device');
-      const uploadedBody = JSON.parse(String((mockFetch.mock.calls[2]?.[1] as RequestInit).body));
+      const uploadedBody = JSON.parse(String((mockFetch.mock.calls[2][1] as RequestInit).body));
       expect(uploadedBody.tasks.map((t: Task) => t.id)).toEqual(['local-only']);
     });
 

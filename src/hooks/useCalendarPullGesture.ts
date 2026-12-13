@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, type PointerEvent, type RefObject } from 'react';
+import { useLatest } from './useLatest';
 import {
   calendarExpandProgress,
   classifyCalendarPull,
@@ -38,10 +39,8 @@ export function useCalendarPullGesture({
   const gestureRef = useRef<PullGestureState | null>(null);
   const pointerCleanupRef = useRef<(() => void) | null>(null);
   const isTaskReorderingRef = useRef(false);
-  const calExpandedRef = useRef(calExpanded);
-  calExpandedRef.current = calExpanded;
-  const setCalExpandedRef = useRef(setCalExpanded);
-  setCalExpandedRef.current = setCalExpanded;
+  const calExpandedRef = useLatest(calExpanded);
+  const setCalExpandedRef = useLatest(setCalExpanded);
 
   const stopWindowTracking = useCallback(() => {
     const cleanup = pointerCleanupRef.current;
@@ -63,7 +62,7 @@ export function useCalendarPullGesture({
       latestProgress: startProgress,
       mode: 'pending',
     };
-  }, []);
+  }, [calExpandedRef]);
 
   const movePull = useCallback(
     (clientX: number, clientY: number, target: EventTarget | null, onDrag?: () => void) => {
@@ -99,7 +98,7 @@ export function useCalendarPullGesture({
         monthViewRef.current?.setPullProgress(next);
       }
     },
-    [calScrollRef, monthViewRef],
+    [calScrollRef, monthViewRef, calExpandedRef],
   );
 
   const endPull = useCallback(() => {
@@ -114,7 +113,7 @@ export function useCalendarPullGesture({
     monthViewRef.current?.releasePull(() => {
       setCalExpandedRef.current(shouldExpand);
     });
-  }, [monthViewRef]);
+  }, [monthViewRef, setCalExpandedRef]);
 
   const cancelPull = useCallback(() => {
     stopWindowTracking();

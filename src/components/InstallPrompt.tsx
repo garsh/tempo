@@ -10,6 +10,18 @@ interface BeforeInstallPromptEvent extends Event {
 
 const DISMISS_KEY = 'tempo_install_prompt_dismissed';
 
+function previewInstallRequested(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (readLocalStorage(DISMISS_KEY) === '1') return false;
+  const isStandalone =
+    (typeof window.matchMedia === 'function' &&
+      window.matchMedia('(display-mode: standalone)').matches) ||
+    (navigator as { standalone?: boolean }).standalone === true;
+  if (isStandalone) return false;
+  const params = new URLSearchParams(window.location.search);
+  return params.get('installPrompt') === '1' || readLocalStorage('tempo_force_install_prompt') === '1';
+}
+
 /** Chrome colors via theme CSS variables — follows prefers-color-scheme (light default). */
 const S = {
   wrap: {
@@ -75,7 +87,7 @@ const S = {
 
 export function InstallPrompt() {
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
-  const [visible, setVisible] = useState(false);
+  const [visible, setVisible] = useState(previewInstallRequested);
   const bannerAllowed = useBottomBannerSlot('install', visible);
 
   useEffect(() => {
@@ -97,13 +109,6 @@ export function InstallPrompt() {
     };
     window.addEventListener('beforeinstallprompt', onBip);
     window.addEventListener('appinstalled', onInstalled);
-
-    // Dev / static-preview helper: show light prompt once if never dismissed
-    // (beforeinstallprompt often never fires on http.server).
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('installPrompt') === '1' || readLocalStorage('tempo_force_install_prompt') === '1') {
-      setVisible(true);
-    }
 
     return () => {
       window.removeEventListener('beforeinstallprompt', onBip);

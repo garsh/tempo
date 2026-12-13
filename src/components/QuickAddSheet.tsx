@@ -41,7 +41,50 @@ import { useTodayKey } from '../hooks/useTodayKey';
 import { DateChoiceMenu, type DatePreset } from './menu/DateChoiceMenu';
 import { RepeatChoiceMenu } from './menu/RepeatChoiceMenu';
 import { SnoozeChoiceMenu } from './menu/SnoozeChoiceMenu';
+import { descriptionExpandsDialog } from './quickAdd/descriptionLayout';
 import { RepeatPanel, type EndMode } from './quickAdd/RepeatPanel';
+import { useLatest } from '../hooks/useLatest';
+
+function ToolButton({
+  label,
+  active,
+  onClick,
+  extraClass = '',
+  customStyles,
+  popup,
+  children,
+  ref,
+}: {
+  label: string;
+  active: boolean;
+  onClick: () => void;
+  extraClass?: string;
+  customStyles?: { active?: string; inactive?: string };
+  popup?: { expanded: boolean; controlsId: string };
+  children: React.ReactNode;
+  ref?: React.Ref<HTMLButtonElement>;
+}) {
+  return (
+    <button
+      ref={ref}
+      type="button"
+      aria-label={label}
+      title={label}
+      aria-pressed={active}
+      aria-expanded={popup ? popup.expanded : undefined}
+      aria-haspopup={popup ? 'menu' : undefined}
+      aria-controls={popup ? popup.controlsId : undefined}
+      onClick={onClick}
+      className={`h-10 min-w-10 px-2.5 flex items-center justify-center rounded-xl transition-all text-sm font-semibold cursor-pointer ${
+        active
+          ? (customStyles?.active || 'text-accent bg-accent-soft dark:bg-accent/20 dark:text-blue-300')
+          : (customStyles?.inactive || 'text-secondary hover:text-ink hover:bg-hover')
+      } ${extraClass}`}
+    >
+      {children}
+    </button>
+  );
+}
 
 export interface QuickAddSheetProps {
   isOpen: boolean;
@@ -61,18 +104,6 @@ export interface QuickAddSheetProps {
   onRemoveCompletionTimestamp?: (taskId: string, timestamp: number) => Promise<void> | void;
   onUpdateCompletionDate?: (taskId: string, fromDateStr: string, toDateStr: string) => Promise<void> | void;
   onUnskipOccurrence?: (taskId: string, dateStr: string) => Promise<void> | void;
-}
-
-/**
- * A description this long no longer fits comfortably in the one-line field,
- * so the create/edit dialog switches to the expanded layout.
- */
-export const LONG_DESCRIPTION_MIN_LENGTH = 100;
-
-/** True when notes contain a line break or are long enough to need the expanded dialog. */
-export function descriptionExpandsDialog(notes: string): boolean {
-  if (notes.includes('\n')) return true;
-  return notes.trim().length >= LONG_DESCRIPTION_MIN_LENGTH;
 }
 
 /**
@@ -136,17 +167,24 @@ export function QuickAddSheet({
   const [localSkippedDates, setLocalSkippedDates] = useState<string[]>([]);
   const [snoozedUntil, setSnoozedUntil] = useState<string | null>(null);
   const [snoozeAnchorRect, setSnoozeAnchorRect] = useState<DOMRect | null>(null);
+  const [appliedOpenFormKey, setAppliedOpenFormKey] = useState<Task | 'create' | null>(null);
 
   const todayStr = useTodayKey();
   const yesterdayStr = formatDate(addDays(parseDate(todayStr), -1));
   const tomorrowStr = formatDate(addDays(parseDate(todayStr), 1));
 
+  if (!isOpen && keyboardInset !== 0) setKeyboardInset(0);
+  if (isOpen && panel !== 'none' && keyboardInset !== 0 && typeof window !== 'undefined') {
+    const vv = window.visualViewport;
+    const activeInset = vv
+      ? Math.max(0, Math.round(window.innerHeight - (vv.height + vv.offsetTop)))
+      : 0;
+    if (activeInset <= 100) setKeyboardInset(0);
+  }
+
   // Visual viewport tracking for virtual keyboard
   useEffect(() => {
-    if (!isOpen) {
-      setKeyboardInset(0);
-      return;
-    }
+    if (!isOpen) return;
     if (typeof window === 'undefined') return;
     const vv = window.visualViewport;
     if (!vv) return;
@@ -168,27 +206,17 @@ export function QuickAddSheet({
 
   // When opening the Repeat panel, dismiss any text-field keyboard focus so the window can expand fully
   useEffect(() => {
-    if (panel !== 'none') {
-      titleRef.current?.blur();
-      const vv = typeof window !== 'undefined' ? window.visualViewport : null;
-      const activeInset = vv
-        ? Math.max(0, Math.round(window.innerHeight - (vv.height + vv.offsetTop)))
-        : 0;
-      if (activeInset <= 100) {
-        setKeyboardInset(0);
-      }
-    }
+    if (panel !== 'none') titleRef.current?.blur();
   }, [panel]);
 
-  const defaultDueAtRef = useRef(defaultDueAt);
-  defaultDueAtRef.current = defaultDueAt;
-  const defaultSomedayRef = useRef(defaultSomeday);
-  defaultSomedayRef.current = defaultSomeday;
+  const defaultDueAtRef = useLatest(defaultDueAt);
+  const defaultSomedayRef = useLatest(defaultSomeday);
 
-  const resetForm = useCallback(() => {
-    const currentTodayStr = formatDate(new Date());
-    const currentDefaultDueAt = defaultDueAtRef.current;
-    const startSomeday = defaultSomedayRef.current;
+  const applyCreateDefaults = useCallback((
+    currentDefaultDueAt: string | null | undefined,
+    startSomeday: boolean,
+    currentTodayStr: string,
+  ) => {
     setTitle('');
     setNotes('');
     setIsSomeday(startSomeday);
@@ -226,17 +254,61 @@ export function QuickAddSheet({
     setPanel('none');
     setDateMenuOpen(false);
     setRepeatMenuOpen(false);
-    titleRef.current?.focus({ preventScroll: true });
-    window.requestAnimationFrame(() => {
+  }, [
+    setTitle,
+    setNotes,
+    setIsSomeday,
+    setDueAt,
+    setCompletedDate,
+    setIntervalValue,
+    setMaxIntervalValue,
+    setMinInput,
+    setMaxInput,
+    setIntervalUnit,
+    setWeekdays,
+    setUseMonthDay,
+    setMonthDay,
+    setAnnualStartMonth,
+    setAnnualStartDay,
+    setAnnualEndMonth,
+    setAnnualEndDay,
+    setEndMode,
+    setEndOnDate,
+    setEndAfterCount,
+    setInitialLastDoneDate,
+    setFirstOpenDate,
+    setAlreadyDoneMenu,
+    setLocalHistory,
+    setLocalSkippedDates,
+    setSnoozedUntil,
+    setSnoozeAnchorRect,
+    setDateMenuOpen,
+    setRepeatMenuOpen,
+  ]);
+
+  const resetForm = useCallback((options?: {
+    focus?: boolean;
+    dueAt?: string | null;
+    someday?: boolean;
+  }) => {
+    const currentDefaultDueAt = options && 'dueAt' in options ? options.dueAt : defaultDueAtRef.current;
+    const startSomeday = options && 'someday' in options ? Boolean(options.someday) : defaultSomedayRef.current;
+    applyCreateDefaults(currentDefaultDueAt, startSomeday, formatDate(new Date()));
+    if (options?.focus !== false) {
       titleRef.current?.focus({ preventScroll: true });
-    });
-  }, []);
+      window.requestAnimationFrame(() => {
+        titleRef.current?.focus({ preventScroll: true });
+      });
+    }
+  }, [applyCreateDefaults, defaultDueAtRef, defaultSomedayRef]);
 
-  // Reset or populate state when opened or initialTask changes
-  useEffect(() => {
-    if (!isOpen) return;
-
-    if (initialTask) {
+  // Re-seed the draft when the sheet opens or the source task changes, before paint.
+  const openFormKey = !isOpen ? null : (initialTask ?? 'create');
+  if (openFormKey !== appliedOpenFormKey) {
+    setAppliedOpenFormKey(openFormKey);
+    if (openFormKey === 'create') {
+      applyCreateDefaults(defaultDueAt, Boolean(defaultSomeday), formatDate(new Date()));
+    } else if (initialTask) {
       setTitle(initialTask.title);
       setNotes(initialTask.notes || '');
       setCompletedDate(
@@ -336,9 +408,9 @@ export function QuickAddSheet({
             : initialTask.dueAt
               ? getDueDatePart(initialTask.dueAt)
               : !initialTask.id && initialTask.dueAt === undefined
-                ? defaultSomedayRef.current || defaultDueAtRef.current === null
+                ? defaultSomeday || defaultDueAt === null
                   ? null
-                  : dueAtForSelectedDay(defaultDueAtRef.current, formatDate(new Date()))
+                  : dueAtForSelectedDay(defaultDueAt, formatDate(new Date()))
                 : null
         );
         setRecurrenceType('fixed_interval');
@@ -359,21 +431,25 @@ export function QuickAddSheet({
         setEndOnDate('');
         setEndAfterCount('');
       }
-    } else {
-      resetForm();
+      const openRepeatByDefault = !!initialTask.recurrence;
+      setPanel(openRepeatByDefault ? 'repeat' : 'none');
+      setDateMenuOpen(false);
+      setRepeatMenuOpen(false);
+      if (openRepeatByDefault) setKeyboardInset(0);
     }
+  }
 
-    const openRepeatByDefault = !!initialTask?.recurrence;
-    setPanel(openRepeatByDefault ? 'repeat' : 'none');
-    setDateMenuOpen(false);
-    setRepeatMenuOpen(false);
-    if (openRepeatByDefault) {
-      setKeyboardInset(0);
-      return;
+  useEffect(() => {
+    if (!isOpen || initialTask?.recurrence) return;
+    if (!initialTask) {
+      titleRef.current?.focus({ preventScroll: true });
+      window.requestAnimationFrame(() => {
+        titleRef.current?.focus({ preventScroll: true });
+      });
     }
     const t = window.setTimeout(() => titleRef.current?.focus({ preventScroll: true }), 60);
-    return () => clearTimeout(t);
-  }, [isOpen, initialTask, resetForm]);
+    return () => window.clearTimeout(t);
+  }, [isOpen, initialTask]);
 
   if (!isOpen) return null;
 
@@ -719,35 +795,6 @@ export function QuickAddSheet({
     }
   };
 
-  const toolBtn = (
-    label: string,
-    active: boolean,
-    onClick: () => void,
-    child: React.ReactNode,
-    extraClass = '',
-    customStyles?: { active?: string; inactive?: string },
-    popup?: { expanded: boolean; controlsId: string; buttonRef: React.Ref<HTMLButtonElement> },
-  ) => (
-    <button
-      ref={popup?.buttonRef}
-      type="button"
-      aria-label={label}
-      title={label}
-      aria-pressed={active}
-      aria-expanded={popup ? popup.expanded : undefined}
-      aria-haspopup={popup ? 'menu' : undefined}
-      aria-controls={popup ? popup.controlsId : undefined}
-      onClick={onClick}
-      className={`h-10 min-w-10 px-2.5 flex items-center justify-center rounded-xl transition-all text-sm font-semibold cursor-pointer ${
-        active
-          ? (customStyles?.active || 'text-accent bg-accent-soft dark:bg-accent/20 dark:text-blue-300')
-          : (customStyles?.inactive || 'text-secondary hover:text-ink hover:bg-hover')
-      } ${extraClass}`}
-    >
-      {child}
-    </button>
-  );
-
   const dateMenuMode = isEditingCompletedDate
     ? 'completed'
     : choosingFirstOpen
@@ -756,85 +803,96 @@ export function QuickAddSheet({
         ? 'last_done'
         : 'due';
   const choosingStart = isApprox && !approxHasCompletion;
-  const dateChipControl = toolBtn(
-    isEditingCompletedDate
-      ? 'Completed date'
-      : choosingStart
-        ? 'Starts'
-        : isWindowMode
-          ? 'Last done'
-          : 'Date',
-    isEditingCompletedDate
-      ? dateMenuOpen || !!completedDate
-      : choosingStart
-        ? dateMenuOpen || !!firstOpenDate
-        : isWindowMode
-          ? dateMenuOpen || !!initialLastDoneDate || localHistory.length > 0
-          : dateMenuOpen || !!dueAt || isSomeday,
-    () => {
-      setRepeatMenuOpen(false);
-      if (!isEditingCompletedDate && isWindowMode && initialTask?.id && localHistory.length > 0) {
-        setDateMenuOpen(false);
-        setPanel('repeat');
-        window.requestAnimationFrame(() => {
-          historySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        });
-      } else {
-        setAlreadyDoneMenu(!!initialLastDoneDate);
-        setDateMenuOpen((open) => !open);
-      }
-    },
-    <span className="inline-flex items-center gap-1.5 px-1 text-[14px] sm:text-[15px] font-semibold">
-      {!isEditingCompletedDate && !choosingStart && !isWindowMode && isSomeday ? (
-        <Cloud className="w-4 h-4 stroke-[2.2]" />
-      ) : isEditingCompletedDate || choosingStart || !isWindowMode ? (
-        <Calendar className="w-4 h-4 stroke-[2.2]" />
-      ) : (
-        <Clock className="w-4 h-4 stroke-[2.2]" />
-      )}
-      <span>{dateChipLabel}</span>
-    </span>,
-    'shrink-0',
-    undefined,
+  const dateChipShowsMenu = !(
     !isEditingCompletedDate && isWindowMode && initialTask?.id && localHistory.length > 0
-      ? undefined
-      : { expanded: dateMenuOpen, controlsId: 'date-choice-menu', buttonRef: dateButtonRef },
+  );
+  const dateChipControl = (
+    <ToolButton
+      label={
+        isEditingCompletedDate
+          ? 'Completed date'
+          : choosingStart
+            ? 'Starts'
+            : isWindowMode
+              ? 'Last done'
+              : 'Date'
+      }
+      active={
+        isEditingCompletedDate
+          ? dateMenuOpen || !!completedDate
+          : choosingStart
+            ? dateMenuOpen || !!firstOpenDate
+            : isWindowMode
+              ? dateMenuOpen || !!initialLastDoneDate || localHistory.length > 0
+              : dateMenuOpen || !!dueAt || isSomeday
+      }
+      onClick={() => {
+        setRepeatMenuOpen(false);
+        if (!dateChipShowsMenu) {
+          setDateMenuOpen(false);
+          setPanel('repeat');
+          window.requestAnimationFrame(() => {
+            historySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          });
+        } else {
+          setAlreadyDoneMenu(!!initialLastDoneDate);
+          setDateMenuOpen((open) => !open);
+        }
+      }}
+      extraClass="shrink-0"
+      popup={dateChipShowsMenu ? { expanded: dateMenuOpen, controlsId: 'date-choice-menu' } : undefined}
+      ref={dateChipShowsMenu ? dateButtonRef : undefined}
+    >
+      <span className="inline-flex items-center gap-1.5 px-1 text-[14px] sm:text-[15px] font-semibold">
+        {!isEditingCompletedDate && !choosingStart && !isWindowMode && isSomeday ? (
+          <Cloud className="w-4 h-4 stroke-[2.2]" />
+        ) : isEditingCompletedDate || choosingStart || !isWindowMode ? (
+          <Calendar className="w-4 h-4 stroke-[2.2]" />
+        ) : (
+          <Clock className="w-4 h-4 stroke-[2.2]" />
+        )}
+        <span>{dateChipLabel}</span>
+      </span>
+    </ToolButton>
   );
 
-  const repeatChipControl = toolBtn(
-    'Repeat',
-    panel === 'repeat' || isRecurring || repeatMenuOpen,
-    () => {
-      setDateMenuOpen(false);
-      if (!isRecurring) {
-        setRepeatMenuOpen((open) => !open);
-      } else if (panel !== 'repeat') {
-        titleRef.current?.blur();
-        setKeyboardInset(0);
-        setPanel('repeat');
-      } else {
-        setRepeatMenuOpen((open) => !open);
-      }
-    },
-    <span className="inline-flex items-center gap-1.5 px-1 text-[14px] sm:text-[15px] font-semibold">
-      <RefreshCw className="w-4 h-4 stroke-[2.2]" />
-      <span>
-        {!isRecurring
-          ? 'Repeat'
-          : recurrenceType === 'after_completion'
-            ? 'Approx'
-            : recurrenceType === 'annual_window'
-              ? 'Yearly'
-              : 'Fixed'}
+  const repeatChipControl = (
+    <ToolButton
+      label="Repeat"
+      active={panel === 'repeat' || isRecurring || repeatMenuOpen}
+      onClick={() => {
+        setDateMenuOpen(false);
+        if (!isRecurring) {
+          setRepeatMenuOpen((open) => !open);
+        } else if (panel !== 'repeat') {
+          titleRef.current?.blur();
+          setKeyboardInset(0);
+          setPanel('repeat');
+        } else {
+          setRepeatMenuOpen((open) => !open);
+        }
+      }}
+      extraClass="shrink-0"
+      customStyles={{
+        active: 'bg-accent text-white border border-accent shadow-sm shadow-accent/25',
+        inactive: 'bg-surface text-secondary border border-line hover:text-ink shadow-xs',
+      }}
+      popup={{ expanded: repeatMenuOpen, controlsId: 'repeat-choice-menu' }}
+      ref={repeatButtonRef}
+    >
+      <span className="inline-flex items-center gap-1.5 px-1 text-[14px] sm:text-[15px] font-semibold">
+        <RefreshCw className="w-4 h-4 stroke-[2.2]" />
+        <span>
+          {!isRecurring
+            ? 'Repeat'
+            : recurrenceType === 'after_completion'
+              ? 'Approx'
+              : recurrenceType === 'annual_window'
+                ? 'Yearly'
+                : 'Fixed'}
+        </span>
       </span>
-    </span>,
-    'shrink-0',
-    {
-      active: 'bg-accent text-white border border-accent shadow-sm shadow-accent/25',
-      inactive:
-        'bg-surface text-secondary border border-line hover:text-ink shadow-xs',
-    },
-    { expanded: repeatMenuOpen, controlsId: 'repeat-choice-menu', buttonRef: repeatButtonRef },
+    </ToolButton>
   );
 
   const repeatPanelEl = panel === 'repeat' && (

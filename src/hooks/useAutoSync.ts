@@ -43,7 +43,14 @@ export function useAutoSync(): {
   refreshStatus: () => void;
   dismissAuthPrompt: () => void;
 } {
-  const [status, setStatus] = useState<SyncStatusSnapshot>(() => readSyncStatusSnapshot());
+  const [status, setStatus] = useState<SyncStatusSnapshot>(() => {
+    const staleError = getLastSyncError();
+    if (staleError && isPopupBlockedError(staleError)) {
+      clearSyncError();
+      return readSyncStatusSnapshot('idle');
+    }
+    return readSyncStatusSnapshot();
+  });
 
   const scheduleSync = useCallback((delayMs = 2000) => {
     triggerDebouncedSync(delayMs);
@@ -94,12 +101,6 @@ export function useAutoSync(): {
   );
 
   useEffect(() => {
-    const staleError = getLastSyncError();
-    if (staleError && isPopupBlockedError(staleError)) {
-      clearSyncError();
-      refreshStatus('idle');
-    }
-
     const unsubscribeSyncStatus = subscribeSyncStatusChange(() => {
       setStatus(
         readSyncStatusSnapshot(
@@ -117,8 +118,14 @@ export function useAutoSync(): {
       void loadGoogleScript().catch(() => {});
     }
 
+    let initialSyncCancelled = false;
     if (canAutoSync()) {
-      void syncNow(false);
+      // syncNow sets status immediately. Defer that past this effect so the
+      // first paint is not a nested update. A microtask is still before the
+      // next frame.
+      queueMicrotask(() => {
+        if (!initialSyncCancelled) void syncNow(false);
+      });
     }
 
     const interval = setInterval(() => {
@@ -156,6 +163,7 @@ export function useAutoSync(): {
     });
 
     return () => {
+      initialSyncCancelled = true;
       unsubscribeSyncStatus();
       clearInterval(interval);
       document.removeEventListener('visibilitychange', onVis);

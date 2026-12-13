@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
+import { useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import { BellOff, Moon, Trash2 } from 'lucide-react';
 import type { IntervalUnit, RecurrenceType, Weekday } from '../../types/task';
 import { WEEKDAY_LABELS } from '../../types/task';
@@ -126,9 +126,11 @@ export function RepeatPanel({
     (_, i) => (((prefs.weekStart ?? 0) + i) % 7) as Weekday
   );
   const [monthDayInput, setMonthDayInput] = useState(String(monthDay));
-  useEffect(() => {
+  const [seenMonthDay, setSeenMonthDay] = useState(monthDay);
+  if (monthDay !== seenMonthDay) {
+    setSeenMonthDay(monthDay);
     setMonthDayInput(String(monthDay));
-  }, [monthDay]);
+  }
   const logDateInputRef = useRef<HTMLInputElement>(null);
   const openLogDatePicker = () => {
     openNativeDateInput(logDateInputRef.current);

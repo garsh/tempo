@@ -9,7 +9,8 @@ import {
   Settings,
 } from 'lucide-react';
 import type { SyncStatusSnapshot } from '../../sync/autoSync';
-import { getSyncAttention, syncAttentionDotClass, TempoBrandIcon } from './NavigationDrawer';
+import { TempoBrandIcon } from './NavigationDrawer';
+import { getSyncAttention, syncAttentionDotClass } from './syncAttention';
 import { MAIN_NAV_DESTINATIONS } from './navDestinations';
 
 export type DesktopNavItem = 'calendar' | 'soon' | 'someday' | 'recurring' | 'search';

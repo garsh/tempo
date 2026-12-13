@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useLatest } from '../hooks/useLatest';
 import { ArrowLeft, BellOff, Moon } from 'lucide-react';
 import type { Task } from '../types/task';
 import {
@@ -133,14 +134,14 @@ export function RecurringTasksView({
   const effectiveFilter: RecurringFilter =
     filter === 'snoozed' && snoozedCount === 0 ? 'all' : filter;
 
-  const rawByIdRef = useRef<Map<string, Task>>(new Map());
-  rawByIdRef.current = new Map(entries.map((entry) => [entry.raw.id, entry.raw]));
+  const rawByIdRef = useLatest(new Map(entries.map((entry) => [entry.raw.id, entry.raw])));
 
   const handleDeleteRaw = useCallback(
     (task: Task) => {
-      onRequestDelete?.(rawByIdRef.current.get(task.id) ?? task);
+      const rawById = rawByIdRef.current;
+      onRequestDelete?.(rawById.get(task.id) ?? task);
     },
-    [onRequestDelete]
+    [onRequestDelete, rawByIdRef]
   );
 
   const filteredEntries = useMemo(() => {

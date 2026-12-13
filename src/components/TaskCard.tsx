@@ -1,4 +1,5 @@
-import { memo, useEffect, useId, useRef, useState } from 'react';
+import { memo, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useLatest } from '../hooks/useLatest';
 import type { Task, TaskUrgency } from '../types/task';
 import {
   getDueDatePart,
@@ -60,7 +61,7 @@ interface TaskCardProps {
   isDragActive?: boolean;
   dragOffsetY?: number;
   shiftY?: number;
-  rowRef?: (el: HTMLDivElement | null) => void;
+  attachRow?: (el: HTMLDivElement | null) => void;
   onRowPointerDown?: (e: React.PointerEvent<HTMLDivElement>) => void;
   onRowClickCapture?: (e: React.MouseEvent<HTMLDivElement>) => void;
   onRowContextMenu?: (e: React.MouseEvent<HTMLDivElement>) => void;
@@ -127,7 +128,7 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
   isDragActive = false,
   dragOffsetY = 0,
   shiftY = 0,
-  rowRef,
+  attachRow,
   onRowPointerDown,
   onRowClickCapture,
   onRowContextMenu,
@@ -160,11 +161,7 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
   const borderColor = 'var(--checkbox-border, #c7c7cc)';
   const dueLabel = windowPeriodic ? null : formatRowDue(task.dueAt, urgency);
 
-  useEffect(() => {
-    if (completed && justCompleted) {
-      setJustCompleted(false);
-    }
-  }, [completed, justCompleted]);
+  if (completed && justCompleted) setJustCompleted(false);
 
   useEffect(() => {
     if (!justCompleted) return;
@@ -205,8 +202,7 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
     showSkipAction || showMoveToSoonAction
       ? SWIPE_DRAWER_WIDTH_WITH_SKIP
       : SWIPE_DRAWER_WIDTH_WITHOUT_SKIP;
-  const drawerWidthRef = useRef(drawerWidth);
-  drawerWidthRef.current = drawerWidth;
+  const drawerWidthRef = useLatest(drawerWidth);
 
   const [swipeOffset, setSwipeOffset] = useState(0);
   const [isOpen, setIsOpen] = useState(false);
@@ -279,11 +275,18 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
     }
   };
 
+  const openSwipeRef = useRef(openSwipe);
+  const closeSwipeRef = useRef(closeSwipe);
+  useLayoutEffect(() => {
+    openSwipeRef.current = openSwipe;
+    closeSwipeRef.current = closeSwipe;
+  });
+
   // Register with global coordinator for mutual exclusion across all task cards
   useEffect(() => {
     return globalSwipeCoordinator.register(cardInstanceId, (activeId) => {
       if (activeId !== cardInstanceId && isOpenRef.current) {
-        closeSwipe();
+        closeSwipeRef.current();
       }
     });
   }, [cardInstanceId]);
@@ -291,9 +294,9 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
   useEffect(() => {
     if (isSwipedOpen !== undefined) {
       if (isSwipedOpen && !isOpenRef.current) {
-        openSwipe();
+        openSwipeRef.current();
       } else if (!isSwipedOpen && isOpenRef.current) {
-        closeSwipe();
+        closeSwipeRef.current();
       }
     }
   }, [isSwipedOpen]);
@@ -323,6 +326,15 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
     }
   };
 
+  const commitSwipeRef = useRef(commitSwipe);
+  const applySwipeOffsetRef = useRef(applySwipeOffset);
+  const placeDrawerRef = useRef(placeDrawer);
+  useLayoutEffect(() => {
+    commitSwipeRef.current = commitSwipe;
+    applySwipeOffsetRef.current = applySwipeOffset;
+    placeDrawerRef.current = placeDrawer;
+  });
+
   useEffect(() => {
     const el = bodyRef.current;
     if (isDragging) {
@@ -331,7 +343,7 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
       stopMouseSwipeTracking();
       swipeDirectionRef.current = null;
       if (isOpenRef.current) {
-        closeSwipe();
+        closeSwipeRef.current();
       } else {
         setDrawerVisibility(false, false);
       }
@@ -366,7 +378,7 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
       }
 
       if (swipeDirectionRef.current === 'horizontal') {
-        applySwipeOffset(start.initialOffset, dx);
+        applySwipeOffsetRef.current(start.initialOffset, dx);
       }
     };
 
@@ -374,7 +386,7 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
       const dir = swipeDirectionRef.current;
       touchStartRef.current = null;
       swipeDirectionRef.current = null;
-      commitSwipe(dir === 'horizontal');
+      commitSwipeRef.current(dir === 'horizontal');
     };
 
     el.addEventListener('touchstart', handleTouchStart, { passive: true });
@@ -393,11 +405,11 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
         setDrawerVisibility(false, false);
         if (currentOffsetRef.current !== 0) {
           currentOffsetRef.current = 0;
-          placeDrawer(0, false);
+          placeDrawerRef.current(0, false);
         }
       }
     };
-  }, [isDragging, task.id]);
+  }, [isDragging, task.id, drawerWidthRef]);
 
   const handleRowPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     onRowPointerDown?.(e);
@@ -475,7 +487,7 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
 
   return (
     <div
-      ref={rowRef}
+      ref={attachRow}
       data-testid="task-card"
       data-task-id={task.id}
       data-dragging={isDragging ? 'true' : undefined}

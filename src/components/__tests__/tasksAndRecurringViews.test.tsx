@@ -2,11 +2,8 @@
 import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  RadialProgressRing,
-  RadialProgressRingWithTooltip,
-  ringColorForProgress,
-} from '../RadialProgressRing';
+import { RadialProgressRing, RadialProgressRingWithTooltip } from '../RadialProgressRing';
+import { ringColorForProgress } from '../radialProgressColor';
 import { CalendarMonthView } from '../CalendarMonthView';
 import { TasksView } from '../TasksView';
 import { RecurringTasksView } from '../RecurringTasksView';

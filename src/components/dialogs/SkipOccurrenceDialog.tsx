@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FC } from 'react';
+import { useRef, useState, type FC } from 'react';
 import { SkipForward, X, ArrowRight, AlertCircle } from 'lucide-react';
 import type { Task } from '../../types/task';
 import {
@@ -25,10 +25,12 @@ export const SkipOccurrenceDialog: FC<SkipOccurrenceDialogProps> = ({
   const cancelBtnRef = useRef<HTMLButtonElement>(null);
   const todayKey = useTodayKey();
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  useEffect(() => {
+  const resetKey = `${isOpen}:${task?.id ?? ''}`;
+  const [seenResetKey, setSeenResetKey] = useState(resetKey);
+  if (seenResetKey !== resetKey) {
+    setSeenResetKey(resetKey);
     setIsSubmitting(false);
-  }, [isOpen, task?.id]);
+  }
 
   if (!isOpen || !task) return null;
 

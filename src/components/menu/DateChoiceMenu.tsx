@@ -1,14 +1,7 @@
 import { useRef, type RefObject } from 'react';
 import { Check, Cloud } from 'lucide-react';
 import { openNativeDateInput } from '../ui/openNativeDateInput';
-import {
-  dateChoiceMenuPosition,
-  handleMenuArrowKeyDown,
-  useAnchoredMenu,
-  type ViewportBox,
-} from './useAnchoredMenu';
-
-export { dateChoiceMenuPosition, handleMenuArrowKeyDown, type ViewportBox };
+import { handleMenuArrowKeyDown, useAnchoredMenu } from './useAnchoredMenu';
 
 export type DatePreset = 'today' | 'yesterday' | 'tomorrow' | 'none' | 'someday' | null;
 

@@ -97,16 +97,33 @@ export function formatByteSize(bytes: number): string {
   return `${bytes} B`;
 }
 
+function hasControlChar(value: string): boolean {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) return true;
+  }
+  return false;
+}
+
+function stripNulls(value: string): string {
+  if (value.indexOf('\0') === -1) return value;
+  let cleaned = '';
+  for (let i = 0; i < value.length; i++) {
+    if (value.charCodeAt(i) !== 0) cleaned += value[i];
+  }
+  return cleaned;
+}
+
 function isId(value: unknown): value is string {
   if (typeof value !== 'string') return false;
   const id = value.trim();
   if (!id || id.length > MAX_ID_LENGTH) return false;
-  return !/[\u0000-\u001F\u007F]/.test(id);
+  return !hasControlChar(id);
 }
 
 function asText(value: unknown, max: number): string | undefined {
   if (typeof value !== 'string') return undefined;
-  const cleaned = value.replace(/\u0000/g, '');
+  const cleaned = stripNulls(value);
   return cleaned.length > max ? cleaned.slice(0, max) : cleaned;
 }
 

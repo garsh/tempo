@@ -13,24 +13,11 @@ import type { SyncStatusSnapshot } from '../../sync/autoSync';
 import { ModalDialog } from '../ui/ModalDialog';
 import type { DesktopNavItem } from './DesktopSidebar';
 import { MAIN_NAV_DESTINATIONS } from './navDestinations';
-
-export type NavSyncAttention = 'error' | 'syncing' | 'auth' | null;
-
-export function getSyncAttention(
-  syncPhase: SyncStatusSnapshot['phase'],
-  syncNeedsAuth = false
-): NavSyncAttention {
-  if (syncPhase === 'error') return 'error';
-  if (syncPhase === 'syncing') return 'syncing';
-  if (syncNeedsAuth) return 'auth';
-  return null;
-}
-
-export function syncAttentionDotClass(attention: Exclude<NavSyncAttention, null>): string {
-  if (attention === 'error') return 'bg-overdue';
-  if (attention === 'syncing') return 'bg-accent animate-pulse';
-  return 'bg-icon-amber';
-}
+import {
+  getSyncAttention,
+  syncAttentionDotClass,
+  type NavSyncAttention,
+} from './syncAttention';
 
 /**
  * Shared Tempo app icon badge matching the PWA/favicon artwork.

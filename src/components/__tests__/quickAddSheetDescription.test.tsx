@@ -2,11 +2,11 @@
 import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { QuickAddSheet } from '../QuickAddSheet';
 import {
   LONG_DESCRIPTION_MIN_LENGTH,
-  QuickAddSheet,
   descriptionExpandsDialog,
-} from '../QuickAddSheet';
+} from '../quickAdd/descriptionLayout';
 import type { Task } from '../../types/task';
 
 function mount(ui: ReactElement) {

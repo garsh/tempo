@@ -376,7 +376,7 @@ describe('ReorderableTaskList touch scroll', () => {
         renderRow={(item, drag) => (
           <div
             data-row={item.id}
-            ref={drag.rowRef}
+            ref={drag.attachRow}
             onPointerDown={drag.onRowPointerDown}
             onClickCapture={drag.onRowClickCapture}
           >

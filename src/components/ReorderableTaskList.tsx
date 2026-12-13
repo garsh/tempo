@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Task } from '../types/task';
 import { moveItemToSlot } from '../domain/reorder';
+import { useLatest } from '../hooks/useLatest';
 
 const LONG_PRESS_MS = 350;
 const MOVE_SLOP_PX = 8;
@@ -34,7 +35,8 @@ export interface RowDragProps {
   isDragActive: boolean;
   dragOffsetY: number;
   shiftY: number;
-  rowRef: (el: HTMLDivElement | null) => void;
+  /** Attaches the row element. Named without a `Ref` suffix so it is not treated as a ref object. */
+  attachRow: (el: HTMLDivElement | null) => void;
   onRowPointerDown: (e: React.PointerEvent<HTMLDivElement>) => void;
   onRowClickCapture: (e: React.MouseEvent<HTMLDivElement>) => void;
   onRowContextMenu: (e: React.MouseEvent<HTMLDivElement>) => void;
@@ -154,19 +156,19 @@ export function ReorderableTaskList({
   >(() => {});
 
   const tasksRef = useRef(tasks);
-  const enabledRef = useRef(enabled);
-  enabledRef.current = enabled;
+  const enabledRef = useLatest(enabled);
   const onReorderRef = useRef(onReorder);
   const onDragActiveChangeRef = useRef(onDragActiveChange);
-  const rowCallbacksRef = useRef<
-    Map<
-      string,
-      {
-        rowRef: (el: HTMLDivElement | null) => void;
-        onRowPointerDown: (e: React.PointerEvent<HTMLDivElement>) => void;
-      }
-    >
-  >(new Map());
+  const [rowCallbacks] = useState(
+    () =>
+      new Map<
+        string,
+        {
+          attachRow: (el: HTMLDivElement | null) => void;
+          onRowPointerDown: (e: React.PointerEvent<HTMLDivElement>) => void;
+        }
+      >(),
+  );
 
   useEffect(() => {
     onReorderRef.current = onReorder;
@@ -174,23 +176,16 @@ export function ReorderableTaskList({
   });
 
   // Clear optimistic pending order once `tasks` reflects the new order or the item set changes
-  useEffect(() => {
-    if (!pendingOrderIds) return;
+  if (pendingOrderIds) {
     const sameOrder =
       tasks.length === pendingOrderIds.length &&
       tasks.every((t, i) => rowKey(t) === pendingOrderIds[i]);
-    if (sameOrder) {
-      setPendingOrderIds(null);
-      return;
-    }
     const pendingSet = new Set(pendingOrderIds);
     const sameKeys =
       tasks.length === pendingOrderIds.length &&
       tasks.every((t) => pendingSet.has(rowKey(t)));
-    if (!sameKeys) {
-      setPendingOrderIds(null);
-    }
-  }, [tasks, pendingOrderIds]);
+    if (sameOrder || !sameKeys) setPendingOrderIds(null);
+  }
 
   useEffect(() => {
     if (!pendingOrderIds) return;
@@ -532,7 +527,9 @@ export function ReorderableTaskList({
     },
     []
   );
-  beginDragRef.current = beginDrag;
+  useLayoutEffect(() => {
+    beginDragRef.current = beginDrag;
+  });
 
   const handleRowPointerDown = useCallback(
     (taskId: string, e: React.PointerEvent<HTMLDivElement>) => {
@@ -565,7 +562,7 @@ export function ReorderableTaskList({
 
       pendingRef.current = { taskId, pointerId, startX, startY, timerId, requiresLongPress };
     },
-    [beginDrag, clearPending]
+    [beginDrag, clearPending, enabledRef]
   );
 
   const handleRowClickCapture = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
@@ -585,7 +582,7 @@ export function ReorderableTaskList({
     ) {
       e.preventDefault();
     }
-  }, []);
+  }, [enabledRef]);
 
   const registerRow = useCallback((id: string, el: HTMLDivElement | null) => {
     if (el) rowRefs.current.set(id, el);
@@ -593,23 +590,23 @@ export function ReorderableTaskList({
   }, []);
 
   const getRowCallbacks = (key: string) => {
-    let entry = rowCallbacksRef.current.get(key);
+    let entry = rowCallbacks.get(key);
     if (!entry) {
       entry = {
-        rowRef: (el: HTMLDivElement | null) => registerRow(key, el),
+        attachRow: (el: HTMLDivElement | null) => registerRow(key, el),
         onRowPointerDown: (e: React.PointerEvent<HTMLDivElement>) => handleRowPointerDown(key, e),
       };
-      rowCallbacksRef.current.set(key, entry);
+      rowCallbacks.set(key, entry);
     }
     return entry;
   };
 
   useEffect(() => {
     const activeKeys = new Set(displayTasks.map(rowKey));
-    for (const k of rowCallbacksRef.current.keys()) {
-      if (!activeKeys.has(k)) rowCallbacksRef.current.delete(k);
+    for (const k of rowCallbacks.keys()) {
+      if (!activeKeys.has(k)) rowCallbacks.delete(k);
     }
-  }, [displayTasks]);
+  }, [displayTasks, rowCallbacks]);
 
   const canReorder = enabled && tasks.length >= 2;
   const isDragActive = dragState !== null;
@@ -622,6 +619,8 @@ export function ReorderableTaskList({
   return (
     <div ref={containerRef} className={isDragActive ? 'relative select-none' : 'relative'}>
       {dragState?.indicatorTop != null && <DropIndicator top={dragState.indicatorTop} />}
+      {/* These closures are the row's ref callback and pointer handler. */}
+      {/* oxlint-disable-next-line react/refs */}
       {displayTasks.map((task, idx) => {
         const key = rowKey(task);
         const isDragging = dragState?.taskId === key;
@@ -637,7 +636,7 @@ export function ReorderableTaskList({
             shiftY = dragState.draggedHeight;
           }
         }
-        const { rowRef, onRowPointerDown } = getRowCallbacks(key);
+        const { attachRow, onRowPointerDown } = getRowCallbacks(key);
         return renderRow(task, {
           reorderEnabled: canReorder,
           isDragging,
@@ -645,7 +644,7 @@ export function ReorderableTaskList({
           isDragActive,
           dragOffsetY: isDragging ? dragState.offsetY : 0,
           shiftY,
-          rowRef,
+          attachRow,
           onRowPointerDown,
           onRowClickCapture: handleRowClickCapture,
           onRowContextMenu: handleRowContextMenu,

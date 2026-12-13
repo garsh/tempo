@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, memo, type ReactElement } from 'react';
+import { act, memo, useEffect, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Task } from '../../types/task';
@@ -484,26 +484,31 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
   it('Item R: ReorderableTaskList updates dragged row DOM transform imperatively without re-rendering siblings and keeps callback identities stable', () => {
     vi.useFakeTimers();
     const renderCounts: Record<string, number> = { a: 0, b: 0, c: 0 };
-    const capturedCallbacks = new Map<string, { rowRef: RowDragProps['rowRef']; onDown: RowDragProps['onRowPointerDown'] }>();
+    const capturedCallbacks = new Map<string, { attachRow: RowDragProps['attachRow']; onDown: RowDragProps['onRowPointerDown'] }>();
 
     const MemoRow = memo(function MemoRow({
       task,
-      dragProps,
+      attachRow,
+      onRowPointerDown,
+      isDragging,
+      dragOffsetY,
     }: {
       task: Task;
-      dragProps: RowDragProps;
+      attachRow: RowDragProps['attachRow'];
+      onRowPointerDown: RowDragProps['onRowPointerDown'];
+      isDragging: boolean;
+      dragOffsetY: number;
     }) {
-      renderCounts[task.id] += 1;
-      capturedCallbacks.set(task.id, {
-        rowRef: dragProps.rowRef,
-        onDown: dragProps.onRowPointerDown,
+      useEffect(() => {
+        renderCounts[task.id] += 1;
+        capturedCallbacks.set(task.id, { attachRow, onDown: onRowPointerDown });
       });
       return (
         <div
           data-row={task.id}
-          ref={dragProps.rowRef}
-          onPointerDown={dragProps.onRowPointerDown}
-          style={dragProps.isDragging ? { transform: `translateY(${dragProps.dragOffsetY}px)` } : undefined}
+          ref={attachRow}
+          onPointerDown={onRowPointerDown}
+          style={isDragging ? { transform: `translateY(${dragOffsetY}px)` } : undefined}
         >
           {task.title}
         </div>
@@ -517,7 +522,14 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
     ];
     const onReorder = vi.fn();
     const renderRow = (task: Task, dragProps: RowDragProps) => (
-      <MemoRow key={task.id} task={task} dragProps={dragProps} />
+      <MemoRow
+        key={task.id}
+        task={task}
+        attachRow={dragProps.attachRow}
+        onRowPointerDown={dragProps.onRowPointerDown}
+        isDragging={dragProps.isDragging}
+        dragOffsetY={dragProps.dragOffsetY}
+      />
     );
 
     const view = mount(
@@ -538,14 +550,14 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
     rowB.getBoundingClientRect = () => ({ top: 50, bottom: 100, height: 50, left: 0, right: 300, width: 300 } as DOMRect);
     rowC.getBoundingClientRect = () => ({ top: 100, bottom: 150, height: 50, left: 0, right: 300, width: 300 } as DOMRect);
 
-    const initialRefA = capturedCallbacks.get('a')!.rowRef;
+    const initialRefA = capturedCallbacks.get('a')!.attachRow;
     const initialDownA = capturedCallbacks.get('a')!.onDown;
     view.rerender(
       <div data-testid="scrollport" style={{ overflowY: 'auto' }}>
         <ReorderableTaskList tasks={tasks} enabled={true} onReorder={onReorder} renderRow={renderRow} />
       </div>
     );
-    expect(capturedCallbacks.get('a')!.rowRef).toBe(initialRefA);
+    expect(capturedCallbacks.get('a')!.attachRow).toBe(initialRefA);
     expect(capturedCallbacks.get('a')!.onDown).toBe(initialDownA);
 
     act(() => {

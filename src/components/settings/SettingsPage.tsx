@@ -62,7 +62,7 @@ import {
   readFileText,
   type JsonImportPreview,
 } from './dataTransfer';
-import { KEYBOARD_SHORTCUTS } from '../dialogs/ShortcutsHelpDialog';
+import { KEYBOARD_SHORTCUTS } from '../dialogs/keyboardShortcuts';
 import { Avatar, Card, NavRow, SectionLabel, SelectRow, SettingsHeader } from './settingsUi';
 import {
   AccountIcon,
@@ -112,10 +112,11 @@ export function SettingsPage(props: SettingsPageProps) {
   const [hasChildDialog, setHasChildDialog] = useState(false);
 
   const activePage: SettingsPageId = isTwoPane && page === 'root' ? 'general' : page;
-
-  useEffect(() => {
+  const [seenActivePage, setSeenActivePage] = useState(activePage);
+  if (seenActivePage !== activePage) {
+    setSeenActivePage(activePage);
     setHasChildDialog(false);
-  }, [activePage]);
+  }
 
   useEscapeKey(
     isOpen && !suppressEscape && !hasChildDialog,

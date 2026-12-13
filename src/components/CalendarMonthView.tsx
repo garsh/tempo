@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react';
+import { useLatest } from '../hooks/useLatest';
 import type { Task } from '../types/task';
 import { buildMonthGrid, shiftMonth, weekdayLabels, type CalendarDayCell } from '../domain/calendar';
 import { buildWeekCells, defaultDateForMonth, shiftMonthView, shiftWeek, type CalendarSwipeEvent } from '../domain/calendarUi';
@@ -94,8 +95,7 @@ export function CalendarMonthView({
   const justSwipedRef = useRef(false);
   const isSnappingRef = useRef(false);
   const snapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const onSwipeProgressRef = useRef(onSwipeProgress);
-  onSwipeProgressRef.current = onSwipeProgress;
+  const onSwipeProgressRef = useLatest(onSwipeProgress);
 
   const pointerStartXRef = useRef(0);
   const pointerStartYRef = useRef(0);
@@ -220,11 +220,12 @@ export function CalendarMonthView({
       trackRef.current.style.transform = `translateX(${dx}px)`;
     }
     const width = containerRef.current?.offsetWidth || 360;
-    onSwipeProgressRef.current?.({
+    const onSwipeProgress = onSwipeProgressRef.current;
+    onSwipeProgress?.({
       phase: 'drag',
       progress: Math.max(-1, Math.min(1, dx / width)),
     });
-  }, []);
+  }, [onSwipeProgressRef]);
 
   const resetHorizontalTrack = useCallback((notifyReset: boolean) => {
     currentDragOffsetRef.current = 0;
@@ -233,9 +234,10 @@ export function CalendarMonthView({
       trackRef.current.style.transform = 'translateX(0px)';
     }
     if (notifyReset) {
-      onSwipeProgressRef.current?.({ phase: 'reset' });
+      const onSwipeProgress = onSwipeProgressRef.current;
+      onSwipeProgress?.({ phase: 'reset' });
     }
-  }, []);
+  }, [onSwipeProgressRef]);
 
   const finishSwipe = useCallback(
     (dx: number, dt: number) => {
@@ -262,7 +264,8 @@ export function CalendarMonthView({
 
       // Slow and smooth snap transition duration (350ms)
       const SNAP_DURATION = 350;
-      onSwipeProgressRef.current?.({ phase: 'snap', target, durationMs: SNAP_DURATION });
+      const onSwipeProgress = onSwipeProgressRef.current;
+      onSwipeProgress?.({ phase: 'snap', target, durationMs: SNAP_DURATION });
 
       if (snapTimerRef.current) clearTimeout(snapTimerRef.current);
       snapTimerRef.current = setTimeout(() => {
@@ -295,18 +298,23 @@ export function CalendarMonthView({
         }, 100);
       }, SNAP_DURATION);
     },
-    [effectiveExpanded, year, monthIndex, selectedDateStr, todayDate, onSwipeLeft, onSwipeRight, onSelectDate, onMonthChange, resetHorizontalTrack]
+    [effectiveExpanded, year, monthIndex, selectedDateStr, todayDate, onSwipeLeft, onSwipeRight, onSelectDate, onMonthChange, resetHorizontalTrack, onSwipeProgressRef]
   );
+
+  const notifySwipeReset = useCallback(() => {
+    const onSwipeProgress = onSwipeProgressRef.current;
+    onSwipeProgress?.({ phase: 'reset' });
+  }, [onSwipeProgressRef]);
 
   useEffect(() => {
     return () => {
       if (snapTimerRef.current) {
         clearTimeout(snapTimerRef.current);
         snapTimerRef.current = null;
-        onSwipeProgressRef.current?.({ phase: 'reset' });
+        notifySwipeReset();
       }
     };
-  }, []);
+  }, [notifySwipeReset]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -467,14 +475,16 @@ export function CalendarMonthView({
   }, [currentMonthGrid, focusStr]);
 
   const gridTranslateY = -selectedWeekIndex * rowHeight * (1 - progress);
-  pullLayoutRef.current = {
-    expanded: effectiveExpanded,
-    selectedWeekIndex,
-    containerHeight,
-    gridTranslateY,
-    rowHeight,
-    expandDelta,
-  };
+  useLayoutEffect(() => {
+    pullLayoutRef.current = {
+      expanded: effectiveExpanded,
+      selectedWeekIndex,
+      containerHeight,
+      gridTranslateY,
+      rowHeight,
+      expandDelta,
+    };
+  });
 
   useImperativeHandle(ref, () => ({
     setPullProgress(progress: number) {
@@ -529,7 +539,7 @@ export function CalendarMonthView({
       pointerDirectionRef.current = 'none';
       resetHorizontalTrack(true);
     },
-  }), [resetHorizontalTrack]);
+  }), [resetHorizontalTrack, stopWindowSwipeTracking]);
 
   const prevGridKey = effectiveExpanded
     ? `m-${prevMonth.year}-${prevMonth.monthIndex}`

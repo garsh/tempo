@@ -7,6 +7,7 @@ import {
   type Ref,
   type RefObject,
 } from 'react';
+import { useLatest } from '../../hooks/useLatest';
 
 interface ModalDialogProps {
   open: boolean;
@@ -47,14 +48,10 @@ export function ModalDialog({
   children,
 }: ModalDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const externalRef = useRef(ref);
-  externalRef.current = ref;
-  const openRef = useRef(open);
-  openRef.current = open;
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
-  const onOpenRef = useRef(onOpen);
-  onOpenRef.current = onOpen;
+  const externalRef = useLatest(ref);
+  const openRef = useLatest(open);
+  const onCloseRef = useLatest(onClose);
+  const onOpenRef = useLatest(onOpen);
   const closingFromEffectRef = useRef(false);
 
   const setDialogElement = useCallback((node: HTMLDialogElement | null) => {
@@ -65,7 +62,7 @@ export function ModalDialog({
     } else if (target && 'current' in target) {
       target.current = node;
     }
-  }, []);
+  }, [externalRef]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -124,7 +121,7 @@ export function ModalDialog({
       cleanupDismissFallback?.();
       window.removeEventListener('keydown', handleSyntheticEscape, true);
     };
-  }, [open, keepMounted]);
+  }, [open, keepMounted, openRef, onCloseRef]);
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
@@ -143,7 +140,7 @@ export function ModalDialog({
         dialog.close();
       }
     };
-  }, [open, initialFocusRef]);
+  }, [open, initialFocusRef, onOpenRef]);
 
   if (!open && !keepMounted) return null;
 

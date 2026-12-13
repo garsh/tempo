@@ -1,4 +1,5 @@
 import { useCallback, useId, useMemo, useRef, useState } from 'react';
+import { useLatest } from '../../hooks/useLatest';
 import { ArrowRight, Calendar, CalendarClock, RefreshCw, X } from 'lucide-react';
 import type { Task } from '../../types/task';
 import { isFixedRecurring, parseDate } from '../../domain/recurrence';
@@ -44,8 +45,7 @@ export function MoveRecurringDialog({
   const headingId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const cancelBtnRef = useRef<HTMLButtonElement>(null);
-  const isOpenRef = useRef(isOpen);
-  isOpenRef.current = isOpen;
+  const isOpenRef = useLatest(isOpen);
   const [isApplying, setIsApplying] = useState(false);
 
   const handleOpen = useCallback(() => {
