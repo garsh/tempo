@@ -44,7 +44,7 @@ import {
   projectTaskForDate,
   type WindowProgress,
 } from './domain/recurrence';
-import { recurrenceRulesEqual } from './domain/moveRecurring';
+import { recurrenceRulesEqual, type RecurringMoveScope } from './domain/moveRecurring';
 import {
   sortTasksForDailyView,
   sortUndatedOneTimeTasks,
@@ -131,7 +131,7 @@ interface PendingRecurringMove {
   source: 'sheet' | 'picker';
   rawTask: Task;
   fromDate: string;
-  toDate: string;
+  toDate: string | null;
   title: string;
   notes?: string;
   textChanged: boolean;
@@ -625,7 +625,10 @@ export function App() {
     }
   }, [closeTaskEditor, editingTask?.id, scheduleSync, showUndoToast]);
 
-  const handleSave = async (taskData: TaskInput): Promise<boolean> => {
+  const handleSave = async (
+    taskData: TaskInput,
+    options?: { recurringMoveScope?: RecurringMoveScope }
+  ): Promise<boolean> => {
     const isCreating = !taskData.id;
     if (taskData.id) {
       const existing = await db.tasks.get(taskData.id);
@@ -647,6 +650,51 @@ export function App() {
       ) {
         const recurrenceChanged = !recurrenceRulesEqual(existing.recurrence, taskData.recurrence);
         if (!recurrenceChanged) {
+          if (options?.recurringMoveScope === 'occurrence') {
+            const res = await moveRecurringOccurrenceOnly({
+              id: existing.id,
+              fromDate,
+              toDate,
+              title: taskData.title,
+              notes: taskData.notes,
+            });
+            setEditingTask(null);
+            scheduleSync();
+            if (res) {
+              showUndoToast(`Moved occurrence of "${res.task.title}"`, async () => {
+                await restoreTaskSnapshot(res.previousTask, res.task);
+                scheduleSync();
+              }, {
+                taskId: res.task.id,
+                title: res.task.title,
+                baselineUpdatedAt: res.task.updatedAt,
+              });
+            }
+            return true;
+          }
+          if (options?.recurringMoveScope === 'series') {
+            const res = await moveRecurringSeries({
+              id: existing.id,
+              fromDate,
+              toDate,
+              title: taskData.title,
+              notes: taskData.notes,
+              newTaskPosition: prefs.newTaskPosition,
+            });
+            setEditingTask(null);
+            scheduleSync();
+            if (res) {
+              showUndoToast(`Moved recurring task "${res.task.title}"`, async () => {
+                await restoreTaskSnapshot(res.previousTask, res.task);
+                scheduleSync();
+              }, {
+                taskId: res.task.id,
+                title: res.task.title,
+                baselineUpdatedAt: res.task.updatedAt,
+              });
+            }
+            return true;
+          }
           setPendingMove({
             source: 'sheet',
             rawTask: existing,
@@ -737,8 +785,28 @@ export function App() {
   ]);
 
   const handleRequestChangeDate = useCallback((task: Task, anchorRect?: DOMRect) => {
+    if (isFixedRecurring(task) && task.completedAt == null) {
+      const rawTask = activeTasksRef.current.find((t) => t.id === task.id) ?? task;
+      const fromDate = task.dueAt
+        ? getDueDatePart(task.dueAt)
+        : rawTask.dueAt
+          ? getDueDatePart(rawTask.dueAt)
+          : null;
+      if (fromDate) {
+        setPendingMove({
+          source: 'picker',
+          rawTask,
+          fromDate,
+          toDate: null,
+          title: rawTask.title,
+          notes: rawTask.notes,
+          textChanged: false,
+        });
+        return;
+      }
+    }
     changeDatePickerRef.current?.open(task, anchorRect);
-  }, []);
+  }, [activeTasksRef]);
 
   const handleRequestLogDate = useCallback((task: Task, anchorRect?: DOMRect) => {
     logDatePickerRef.current?.open(task, anchorRect);
@@ -939,13 +1007,14 @@ export function App() {
     }
   }, [prefs.newTaskPosition, scheduleSync, showUndoToast]);
 
-  const handleConfirmMoveOccurrence = useCallback(async () => {
+  const handleConfirmMoveOccurrence = useCallback(async (chosenToDate?: string) => {
     const move = pendingMove;
-    if (!move) return;
+    const targetDate = chosenToDate ?? move?.toDate;
+    if (!move || !targetDate || targetDate === move.fromDate) return;
     const res = await moveRecurringOccurrenceOnly({
       id: move.rawTask.id,
       fromDate: move.fromDate,
-      toDate: move.toDate,
+      toDate: targetDate,
       title: move.title,
       notes: move.notes,
     });
@@ -966,13 +1035,14 @@ export function App() {
     });
   }, [pendingMove, scheduleSync, showUndoToast]);
 
-  const handleConfirmMoveSeries = useCallback(async () => {
+  const handleConfirmMoveSeries = useCallback(async (chosenToDate?: string) => {
     const move = pendingMove;
-    if (!move) return;
+    const targetDate = chosenToDate ?? move?.toDate;
+    if (!move || !targetDate || targetDate === move.fromDate) return;
     const res = await moveRecurringSeries({
       id: move.rawTask.id,
       fromDate: move.fromDate,
-      toDate: move.toDate,
+      toDate: targetDate,
       title: move.title,
       notes: move.notes,
       newTaskPosition: prefs.newTaskPosition,
@@ -2008,6 +2078,7 @@ export function App() {
         fromDate={pendingMove?.fromDate ?? null}
         toDate={pendingMove?.toDate ?? null}
         textChanged={pendingMove?.textChanged}
+        today={todayDate}
         onClose={() => setPendingMove(null)}
         onMoveOccurrence={handleConfirmMoveOccurrence}
         onMoveSeries={handleConfirmMoveSeries}

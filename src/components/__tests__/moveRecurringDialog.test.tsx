@@ -7,7 +7,14 @@ import { MoveRecurringDialog } from '../dialogs/MoveRecurringDialog';
 import { ChangeDatePicker, type ChangeDatePickerHandle } from '../dialogs/ChangeDatePicker';
 import { QuickAddSheet } from '../QuickAddSheet';
 import { RecurringTasksView } from '../RecurringTasksView';
-import { completionTimestampForDate, formatDate, parseDate } from '../../domain/recurrence';
+import { addDays, completionTimestampForDate, formatDate, parseDate } from '../../domain/recurrence';
+
+function setInputValue(input: HTMLInputElement, value: string) {
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+  setter.call(input, value);
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+}
 
 function mount(ui: ReactElement) {
   const container = document.createElement('div');
@@ -72,7 +79,7 @@ describe('MoveRecurringDialog & entry-point wiring', () => {
     vi.restoreAllMocks();
   });
 
-  it('opens native <dialog> via showModal(), shows schedule previews, and calls choice handlers', async () => {
+  it('opens native <dialog> via showModal(), defaults to Only this occurrence, shows schedule previews, and calls choice handlers with target date', async () => {
     const showModalSpy = vi.spyOn(HTMLDialogElement.prototype, 'showModal');
     const onClose = vi.fn();
     const onMoveOccurrence = vi.fn();
@@ -104,15 +111,20 @@ describe('MoveRecurringDialog & entry-point wiring', () => {
     expect(dialog.textContent).toContain('Every Sun');
     expect(dialog.textContent).toContain('Title and notes changes will apply to the recurring task');
 
-    const occBtn = dialog.querySelector<HTMLButtonElement>('[data-testid="move-occurrence-only-btn"]')!;
+    const occCard = dialog.querySelector<HTMLLabelElement>('[data-testid="move-occurrence-only-btn"]')!;
+    const occRadio = occCard.querySelector<HTMLInputElement>('input[type="radio"]')!;
+    expect(occRadio.checked).toBe(true);
+
+    const confirmBtn = dialog.querySelector<HTMLButtonElement>('[data-testid="move-recurring-confirm-btn"]')!;
     await act(async () => {
-      occBtn.click();
+      confirmBtn.click();
     });
     expect(onMoveOccurrence).toHaveBeenCalledTimes(1);
+    expect(onMoveOccurrence).toHaveBeenCalledWith('2026-11-22');
     expect(onMoveSeries).not.toHaveBeenCalled();
   });
 
-  it('shows collision warning when target date already occurs and supports Move recurring task', async () => {
+  it('defaults target date when toDate is omitted, updates preview via date input & presets, and supports Move recurring task', async () => {
     const onMoveOccurrence = vi.fn();
     const onMoveSeries = vi.fn();
     const task = makeRecurringTask({
@@ -130,8 +142,7 @@ describe('MoveRecurringDialog & entry-point wiring', () => {
       <MoveRecurringDialog
         isOpen={true}
         task={task}
-        fromDate="2026-11-25" // Wed
-        toDate="2026-11-27" // Fri (already scheduled!)
+        fromDate="2026-11-25" // Wed (future -> defaults to next day Thu 2026-11-26)
         today={parseDate('2026-11-21')}
         onClose={vi.fn()}
         onMoveOccurrence={onMoveOccurrence}
@@ -141,15 +152,59 @@ describe('MoveRecurringDialog & entry-point wiring', () => {
     mounted.push(view.unmount);
 
     const dialog = view.container.querySelector('dialog')!;
+    const dateInput = dialog.querySelector<HTMLInputElement>('[data-testid="move-recurring-date-input"]')!;
+    expect(dateInput.value).toBe('2026-11-26');
+    expect(dialog.textContent).not.toContain('Already scheduled on');
+
+    // Change to Fri 2026-11-27 (collision!)
+    act(() => {
+      setInputValue(dateInput, '2026-11-27');
+    });
     expect(dialog.textContent).toContain('Already scheduled on');
     expect(dialog.textContent).toContain('Every Mon, Fri');
 
-    const seriesBtn = dialog.querySelector<HTMLButtonElement>('[data-testid="move-recurring-series-btn"]')!;
+    // Setting back to fromDate disables confirm
+    const confirmBtn = dialog.querySelector<HTMLButtonElement>('[data-testid="move-recurring-confirm-btn"]')!;
+    act(() => {
+      setInputValue(dateInput, '2026-11-25');
+    });
+    expect(confirmBtn.disabled).toBe(true);
+
+    // Pick Fri 2026-11-27 again and choose Move recurring task
+    act(() => {
+      setInputValue(dateInput, '2026-11-27');
+    });
+    const seriesCard = dialog.querySelector<HTMLLabelElement>('[data-testid="move-recurring-series-btn"]')!;
+    const seriesRadio = seriesCard.querySelector<HTMLInputElement>('input[type="radio"]')!;
+    act(() => {
+      seriesRadio.click();
+    });
+    expect(seriesRadio.checked).toBe(true);
+
     await act(async () => {
-      seriesBtn.click();
+      confirmBtn.click();
     });
     expect(onMoveSeries).toHaveBeenCalledTimes(1);
+    expect(onMoveSeries).toHaveBeenCalledWith('2026-11-27');
     expect(onMoveOccurrence).not.toHaveBeenCalled();
+
+    // Overdue fromDate (< today) without toDate defaults to today
+    const overdueView = mount(
+      <MoveRecurringDialog
+        isOpen={true}
+        task={makeRecurringTask({ id: 'rec-overdue', dueAt: '2026-11-18' })}
+        fromDate="2026-11-18"
+        today={parseDate('2026-11-21')}
+        onClose={vi.fn()}
+        onMoveOccurrence={vi.fn()}
+        onMoveSeries={vi.fn()}
+      />
+    );
+    mounted.push(overdueView.unmount);
+    const overdueInput = overdueView.container.querySelector<HTMLInputElement>(
+      '[data-testid="move-recurring-date-input"]'
+    )!;
+    expect(overdueInput.value).toBe('2026-11-21');
   });
 
   it('Decision D1: displays Move this completion and disables moving completion to future dates', () => {
@@ -171,12 +226,17 @@ describe('MoveRecurringDialog & entry-point wiring', () => {
     );
     mounted.push(viewFuture.unmount);
 
-    const futureBtn = viewFuture.container.querySelector<HTMLButtonElement>(
+    const futureCard = viewFuture.container.querySelector<HTMLLabelElement>(
       '[data-testid="move-occurrence-only-btn"]'
     )!;
-    expect(futureBtn.textContent).toContain('Move this completion');
-    expect(futureBtn.textContent).toContain('cannot be moved to a future date');
-    expect(futureBtn.disabled).toBe(true);
+    const futureRadio = futureCard.querySelector<HTMLInputElement>('input[type="radio"]')!;
+    const confirmBtn = viewFuture.container.querySelector<HTMLButtonElement>(
+      '[data-testid="move-recurring-confirm-btn"]'
+    )!;
+    expect(futureCard.textContent).toContain('Move this completion');
+    expect(futureCard.textContent).toContain('cannot be moved to a future date');
+    expect(futureRadio.disabled).toBe(true);
+    expect(confirmBtn.disabled).toBe(true);
 
     viewFuture.rerender(
       <MoveRecurringDialog
@@ -190,8 +250,9 @@ describe('MoveRecurringDialog & entry-point wiring', () => {
         onMoveSeries={vi.fn()}
       />
     );
-    expect(futureBtn.disabled).toBe(false);
-    expect(futureBtn.textContent).toContain('Move completion from');
+    expect(futureRadio.disabled).toBe(false);
+    expect(confirmBtn.disabled).toBe(false);
+    expect(futureCard.textContent).toContain('Move completion from');
   });
 
   it('dismisses via Cancel or outside pointer click without committing changes, ignoring inside-to-outside drags', () => {
@@ -340,5 +401,150 @@ describe('MoveRecurringDialog & entry-point wiring', () => {
 
     expect(onEdit).toHaveBeenCalledTimes(1);
     expect(onEdit.mock.calls[0][0].dueAt).toBe(todayStr);
+  });
+
+  it('QuickAddSheet shows occurrence vs series scope inside DateChoiceMenu and inline banner', async () => {
+    const today = new Date();
+    const todayStr = formatDate(today);
+    const tomorrowStr = formatDate(addDays(today, 1));
+    const onSave = vi.fn().mockResolvedValue(true);
+    const onClose = vi.fn();
+    const task = makeRecurringTask({
+      dueAt: todayStr,
+      startDate: todayStr,
+      recurrence: {
+        type: 'fixed_interval',
+        intervalValue: 1,
+        intervalUnit: 'weeks',
+        weekdays: [today.getDay() as 0 | 1 | 2 | 3 | 4 | 5 | 6],
+      },
+    });
+
+    const view = mount(
+      <QuickAddSheet
+        isOpen={true}
+        initialTask={task}
+        onSave={onSave}
+        onClose={onClose}
+      />
+    );
+    mounted.push(view.unmount);
+
+    const dateBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Date"]')!;
+    act(() => {
+      dateBtn.click();
+    });
+
+    const scopeGroup = view.container.querySelector('[data-testid="date-menu-recurring-scope"]')!;
+    expect(scopeGroup).not.toBeNull();
+    const scopeButtons = Array.from(scopeGroup.querySelectorAll<HTMLButtonElement>('button[role="radio"]'));
+    expect(scopeButtons.map((b) => b.textContent)).toEqual(['This occurrence', 'Whole series']);
+    expect(scopeButtons[0].getAttribute('aria-checked')).toBe('true');
+
+    // Toggling scope inside the Date menu does not close the menu
+    act(() => {
+      scopeButtons[1].click();
+    });
+    expect(view.container.querySelector('[data-testid="date-choice-menu-layer"]')).not.toBeNull();
+    expect(scopeButtons[1].getAttribute('aria-checked')).toBe('true');
+
+    act(() => {
+      scopeButtons[0].click();
+    });
+    expect(scopeButtons[0].getAttribute('aria-checked')).toBe('true');
+
+    // Pick Tomorrow -> menu closes and inline banner appears
+    const tomorrowItem = Array.from(
+      view.container.querySelectorAll<HTMLButtonElement>('#date-choice-menu button[role="menuitemradio"]')
+    ).find((b) => b.textContent?.includes('Tomorrow'))!;
+    act(() => {
+      tomorrowItem.click();
+    });
+
+    expect(view.container.querySelector('[data-testid="date-choice-menu-layer"]')).toBeNull();
+    const banner = view.container.querySelector('[data-testid="quick-add-recurring-move-banner"]')!;
+    expect(banner).not.toBeNull();
+    expect(banner.textContent).toContain('Repeats stay');
+
+    const saveBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Save routine"]')!;
+    await act(async () => {
+      saveBtn.click();
+    });
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ id: task.id, dueAt: tomorrowStr }),
+      { recurringMoveScope: 'occurrence' }
+    );
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('QuickAddSheet passes recurringMoveScope: series when toggled inline and omits it if repeat rule changes', async () => {
+    const today = new Date();
+    const todayStr = formatDate(today);
+    const tomorrowStr = formatDate(addDays(today, 1));
+    const onSave = vi.fn().mockResolvedValue(true);
+    const task = makeRecurringTask({
+      dueAt: todayStr,
+      startDate: todayStr,
+      recurrence: {
+        type: 'fixed_interval',
+        intervalValue: 1,
+        intervalUnit: 'weeks',
+        weekdays: [today.getDay() as 0 | 1 | 2 | 3 | 4 | 5 | 6],
+      },
+    });
+
+    const view = mount(
+      <QuickAddSheet
+        isOpen={true}
+        initialTask={task}
+        onSave={onSave}
+        onClose={vi.fn()}
+      />
+    );
+    mounted.push(view.unmount);
+
+    act(() => {
+      view.container.querySelector<HTMLButtonElement>('button[aria-label="Date"]')!.click();
+    });
+    const tomorrowItem = Array.from(
+      view.container.querySelectorAll<HTMLButtonElement>('#date-choice-menu button[role="menuitemradio"]')
+    ).find((b) => b.textContent?.includes('Tomorrow'))!;
+    act(() => {
+      tomorrowItem.click();
+    });
+
+    const banner = view.container.querySelector('[data-testid="quick-add-recurring-move-banner"]')!;
+    const seriesRadio = Array.from(banner.querySelectorAll<HTMLButtonElement>('button[role="radio"]')).find(
+      (b) => b.textContent === 'Move recurring task'
+    )!;
+    act(() => {
+      seriesRadio.click();
+    });
+    expect(banner.textContent).toContain('Change schedule to');
+
+    await act(async () => {
+      view.container.querySelector<HTMLButtonElement>('button[aria-label="Save routine"]')!.click();
+    });
+
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ id: task.id, dueAt: tomorrowStr }),
+      { recurringMoveScope: 'series' }
+    );
+
+    // Changing the repeat rule hides the inline scope banner and omits recurringMoveScope
+    const intervalInput = view.container.querySelector<HTMLInputElement>('#repeat-interval-input')!;
+    act(() => {
+      setInputValue(intervalInput, '2');
+    });
+
+    expect(view.container.querySelector('[data-testid="quick-add-recurring-move-banner"]')).toBeNull();
+    onSave.mockClear();
+    await act(async () => {
+      view.container.querySelector<HTMLButtonElement>('button[aria-label="Save routine"]')!.click();
+    });
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave.mock.calls[0]).toHaveLength(1);
   });
 });

@@ -3,7 +3,7 @@ import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SnoozeChoiceMenu } from '../menu/SnoozeChoiceMenu';
-import { TaskCard } from '../TaskCard';
+import { SWIPE_DRAWER_WIDTH_WITH_SNOOZE, TaskCard } from '../TaskCard';
 import { NavigationDrawer } from '../shell/NavigationDrawer';
 import { DesktopSidebar } from '../shell/DesktopSidebar';
 import { RecurringTasksView } from '../RecurringTasksView';
@@ -169,7 +169,7 @@ describe('Snooze UI Components', () => {
       view.unmount();
     });
 
-    it('renders Snooze instead of Change Date for uncompleted fixed_interval task and disables Skip while snoozed', () => {
+    it('renders Change Date and Snoozed alongside disabled Skip and Delete for snoozed uncompleted fixed_interval task', () => {
       const onRequestChangeDate = vi.fn();
       const onRequestSnooze = vi.fn();
       const onRequestSkipOccurrence = vi.fn();
@@ -190,21 +190,71 @@ describe('Snooze UI Components', () => {
         />
       );
 
-      const drawer = view.container.querySelector('[data-testid="task-action-drawer"]')!;
-      expect(drawer.querySelector('[aria-label="Change Date"]')).toBeNull();
-      expect(drawer.querySelector('[aria-label="Snoozed"]')).toBeTruthy();
+      const drawer = view.container.querySelector<HTMLElement>('[data-testid="task-action-drawer"]')!;
+      expect(drawer.style.width).toBe(`${SWIPE_DRAWER_WIDTH_WITH_SNOOZE}px`);
+      expect(
+        Array.from(drawer.querySelectorAll('button')).map((b) => b.getAttribute('aria-label'))
+      ).toEqual(['Change Date', 'Snoozed', 'Skip Occurrence', 'Delete']);
       const skipSwipeBtn = Array.from(drawer.querySelectorAll('button')).find((b) =>
         b.getAttribute('aria-label')?.includes('Skip Occurrence')
       )!;
       expect(skipSwipeBtn.disabled).toBe(true);
 
+      const dateHoverBtn = view.container.querySelector<HTMLButtonElement>(
+        '[data-hover-action="date"]'
+      )!;
       const snoozeHoverBtn = view.container.querySelector<HTMLButtonElement>(
         '[data-hover-action="snooze"]'
       )!;
+      expect(dateHoverBtn).toBeTruthy();
+      expect(snoozeHoverBtn).toBeTruthy();
+
       act(() => {
+        dateHoverBtn.click();
         snoozeHoverBtn.click();
       });
+      expect(onRequestChangeDate).toHaveBeenCalledTimes(1);
       expect(onRequestSnooze).toHaveBeenCalledTimes(1);
+      view.unmount();
+    });
+
+    it('renders Change Date, Snooze, enabled Skip, and Delete for unsnoozed uncompleted fixed_interval task', () => {
+      const onRequestChangeDate = vi.fn();
+      const onRequestSnooze = vi.fn();
+      const onRequestSkipOccurrence = vi.fn();
+
+      const view = mount(
+        <TaskCard
+          task={makeTask('task2b', 'Weekly trash', {
+            dueAt: '2026-12-14',
+            startDate: '2026-12-07',
+            recurrence: { type: 'fixed_interval', intervalValue: 1, intervalUnit: 'weeks' },
+          })}
+          onComplete={vi.fn()}
+          onRequestChangeDate={onRequestChangeDate}
+          onRequestSnooze={onRequestSnooze}
+          onRequestSkipOccurrence={onRequestSkipOccurrence}
+        />
+      );
+
+      const drawer = view.container.querySelector<HTMLElement>('[data-testid="task-action-drawer"]')!;
+      expect(drawer.style.width).toBe(`${SWIPE_DRAWER_WIDTH_WITH_SNOOZE}px`);
+      expect(
+        Array.from(drawer.querySelectorAll('button')).map((b) => b.getAttribute('aria-label'))
+      ).toEqual(['Change Date', 'Snooze', 'Skip Occurrence', 'Delete']);
+
+      const skipSwipeBtn = drawer.querySelector<HTMLButtonElement>(
+        'button[aria-label="Skip Occurrence"]'
+      )!;
+      expect(skipSwipeBtn.disabled).toBe(false);
+
+      const changeDateSwipeBtn = drawer.querySelector<HTMLButtonElement>(
+        'button[aria-label="Change Date"]'
+      )!;
+      act(() => {
+        changeDateSwipeBtn.click();
+      });
+      expect(onRequestChangeDate).toHaveBeenCalledTimes(1);
       view.unmount();
     });
 

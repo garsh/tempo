@@ -31,6 +31,8 @@ import { splitHighlightSegments } from '../domain/search';
 
 const SWIPE_EASE = 'transform 200ms cubic-bezier(0.16, 1, 0.3, 1)';
 
+/** Change Date + Snooze + Skip + Delete. Sized for 4 sm buttons (40px) plus padding and gaps. */
+export const SWIPE_DRAWER_WIDTH_WITH_SNOOZE = 208;
 /** Date + Skip + Delete. Sized for the sm button (40px) plus padding and gaps. */
 export const SWIPE_DRAWER_WIDTH_WITH_SKIP = 160;
 /** Date + Delete. Non-recurring rows do not reserve a Skip slot. */
@@ -198,8 +200,10 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
   // Negative offsets open the tray. It slides in from the right over the row;
   // the checkbox and title stay put and may be partly covered.
   const showSkipAction = recurring;
-  const drawerWidth =
-    showSkipAction || showMoveToSoonAction
+  const showFixedSnoozeAction = fixedRecurring && task.completedAt == null && !!onRequestSnooze;
+  const drawerWidth = showFixedSnoozeAction
+    ? SWIPE_DRAWER_WIDTH_WITH_SNOOZE
+    : showSkipAction || showMoveToSoonAction
       ? SWIPE_DRAWER_WIDTH_WITH_SKIP
       : SWIPE_DRAWER_WIDTH_WITHOUT_SKIP;
   const drawerWidthRef = useLatest(drawerWidth);
@@ -581,7 +585,28 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
               onRequestLogDate(task, rect);
             }}
           />
-        ) : fixedRecurring && task.completedAt == null && onRequestSnooze ? (
+        ) : (
+          <SwipeActionButton
+            icon={<Calendar className="w-4 h-4" />}
+            label={someday ? 'Set Date' : 'Change Date'}
+            explanation={
+              completed
+                ? 'Change Date: Pick a new completed date for this task'
+                : someday
+                  ? 'Set Date: Schedule this task on a specific date'
+                  : fixedRecurring
+                    ? 'Change Date: Move this occurrence or the recurring schedule'
+                    : 'Change Date: Pick a new date for this task'
+            }
+            colorClasses="bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white"
+            onClick={(anchorEl) => {
+              const rect = anchorEl?.getBoundingClientRect();
+              closeSwipe();
+              onRequestChangeDate?.(task, rect);
+            }}
+          />
+        )}
+        {showFixedSnoozeAction && (
           <SwipeActionButton
             icon={<Moon className="w-4 h-4" />}
             label={isSnoozed ? 'Snoozed' : 'Snooze'}
@@ -595,24 +620,6 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
               const rect = anchorEl?.getBoundingClientRect();
               closeSwipe();
               onRequestSnooze(task, rect);
-            }}
-          />
-        ) : (
-          <SwipeActionButton
-            icon={<Calendar className="w-4 h-4" />}
-            label={someday ? 'Set Date' : 'Change Date'}
-            explanation={
-              completed
-                ? 'Change Date: Pick a new completed date for this task'
-                : someday
-                  ? 'Set Date: Schedule this task on a specific date'
-                  : 'Change Date: Pick a new date for this task'
-            }
-            colorClasses="bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white"
-            onClick={(anchorEl) => {
-              const rect = anchorEl?.getBoundingClientRect();
-              closeSwipe();
-              onRequestChangeDate?.(task, rect);
             }}
           />
         )}
@@ -799,20 +806,6 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
               >
                 <Calendar className="w-3.5 h-3.5" />
               </button>
-            ) : fixedRecurring && task.completedAt == null && onRequestSnooze ? (
-              <button
-                type="button"
-                data-hover-action="snooze"
-                aria-label={isSnoozed ? 'Change snooze' : 'Snooze'}
-                title={isSnoozed ? 'Change snooze' : 'Snooze'}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onRequestSnooze(task, e.currentTarget.getBoundingClientRect());
-                }}
-                className="w-7 h-7 flex items-center justify-center rounded-lg text-secondary hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-hover transition-colors cursor-pointer"
-              >
-                <Moon className="w-3.5 h-3.5" />
-              </button>
             ) : (!windowPeriodic || task.completedAt != null) && onRequestChangeDate ? (
               <button
                 type="button"
@@ -828,7 +821,7 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
                 <Calendar className="w-3.5 h-3.5" />
               </button>
             ) : null}
-            {windowPeriodic && task.completedAt == null && onRequestSnooze && (
+            {recurring && task.completedAt == null && onRequestSnooze && (
               <button
                 type="button"
                 data-hover-action="snooze"

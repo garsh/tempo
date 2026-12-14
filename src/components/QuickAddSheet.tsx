@@ -31,11 +31,17 @@ import {
   getMinimumSnoozeDate,
   getWindowBounds,
   isAnnualWindow,
+  isFixedRecurring,
   isSomedayTask,
   isWindowPeriodic,
   parseDate,
   sanitizeAnnualWindow,
 } from '../domain/recurrence';
+import {
+  analyzeRecurringDateMove,
+  recurrenceRulesEqual,
+  type RecurringMoveScope,
+} from '../domain/moveRecurring';
 import { dueAtForSelectedDay } from '../domain/calendarUi';
 import { useTodayKey } from '../hooks/useTodayKey';
 import { DateChoiceMenu, type DatePreset } from './menu/DateChoiceMenu';
@@ -89,7 +95,10 @@ function ToolButton({
 export interface QuickAddSheetProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (task: TaskInput) => boolean | void | Promise<boolean | void>;
+  onSave: (
+    task: TaskInput,
+    options?: { recurringMoveScope?: RecurringMoveScope }
+  ) => boolean | void | Promise<boolean | void>;
   initialTask?: Task | null;
   /** Pre-filled due date (YYYY-MM-DD). Calendar passes selected day; Soon passes null. */
   defaultDueAt?: string | null;
@@ -167,6 +176,7 @@ export function QuickAddSheet({
   const [localSkippedDates, setLocalSkippedDates] = useState<string[]>([]);
   const [snoozedUntil, setSnoozedUntil] = useState<string | null>(null);
   const [snoozeAnchorRect, setSnoozeAnchorRect] = useState<DOMRect | null>(null);
+  const [moveScope, setMoveScope] = useState<RecurringMoveScope>('occurrence');
   const [appliedOpenFormKey, setAppliedOpenFormKey] = useState<Task | 'create' | null>(null);
 
   const todayStr = useTodayKey();
@@ -251,6 +261,7 @@ export function QuickAddSheet({
     setLocalSkippedDates([]);
     setSnoozedUntil(null);
     setSnoozeAnchorRect(null);
+    setMoveScope('occurrence');
     setPanel('none');
     setDateMenuOpen(false);
     setRepeatMenuOpen(false);
@@ -322,6 +333,7 @@ export function QuickAddSheet({
       setLocalSkippedDates([...(initialTask.skippedDates || [])]);
       setSnoozedUntil(initialTask.snoozedUntil ?? null);
       setSnoozeAnchorRect(null);
+      setMoveScope('occurrence');
       setInitialLastDoneDate(null);
       setFirstOpenDate(initialTask.firstOpenDate ?? null);
       setAlreadyDoneMenu(false);
@@ -625,20 +637,61 @@ export function QuickAddSheet({
     setPanel('none');
   };
 
+  const safeMin = Math.min(999, Math.max(1, intervalValue));
+  const parsedEndOnDate = endMode === 'on_date' && endOnDate.trim() ? endOnDate.trim() : null;
+  let parsedEndAfterCount: number | null = null;
+  if (endMode === 'after_count' && endAfterCount.trim()) {
+    const countNum = parseInt(endAfterCount, 10);
+    if (!Number.isNaN(countNum) && countNum > 0) {
+      parsedEndAfterCount = countNum;
+    }
+  }
+  const draftFixedRecurrence: RecurrenceRule = {
+    type: 'fixed_interval',
+    intervalValue: safeMin,
+    intervalUnit,
+    weekdays: intervalUnit === 'weeks' && weekdays.length > 0 ? weekdays : undefined,
+    monthDay: intervalUnit === 'months' && useMonthDay ? monthDay : undefined,
+    endOnDate: parsedEndOnDate,
+    endAfterCount: parsedEndAfterCount,
+  };
+
+  const initialFromDate = initialTask?.dueAt ? getDueDatePart(initialTask.dueAt) : null;
+  const canChooseRecurringMoveScope = Boolean(
+    isEditMode &&
+      initialTask &&
+      isFixedRecurring(initialTask) &&
+      initialTask.completedAt == null &&
+      isRecurring &&
+      recurrenceType === 'fixed_interval' &&
+      initialFromDate &&
+      recurrenceRulesEqual(initialTask.recurrence, draftFixedRecurrence)
+  );
+  const targetDatePart = dueAt ? getDueDatePart(dueAt) : null;
+  const recurringDateChanged = Boolean(
+    canChooseRecurringMoveScope &&
+      initialFromDate &&
+      targetDatePart &&
+      targetDatePart !== initialFromDate
+  );
+  const recurringMoveAnalysis =
+    recurringDateChanged && initialTask && initialFromDate && targetDatePart
+      ? analyzeRecurringDateMove(initialTask, initialFromDate, targetDatePart, parseDate(todayStr))
+      : null;
+  const recurringTextChanged = Boolean(
+    initialTask &&
+      (initialTask.title !== title.trim() ||
+        (initialTask.notes || undefined) !== (notes.trim() || undefined))
+  );
+
   const handleSubmit = async () => {
     if (!canSubmit || isSubmitting) return;
 
     setIsSubmitting(true);
     try {
       let recurrence: RecurrenceRule | null = null;
-      const safeMin = Math.min(999, Math.max(1, intervalValue));
 
       if (isRecurring) {
-        let parsedEndOnDate: string | null = null;
-        if (endMode === 'on_date' && endOnDate.trim()) {
-          parsedEndOnDate = endOnDate.trim();
-        }
-
         if (recurrenceType === 'annual_window') {
           recurrence = {
             type: 'annual_window',
@@ -673,23 +726,7 @@ export function QuickAddSheet({
             endOnDate: parsedEndOnDate,
           };
         } else {
-          let parsedEndAfterCount: number | null = null;
-          if (endMode === 'after_count' && endAfterCount.trim()) {
-            const countNum = parseInt(endAfterCount, 10);
-            if (!Number.isNaN(countNum) && countNum > 0) {
-              parsedEndAfterCount = countNum;
-            }
-          }
-
-          recurrence = {
-            type: 'fixed_interval',
-            intervalValue: safeMin,
-            intervalUnit,
-            weekdays: intervalUnit === 'weeks' && weekdays.length > 0 ? weekdays : undefined,
-            monthDay: intervalUnit === 'months' && useMonthDay ? monthDay : undefined,
-            endOnDate: parsedEndOnDate,
-            endAfterCount: parsedEndAfterCount,
-          };
+          recurrence = draftFixedRecurrence;
         }
       }
 
@@ -733,7 +770,7 @@ export function QuickAddSheet({
           ? { snoozedFrom: null }
           : {};
 
-      const saved = await onSave({
+      const payload: TaskInput = {
         id: initialTask?.id,
         title: title.trim(),
         notes: notes.trim() || undefined,
@@ -748,7 +785,10 @@ export function QuickAddSheet({
         ...snoozeUntilPatch,
         ...snoozeFromPatch,
         ...(seededHistory ? { completionHistory: seededHistory } : {}),
-      });
+      };
+      const saved = recurringDateChanged
+        ? await onSave(payload, { recurringMoveScope: moveScope })
+        : await onSave(payload);
 
       if (saved === false) {
         return;
@@ -988,6 +1028,82 @@ export function QuickAddSheet({
     parseDate(todayStr)
   );
 
+  const recurringMoveBannerEl =
+    recurringMoveAnalysis && initialFromDate && targetDatePart ? (() => {
+      const includeYear = initialFromDate.slice(0, 4) !== targetDatePart.slice(0, 4);
+      const formatMoveDate = (dateStr: string) =>
+        parseDate(dateStr).toLocaleDateString(undefined, {
+          weekday: 'short',
+          month: 'short',
+          day: 'numeric',
+          ...(includeYear ? { year: 'numeric' } : {}),
+        });
+      const fromLabel = formatMoveDate(initialFromDate);
+      const toLabel = formatMoveDate(targetDatePart);
+
+      return (
+        <div
+          data-testid="quick-add-recurring-move-banner"
+          className="mx-4 mb-2 p-2.5 rounded-xl bg-sidebar border border-line space-y-2 text-xs sm:text-sm"
+        >
+          <div
+            role="radiogroup"
+            aria-label="Apply date change to"
+            className="grid grid-cols-2 p-0.5 rounded-xl bg-surface border border-line"
+          >
+            <button
+              type="button"
+              role="radio"
+              aria-checked={moveScope === 'occurrence'}
+              onClick={() => setMoveScope('occurrence')}
+              className={`px-2.5 py-1.5 rounded-[10px] text-xs font-semibold transition-colors cursor-pointer ${
+                moveScope === 'occurrence'
+                  ? 'bg-accent text-white shadow-xs'
+                  : 'text-secondary hover:text-ink'
+              }`}
+            >
+              Only this occurrence
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={moveScope === 'series'}
+              onClick={() => setMoveScope('series')}
+              className={`px-2.5 py-1.5 rounded-[10px] text-xs font-semibold transition-colors cursor-pointer ${
+                moveScope === 'series'
+                  ? 'bg-accent text-white shadow-xs'
+                  : 'text-secondary hover:text-ink'
+              }`}
+            >
+              Move recurring task
+            </button>
+          </div>
+          <p className="text-xs text-secondary leading-snug">
+            {moveScope === 'occurrence'
+              ? `Move ${fromLabel} to ${toLabel}. Repeats stay ${recurringMoveAnalysis.currentScheduleLabel}.`
+              : recurringMoveAnalysis.isDaily
+                ? `Start daily schedule on ${toLabel}. Past occurrences stay in history.`
+                : `Change schedule to ${recurringMoveAnalysis.nextScheduleLabel}, starting ${toLabel}. Past occurrences stay in history.`}
+          </p>
+          {moveScope === 'occurrence' && recurringMoveAnalysis.hasCollisionOnTarget && (
+            <p className="text-xs font-medium text-amber-600 dark:text-amber-400">
+              Already scheduled on {toLabel} — this will combine with that occurrence.
+            </p>
+          )}
+          {moveScope === 'series' && recurringMoveAnalysis.endDateExtendedTo && (
+            <p className="text-xs font-medium text-accent">
+              End date extends to {recurringMoveAnalysis.endDateExtendedTo}.
+            </p>
+          )}
+          {moveScope === 'occurrence' && recurringTextChanged && (
+            <p className="text-xs text-muted">
+              Title and notes changes will apply to the recurring task.
+            </p>
+          )}
+        </div>
+      );
+    })() : null;
+
   const choiceMenusEl = (
     <>
       <DateChoiceMenu
@@ -998,6 +1114,8 @@ export function QuickAddSheet({
         allowNoDate={!isRecurring && !isEditingCompletedDate}
         allowSomeday={!isRecurring && !isEditingCompletedDate}
         maxDate={dateMenuMode === 'last_done' || dateMenuMode === 'completed' ? todayStr : undefined}
+        recurringMoveScope={canChooseRecurringMoveScope ? moveScope : undefined}
+        onRecurringMoveScopeChange={canChooseRecurringMoveScope ? setMoveScope : undefined}
         dateValue={
           dateMenuMode === 'completed'
             ? (completedDate ?? '')
@@ -1163,6 +1281,7 @@ export function QuickAddSheet({
             </div>
 
             {snoozeBannerEl}
+            {recurringMoveBannerEl}
 
             <div className="flex items-center gap-2 px-4 pt-2 pb-3 flex-wrap">
               {dateChipControl}
@@ -1355,6 +1474,7 @@ export function QuickAddSheet({
         </div>
 
         {snoozeBannerEl}
+        {recurringMoveBannerEl}
 
         {/* Toolbar */}
         <div className="flex items-center gap-1.5 px-3 pt-1 pb-2 flex-nowrap min-w-0">

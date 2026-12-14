@@ -1,5 +1,6 @@
 import { useRef, type RefObject } from 'react';
 import { Check, Cloud } from 'lucide-react';
+import type { RecurringMoveScope } from '../../domain/moveRecurring';
 import { openNativeDateInput } from '../ui/openNativeDateInput';
 import { handleMenuArrowKeyDown, useAnchoredMenu } from './useAnchoredMenu';
 
@@ -23,6 +24,8 @@ interface DateChoiceMenuProps {
   /** Approximate tasks: switch this menu to the past-only last-done picker. */
   onAlreadyDone?: () => void;
   onDatePicked: (value: string) => void;
+  recurringMoveScope?: RecurringMoveScope;
+  onRecurringMoveScopeChange?: (scope: RecurringMoveScope) => void;
 }
 
 const MENU_WIDTH = 196;
@@ -47,12 +50,17 @@ export function DateChoiceMenu({
   onSomeday,
   onAlreadyDone,
   onDatePicked,
+  recurringMoveScope,
+  onRecurringMoveScopeChange,
 }: DateChoiceMenuProps) {
   const cardRef = useRef<HTMLDivElement>(null);
   const dateInputRef = useRef<HTMLInputElement>(null);
   const showSoonOption = Boolean(allowNoDate && onNoDate);
   const showSomedayOption = Boolean(allowSomeday && onSomeday);
   const showHorizonDivider = mode === 'due' && (showSoonOption || showSomedayOption);
+  const showRecurringScope = Boolean(
+    mode === 'due' && recurringMoveScope && onRecurringMoveScopeChange
+  );
   const effectiveMax = mode === 'last_done' || mode === 'completed' ? maxDate : undefined;
   const dueItemCount =
     2 + (onTomorrow ? 1 : 0) + (showSoonOption ? 1 : 0) + (showSomedayOption ? 1 : 0);
@@ -62,13 +70,15 @@ export function DateChoiceMenu({
       : mode === 'first_open'
         ? 5
         : dueItemCount;
-  const menuHeight = 44 * itemCount + 19 + (showHorizonDivider ? 13 : 0);
+  const menuWidth = showRecurringScope ? 236 : MENU_WIDTH;
+  const menuHeight =
+    44 * itemCount + 19 + (showHorizonDivider ? 13 : 0) + (showRecurringScope ? 48 : 0);
   const pos = useAnchoredMenu({
     open,
     anchorRef,
     cardRef,
     menuHeight,
-    menuWidth: MENU_WIDTH,
+    menuWidth,
     onClose,
   });
 
@@ -100,9 +110,46 @@ export function DateChoiceMenu({
         }
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => handleMenuArrowKeyDown(e, cardRef.current)}
-        className="absolute w-[196px] rounded-[16px] bg-menu pt-[10px] pb-[9px] shadow-[0_6px_28px_var(--shadow-color),0_1px_4px_var(--shadow-color)]"
-        style={{ top: pos.top, left: pos.left }}
+        className="absolute rounded-[16px] bg-menu pt-[10px] pb-[9px] shadow-[0_6px_28px_var(--shadow-color),0_1px_4px_var(--shadow-color)]"
+        style={{ top: pos.top, left: pos.left, width: `${menuWidth}px` }}
       >
+        {showRecurringScope && (
+          <div className="px-2.5 pt-0.5 pb-2 mb-1 border-b border-menu-divider">
+            <div
+              role="radiogroup"
+              aria-label="Apply date change to"
+              data-testid="date-menu-recurring-scope"
+              className="grid grid-cols-2 p-0.5 rounded-xl bg-sidebar border border-line"
+            >
+              <button
+                type="button"
+                role="radio"
+                aria-checked={recurringMoveScope === 'occurrence'}
+                onClick={() => onRecurringMoveScopeChange?.('occurrence')}
+                className={`px-2 py-1.5 rounded-[10px] text-[12px] font-semibold leading-tight transition-colors cursor-pointer ${
+                  recurringMoveScope === 'occurrence'
+                    ? 'bg-accent text-white shadow-xs'
+                    : 'text-secondary hover:text-ink'
+                }`}
+              >
+                This occurrence
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={recurringMoveScope === 'series'}
+                onClick={() => onRecurringMoveScopeChange?.('series')}
+                className={`px-2 py-1.5 rounded-[10px] text-[12px] font-semibold leading-tight transition-colors cursor-pointer ${
+                  recurringMoveScope === 'series'
+                    ? 'bg-accent text-white shadow-xs'
+                    : 'text-secondary hover:text-ink'
+                }`}
+              >
+                Whole series
+              </button>
+            </div>
+          </div>
+        )}
         {mode === 'first_open' ? (
           <>
             <button

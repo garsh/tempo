@@ -177,6 +177,17 @@ function formatSchedulePreview(rule: RecurrenceRule, anchorDateStr: string): str
   return formatRecurrenceLabel(rule);
 }
 
+export type RecurringMoveScope = 'occurrence' | 'series';
+
+/**
+ * Default target date when opening the move-recurring dialog without an explicit target date:
+ * today for overdue occurrences (`fromDate < todayStr`), otherwise the next day.
+ */
+export function getDefaultRecurringMoveTargetDate(fromDate: string, todayStr: string): string {
+  if (fromDate < todayStr) return todayStr;
+  return formatDate(addDays(parseDate(fromDate), 1));
+}
+
 export interface RecurringMoveAnalysis {
   origFromDate: string;
   nextRule: RecurrenceRule;

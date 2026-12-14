@@ -1,21 +1,26 @@
 import { useCallback, useId, useMemo, useRef, useState } from 'react';
 import { useLatest } from '../../hooks/useLatest';
+import { useTodayKey } from '../../hooks/useTodayKey';
 import { ArrowRight, Calendar, CalendarClock, RefreshCw, X } from 'lucide-react';
 import type { Task } from '../../types/task';
-import { isFixedRecurring, parseDate } from '../../domain/recurrence';
-import { analyzeRecurringDateMove } from '../../domain/moveRecurring';
+import { addDays, formatDate, isFixedRecurring, parseDate, startOfDay } from '../../domain/recurrence';
+import {
+  analyzeRecurringDateMove,
+  getDefaultRecurringMoveTargetDate,
+  type RecurringMoveScope,
+} from '../../domain/moveRecurring';
 import { ModalDialog } from '../ui/ModalDialog';
 
 export interface MoveRecurringDialogProps {
   isOpen: boolean;
   task: Task | null;
   fromDate: string | null;
-  toDate: string | null;
+  toDate?: string | null;
   textChanged?: boolean;
   today?: Date;
   onClose: () => void;
-  onMoveOccurrence: () => Promise<void> | void;
-  onMoveSeries: () => Promise<void> | void;
+  onMoveOccurrence: (toDate: string) => Promise<void> | void;
+  onMoveSeries: (toDate: string) => Promise<void> | void;
 }
 
 function formatShortDate(dateStr: string, includeYear: boolean): string {
@@ -28,8 +33,8 @@ function formatShortDate(dateStr: string, includeYear: boolean): string {
 }
 
 /**
- * Native modal `<dialog>` asking whether changing a recurring task's date should move
- * only the selected occurrence (or completion) or move the recurring schedule itself.
+ * Native modal `<dialog>` for choosing the target date and whether moving a recurring task
+ * affects only the selected occurrence (or completion) or the recurring schedule itself.
  */
 export function MoveRecurringDialog({
   isOpen,
@@ -43,10 +48,38 @@ export function MoveRecurringDialog({
   onMoveSeries,
 }: MoveRecurringDialogProps) {
   const headingId = useId();
+  const scopeRadioName = useId();
+  const dateInputId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const cancelBtnRef = useRef<HTMLButtonElement>(null);
   const isOpenRef = useLatest(isOpen);
+  const todayKey = useTodayKey();
+
+  const effectiveTodayStr = today ? formatDate(startOfDay(today)) : todayKey;
+  const effectiveTodayDate = useMemo(() => parseDate(effectiveTodayStr), [effectiveTodayStr]);
+
+  const appliedTaskKey = isOpen && task && fromDate ? `${task.id}|${fromDate}` : null;
+  const appliedPropToDate = isOpen ? (toDate ?? null) : null;
+
+  const [prevTaskKey, setPrevTaskKey] = useState<string | null>(null);
+  const [prevPropToDate, setPrevPropToDate] = useState<string | null>(null);
+  const [selectedDate, setSelectedDate] = useState<string>('');
+  const [scope, setScope] = useState<RecurringMoveScope>('occurrence');
   const [isApplying, setIsApplying] = useState(false);
+
+  if (appliedTaskKey !== prevTaskKey) {
+    setPrevTaskKey(appliedTaskKey);
+    setPrevPropToDate(appliedPropToDate);
+    if (appliedTaskKey && fromDate) {
+      setScope('occurrence');
+      setSelectedDate(toDate ?? getDefaultRecurringMoveTargetDate(fromDate, effectiveTodayStr));
+    }
+  } else if (isOpen && appliedPropToDate !== prevPropToDate) {
+    setPrevPropToDate(appliedPropToDate);
+    if (fromDate) {
+      setSelectedDate(toDate ?? getDefaultRecurringMoveTargetDate(fromDate, effectiveTodayStr));
+    }
+  }
 
   const handleOpen = useCallback(() => {
     setIsApplying(false);
@@ -57,16 +90,59 @@ export function MoveRecurringDialog({
     onClose();
   }, [onClose]);
 
+  const effectiveTargetDate =
+    selectedDate || (fromDate ? getDefaultRecurringMoveTargetDate(fromDate, effectiveTodayStr) : '');
+
   const analysis = useMemo(() => {
-    if (!task || !fromDate || !toDate || !isFixedRecurring(task) || !task.recurrence) {
+    if (!task || !fromDate || !effectiveTargetDate || !isFixedRecurring(task) || !task.recurrence) {
       return null;
     }
-    return analyzeRecurringDateMove(task, fromDate, toDate, today);
-  }, [task, fromDate, toDate, today]);
+    return analyzeRecurringDateMove(task, fromDate, effectiveTargetDate, effectiveTodayDate);
+  }, [task, fromDate, effectiveTargetDate, effectiveTodayDate]);
 
-  const includeYear = Boolean(fromDate && toDate && fromDate.slice(0, 4) !== toDate.slice(0, 4));
+  const datePresets = useMemo(() => {
+    if (!fromDate) return [];
+    const fromParsed = parseDate(fromDate);
+    const tomorrowStr = formatDate(addDays(effectiveTodayDate, 1));
+    const nextDayStr = formatDate(addDays(fromParsed, 1));
+    const oneWeekStr = formatDate(addDays(fromParsed, 7));
+
+    const candidates: Array<{ id: string; label: string; dateStr: string }> = [];
+    if (fromDate !== effectiveTodayStr) {
+      candidates.push({ id: 'today', label: 'Today', dateStr: effectiveTodayStr });
+    }
+    if (nextDayStr === tomorrowStr || fromDate < effectiveTodayStr) {
+      candidates.push({ id: 'tomorrow', label: 'Tomorrow', dateStr: tomorrowStr });
+    } else if (fromDate > effectiveTodayStr && nextDayStr !== tomorrowStr) {
+      candidates.push({ id: 'next_day', label: 'Next day', dateStr: nextDayStr });
+    }
+    candidates.push({ id: '1w', label: '+1 week', dateStr: oneWeekStr });
+
+    const seen = new Set<string>();
+    return candidates.filter((preset) => {
+      if (preset.dateStr === fromDate) return false;
+      if (analysis?.isCompletedOccurrence && preset.dateStr > effectiveTodayStr) return false;
+      if (seen.has(preset.dateStr)) return false;
+      seen.add(preset.dateStr);
+      return true;
+    });
+  }, [fromDate, effectiveTodayDate, effectiveTodayStr, analysis?.isCompletedOccurrence]);
+
+  const includeYear = Boolean(
+    fromDate && effectiveTargetDate && fromDate.slice(0, 4) !== effectiveTargetDate.slice(0, 4)
+  );
   const fromLabel = fromDate ? formatShortDate(fromDate, includeYear) : '';
-  const toLabel = toDate ? formatShortDate(toDate, includeYear) : '';
+  const toLabel = effectiveTargetDate ? formatShortDate(effectiveTargetDate, includeYear) : '';
+  const isSameDate = Boolean(fromDate && effectiveTargetDate === fromDate);
+  const occurrenceDisabled = Boolean(
+    analysis?.isCompletedOccurrence && !analysis.canMoveCompletedOccurrence
+  );
+  const canConfirm = Boolean(
+    effectiveTargetDate &&
+      fromDate &&
+      !isSameDate &&
+      !(scope === 'occurrence' && occurrenceDisabled)
+  );
 
   const handleCancel = () => {
     if (isApplying) return;
@@ -86,6 +162,15 @@ export function MoveRecurringDialog({
     }
   };
 
+  const confirmAction = () => {
+    if (!canConfirm || isApplying || !effectiveTargetDate) return;
+    void handleChoose(() =>
+      scope === 'occurrence'
+        ? onMoveOccurrence(effectiveTargetDate)
+        : onMoveSeries(effectiveTargetDate)
+    );
+  };
+
   return (
     <ModalDialog
       ref={dialogRef}
@@ -97,8 +182,14 @@ export function MoveRecurringDialog({
       initialFocusRef={cancelBtnRef}
       className="m-auto p-0 w-[min(calc(100dvw-2rem),32rem)] compact-landscape:w-[min(calc(100dvw-2rem),40rem)] max-w-none max-h-[calc(100dvh-1.5rem)] bg-elevated border border-line rounded-3xl shadow-2xl text-ink overflow-y-auto"
     >
-      {task && analysis && fromDate && toDate && (
-        <div className="p-6 sm:p-7 compact-landscape:p-4 space-y-5 compact-landscape:space-y-3">
+      {task && analysis && fromDate && effectiveTargetDate && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            confirmAction();
+          }}
+          className="p-6 sm:p-7 compact-landscape:p-4 space-y-5 compact-landscape:space-y-3"
+        >
           {/* Header */}
           <div className="flex items-center justify-between pb-4 compact-landscape:pb-2.5 border-b border-line">
             <div className="flex items-center gap-3.5 min-w-0">
@@ -128,51 +219,125 @@ export function MoveRecurringDialog({
             </button>
           </div>
 
-          {/* Date transition strip */}
-          <div className="flex items-center justify-between px-4 py-3 rounded-2xl bg-sidebar border border-line">
-            <div className="text-center flex-1 min-w-0">
-              <span className="block text-[11px] uppercase font-bold text-muted tracking-wider mb-0.5">
-                From
-              </span>
-              <span className="text-base sm:text-lg font-bold text-ink block truncate">
-                {fromLabel}
-              </span>
+          {/* Interactive Date Section */}
+          <div className="p-4 compact-landscape:p-3 rounded-2xl bg-sidebar border border-line space-y-3 compact-landscape:space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-center flex-1 min-w-0">
+                <span className="block text-[11px] uppercase font-bold text-muted tracking-wider mb-0.5">
+                  From
+                </span>
+                <span className="text-base sm:text-lg font-bold text-ink block truncate">
+                  {fromLabel}
+                </span>
+              </div>
+              <ArrowRight className="w-5 h-5 text-muted mx-2 shrink-0" />
+              <div className="text-center flex-1 min-w-0">
+                <span className="block text-[11px] uppercase font-bold text-muted tracking-wider mb-0.5">
+                  To
+                </span>
+                <span
+                  className={`text-base sm:text-lg font-bold block truncate ${
+                    isSameDate ? 'text-muted' : 'text-accent'
+                  }`}
+                >
+                  {isSameDate ? 'Same date' : toLabel}
+                </span>
+              </div>
             </div>
-            <ArrowRight className="w-5 h-5 text-muted mx-3 shrink-0" />
-            <div className="text-center flex-1 min-w-0">
-              <span className="block text-[11px] uppercase font-bold text-muted tracking-wider mb-0.5">
-                To
-              </span>
-              <span className="text-base sm:text-lg font-bold text-accent block truncate">
-                {toLabel}
-              </span>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {datePresets.map((preset) => {
+                const active = effectiveTargetDate === preset.dateStr;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    aria-pressed={active}
+                    disabled={isApplying}
+                    onClick={() => setSelectedDate(preset.dateStr)}
+                    className={`px-3 py-1.5 rounded-xl text-sm font-semibold border transition-colors cursor-pointer disabled:opacity-50 ${
+                      active
+                        ? 'bg-accent text-white border-accent shadow-xs'
+                        : 'bg-surface text-secondary border-line hover:text-ink hover:bg-hover'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+              <div className="flex items-center gap-2 ml-auto">
+                <label htmlFor={dateInputId} className="sr-only">
+                  New date
+                </label>
+                <input
+                  id={dateInputId}
+                  type="date"
+                  aria-label="New date"
+                  data-testid="move-recurring-date-input"
+                  value={effectiveTargetDate}
+                  max={analysis.isCompletedOccurrence ? effectiveTodayStr : undefined}
+                  disabled={isApplying}
+                  onChange={(e) => {
+                    if (e.target.value) setSelectedDate(e.target.value);
+                  }}
+                  className="px-3 py-1.5 rounded-xl text-sm font-semibold bg-surface text-ink border border-line focus:outline-none focus:ring-2 focus:ring-accent/40 disabled:opacity-50"
+                />
+              </div>
             </div>
           </div>
 
-          {/* Choices */}
-          <div className="space-y-3 compact-landscape:space-y-0 compact-landscape:grid compact-landscape:grid-cols-2 compact-landscape:gap-2.5">
-            <button
-              type="button"
-              disabled={isApplying || (analysis.isCompletedOccurrence && !analysis.canMoveCompletedOccurrence)}
-              onClick={() => void handleChoose(onMoveOccurrence)}
+          {/* Scope Choices */}
+          <fieldset className="space-y-3 compact-landscape:space-y-0 compact-landscape:grid compact-landscape:grid-cols-2 compact-landscape:gap-2.5">
+            <legend className="sr-only">Apply change to</legend>
+
+            <label
               data-testid="move-occurrence-only-btn"
-              className="w-full text-left flex items-start gap-3.5 p-4 rounded-2xl border border-line bg-surface hover:bg-hover hover:border-accent/50 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className={`w-full text-left flex items-start gap-3.5 p-4 rounded-2xl border transition-colors ${
+                occurrenceDisabled || isApplying
+                  ? 'opacity-50 cursor-not-allowed bg-surface border-line'
+                  : scope === 'occurrence'
+                    ? 'border-accent bg-accent/5 ring-1 ring-accent/40 cursor-pointer'
+                    : 'border-line bg-surface hover:bg-hover hover:border-accent/50 cursor-pointer'
+              }`}
             >
+              <input
+                type="radio"
+                name={scopeRadioName}
+                value="occurrence"
+                checked={scope === 'occurrence'}
+                disabled={isApplying || occurrenceDisabled}
+                onChange={() => setScope('occurrence')}
+                className="sr-only"
+              />
               <div className="p-2.5 rounded-xl bg-amber-500/15 text-amber-500 shrink-0 mt-0.5">
                 <Calendar className="w-5 h-5" />
               </div>
               <div className="min-w-0 flex-1 space-y-1">
-                <div className="text-base sm:text-lg font-bold text-ink">
-                  {analysis.isCompletedOccurrence ? 'Move this completion' : 'Only this occurrence'}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-base sm:text-lg font-bold text-ink">
+                    {analysis.isCompletedOccurrence ? 'Move this completion' : 'Only this occurrence'}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                      scope === 'occurrence' ? 'border-accent' : 'border-muted'
+                    }`}
+                  >
+                    {scope === 'occurrence' && (
+                      <span className="w-2 h-2 rounded-full bg-accent" />
+                    )}
+                  </span>
                 </div>
                 <p className="text-sm text-secondary leading-snug">
-                  {analysis.isCompletedOccurrence
-                    ? analysis.canMoveCompletedOccurrence
-                      ? `Move completion from ${fromLabel} to ${toLabel}. Repeats stay ${analysis.currentScheduleLabel}.`
-                      : 'Completions cannot be moved to a future date.'
-                    : `Move ${fromLabel} to ${toLabel}. Repeats stay ${analysis.currentScheduleLabel}.`}
+                  {isSameDate
+                    ? 'Pick a different date to move this occurrence.'
+                    : analysis.isCompletedOccurrence
+                      ? analysis.canMoveCompletedOccurrence
+                        ? `Move completion from ${fromLabel} to ${toLabel}. Repeats stay ${analysis.currentScheduleLabel}.`
+                        : 'Completions cannot be moved to a future date.'
+                      : `Move ${fromLabel} to ${toLabel}. Repeats stay ${analysis.currentScheduleLabel}.`}
                 </p>
-                {analysis.hasCollisionOnTarget && (
+                {!isSameDate && analysis.hasCollisionOnTarget && (
                   <p className="text-xs font-medium text-amber-600 dark:text-amber-400">
                     Already scheduled on {toLabel} — this will combine with that occurrence.
                   </p>
@@ -183,38 +348,64 @@ export function MoveRecurringDialog({
                   </p>
                 )}
               </div>
-            </button>
+            </label>
 
-            <button
-              type="button"
-              disabled={isApplying}
-              onClick={() => void handleChoose(onMoveSeries)}
+            <label
               data-testid="move-recurring-series-btn"
-              className="w-full text-left flex items-start gap-3.5 p-4 rounded-2xl border border-line bg-surface hover:bg-hover hover:border-accent/50 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className={`w-full text-left flex items-start gap-3.5 p-4 rounded-2xl border transition-colors ${
+                isApplying
+                  ? 'opacity-50 cursor-not-allowed bg-surface border-line'
+                  : scope === 'series'
+                    ? 'border-accent bg-accent/5 ring-1 ring-accent/40 cursor-pointer'
+                    : 'border-line bg-surface hover:bg-hover hover:border-accent/50 cursor-pointer'
+              }`}
             >
+              <input
+                type="radio"
+                name={scopeRadioName}
+                value="series"
+                checked={scope === 'series'}
+                disabled={isApplying}
+                onChange={() => setScope('series')}
+                className="sr-only"
+              />
               <div className="p-2.5 rounded-xl bg-accent/15 text-accent shrink-0 mt-0.5">
                 <CalendarClock className="w-5 h-5" />
               </div>
               <div className="min-w-0 flex-1 space-y-1">
-                <div className="text-base sm:text-lg font-bold text-ink">
-                  Move recurring task
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-base sm:text-lg font-bold text-ink">
+                    Move recurring task
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                      scope === 'series' ? 'border-accent' : 'border-muted'
+                    }`}
+                  >
+                    {scope === 'series' && (
+                      <span className="w-2 h-2 rounded-full bg-accent" />
+                    )}
+                  </span>
                 </div>
                 <p className="text-sm text-secondary leading-snug">
-                  {analysis.isDaily
-                    ? `Start daily schedule on ${toLabel}. Past occurrences stay in history.`
-                    : `Change schedule to ${analysis.nextScheduleLabel}, starting ${toLabel}. Past occurrences stay in history.`}
+                  {isSameDate
+                    ? 'Pick a different date to shift the recurring schedule.'
+                    : analysis.isDaily
+                      ? `Start daily schedule on ${toLabel}. Past occurrences stay in history.`
+                      : `Change schedule to ${analysis.nextScheduleLabel}, starting ${toLabel}. Past occurrences stay in history.`}
                 </p>
-                {analysis.endDateExtendedTo && (
+                {!isSameDate && analysis.endDateExtendedTo && (
                   <p className="text-xs font-medium text-accent">
                     End date extends to {analysis.endDateExtendedTo}.
                   </p>
                 )}
               </div>
-            </button>
-          </div>
+            </label>
+          </fieldset>
 
           {/* Footer */}
-          <div className="flex items-center justify-end pt-3 border-t border-line">
+          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-line">
             <button
               ref={cancelBtnRef}
               type="button"
@@ -225,8 +416,21 @@ export function MoveRecurringDialog({
             >
               Cancel
             </button>
+            <button
+              type="button"
+              data-testid="move-recurring-confirm-btn"
+              disabled={!canConfirm || isApplying}
+              onClick={confirmAction}
+              className="px-5 py-2.5 text-base font-bold rounded-2xl bg-accent hover:bg-accent-hover text-white shadow-sm transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {scope === 'occurrence'
+                ? analysis.isCompletedOccurrence
+                  ? 'Move completion'
+                  : 'Move occurrence'
+                : 'Move recurring task'}
+            </button>
           </div>
-        </div>
+        </form>
       )}
     </ModalDialog>
   );
