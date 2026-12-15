@@ -4,7 +4,6 @@ import {
   Download,
   Keyboard,
   LogIn,
-  Plus,
   Search,
   Settings,
 } from 'lucide-react';
@@ -28,7 +27,6 @@ interface DesktopSidebarProps {
   onSelectSomeday: () => void;
   onSelectRecurring: () => void;
   onSelectSearch: () => void;
-  onNewTask: () => void;
   onSignIn?: () => void;
   onOpenShortcuts: () => void;
   onUnsnoozeAll?: () => void;
@@ -54,7 +52,6 @@ export function DesktopSidebar({
   onSelectSomeday,
   onSelectRecurring,
   onSelectSearch,
-  onNewTask,
   onSignIn,
   onOpenShortcuts,
   onUnsnoozeAll,
@@ -107,34 +104,10 @@ export function DesktopSidebar({
         )}
       </div>
 
-      {/* Primary CTA */}
-      <div className={`px-2 pt-3 pb-2${wide ? '' : ' flex justify-center'}`}>
-        <button
-          type="button"
-          onClick={onNewTask}
-          aria-label="New task"
-          aria-keyshortcuts="n"
-          title="New task (N)"
-          className={`flex items-center justify-center rounded-xl bg-accent hover:bg-accent-hover active:scale-[0.98] text-white font-semibold shadow-sm shadow-accent/25 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar cursor-pointer ${
-            wide ? 'w-full h-11 px-3 gap-2 text-[16px]' : 'w-10 h-10'
-          }`}
-        >
-          <Plus className="w-[18px] h-[18px] shrink-0" strokeWidth={2.4} />
-          {wide && (
-            <>
-              <span className="flex-1 text-left">New Task</span>
-              <kbd aria-hidden="true" className="kbd-key kbd-key-accent min-w-[26px] h-[25px] px-2 text-[13px]">
-                N
-              </kbd>
-            </>
-          )}
-        </button>
-      </div>
-
       {/* Main Navigation */}
       <nav
         aria-label="Main navigation"
-        className="flex-1 overflow-y-auto py-1 space-y-0.5 px-2"
+        className="flex-1 overflow-y-auto py-2 space-y-0.5 px-2"
       >
         {MAIN_NAV_DESTINATIONS.map(({ id, label, shortcut, Icon }) => {
           const active = activeNav === id;

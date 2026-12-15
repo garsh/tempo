@@ -630,6 +630,8 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
     const undatedPane = threePane!.querySelector('section[aria-label="Soon tasks"]');
     expect(todayPane).toBeTruthy();
     expect(undatedPane).toBeTruthy();
+    expect(todayPane!.querySelector('button[aria-label="More options"]')).toBeNull();
+    expect(undatedPane!.querySelector('button[aria-label="More options"]')).toBeTruthy();
     expect(undatedPane!.querySelector('h2')?.textContent).toBe('Soon');
     expect(undatedPane!.querySelector('h2')?.parentElement?.textContent?.trim()).toBe('Soon');
     const monthPane = threePane!.querySelector('section[aria-label="Calendar month"]');
@@ -647,10 +649,11 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
     // Portrait preference remains 'week' (false)
     expect(readStoredCalendarExpanded()).toBe(false);
 
-    // Clicking New Task opens docked drawer
+    // Clicking lower-right Add task FAB opens docked drawer; sidebar has no New task button
     const sidebar = wideView.container.querySelector('[data-testid="desktop-sidebar"]')!;
-    const newTaskBtn = sidebar.querySelector<HTMLButtonElement>('button[aria-label="New task"]')!;
-    expect(newTaskBtn).toBeTruthy();
+    expect(sidebar.querySelector('button[aria-label="New task"]')).toBeNull();
+    const fabBtn = wideView.container.querySelector<HTMLButtonElement>('button[aria-label="Add task"]')!;
+    expect(fabBtn).toBeTruthy();
     expect(sidebar.textContent).toContain('Calendar');
     expect(sidebar.textContent).toContain('Soon');
     expect(sidebar.textContent).toContain('Someday');
@@ -681,17 +684,19 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
     expect(undatedPane!.querySelector('button[aria-label="Add undated task"]')).toBeNull();
 
     act(() => {
-      newTaskBtn.click();
+      fabBtn.click();
     });
     const calendarDrawer = wideView.container.querySelector('[data-testid="quick-add-sheet"]');
     expect(calendarDrawer?.getAttribute('data-presentation')).toBe('drawer');
     expect(calendarDrawer?.querySelector('button[aria-label="Date"]')?.textContent).toContain('Today');
+    expect(wideView.container.querySelector('button[aria-label="Add task"]')).toBeNull();
     act(() => {
       calendarDrawer?.querySelector<HTMLButtonElement>('button[aria-label="Close"]')?.click();
     });
     expect(wideView.container.querySelector('[data-testid="quick-add-sheet"]')).toBeNull();
+    expect(wideView.container.querySelector('button[aria-label="Add task"]')).toBeTruthy();
 
-    // Switching to Recurring view on desktop keeps New task in sidebar and shows desktop overflow menu
+    // Switching to Recurring view on desktop shows desktop overflow menu and keeps lower-right Add task FAB
     const sidebarRecurringBtn = Array.from(sidebar.querySelectorAll<HTMLButtonElement>('button')).find(
       (b) => b.textContent?.includes('Recurring')
     )!;
@@ -722,11 +727,13 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
     mounted.push(narrowDesktopView.unmount);
 
     const narrowSidebar = narrowDesktopView.container.querySelector('[data-testid="desktop-sidebar"]')!;
-    expect(narrowSidebar.querySelector('button[aria-label="New task"]')).toBeTruthy();
+    expect(narrowSidebar.querySelector('button[aria-label="New task"]')).toBeNull();
+    expect(narrowDesktopView.container.querySelector('button[aria-label="Add task"]')).toBeTruthy();
     const narrowSelectedDayPane = narrowDesktopView.container.querySelector(
       'section[aria-label="Selected day tasks"]'
     )!;
     expect(narrowSelectedDayPane).toBeTruthy();
+    expect(narrowSelectedDayPane.querySelector('button[aria-label="More options"]')).toBeTruthy();
     expect(hasButtonWithText(narrowSelectedDayPane, 'Add')).toBe(false);
 
     narrowDesktopView.unmount();

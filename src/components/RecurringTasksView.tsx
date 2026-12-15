@@ -254,7 +254,7 @@ export function RecurringTasksView({
         <main className="flex-1 min-w-0 flex flex-col min-h-0 bg-canvas desktop:bg-surface">
           <div
             data-task-scroll-container="true"
-            className="flex-1 overflow-y-auto overscroll-y-contain scroll-stable min-h-0 px-3 sm:px-5 pt-2 pb-20 desktop:pb-6"
+            className="flex-1 overflow-y-auto overscroll-y-contain scroll-stable min-h-0 px-3 sm:px-5 pt-2 pb-20"
           >
             <div className="max-w-3xl mx-auto w-full" data-testid="recurring-tasks-view">
               {snoozedCount > 0 && onUnsnoozeAll && (

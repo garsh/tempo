@@ -217,7 +217,6 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
         onSelectSomeday={vi.fn()}
         onSelectRecurring={vi.fn()}
         onSelectSearch={vi.fn()}
-        onNewTask={vi.fn()}
         onOpenShortcuts={vi.fn()}
         onSyncNow={vi.fn()}
         onUpdateApp={vi.fn()}
@@ -225,9 +224,10 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
       />
     );
     mounted.push(sidebarView.unmount);
-    for (const label of ['New task', 'Calendar', 'Soon', 'Someday', 'Recurring', 'Search', 'Shortcuts', 'Sync Now', 'Update App', 'Settings']) {
+    for (const label of ['Calendar', 'Soon', 'Someday', 'Recurring', 'Search', 'Shortcuts', 'Sync Now', 'Update App', 'Settings']) {
       expect(sidebarView.container.querySelector(`button[aria-label="${label}"]`)).not.toBeNull();
     }
+    expect(sidebarView.container.querySelector('button[aria-label="New task"]')).toBeNull();
     expect(sidebarView.container.querySelector('button[aria-label="Sign in"]')).toBeNull();
 
     const onSignIn = vi.fn();
@@ -242,7 +242,6 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
         onSelectSomeday={vi.fn()}
         onSelectRecurring={vi.fn()}
         onSelectSearch={vi.fn()}
-        onNewTask={vi.fn()}
         onSignIn={onSignIn}
         onOpenShortcuts={vi.fn()}
         onUpdateApp={vi.fn()}
@@ -271,7 +270,6 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
         onSelectSomeday={vi.fn()}
         onSelectRecurring={vi.fn()}
         onSelectSearch={vi.fn()}
-        onNewTask={vi.fn()}
         onSignIn={onSignIn}
         onOpenShortcuts={vi.fn()}
         onUpdateApp={vi.fn()}
@@ -406,7 +404,6 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
         onSelectSomeday={vi.fn()}
         onSelectRecurring={vi.fn()}
         onSelectSearch={vi.fn()}
-        onNewTask={vi.fn()}
         onOpenShortcuts={vi.fn()}
         onUpdateApp={vi.fn()}
         onOpenSettings={vi.fn()}
@@ -425,22 +422,20 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
     expect(sidebarBrand?.className).toContain('text-[20px]');
     expect(sidebarView.container.textContent).not.toMatch(/^TTempo/);
 
-    const newTaskBtn = sidebarView.container.querySelector<HTMLButtonElement>('button[aria-label="New task"]');
-    expect(newTaskBtn?.className).toContain('text-[16px]');
+    expect(sidebarView.container.querySelector('button[aria-label="New task"]')).toBeNull();
     const sidebarCalendarBtn = Array.from(sidebarView.container.querySelectorAll('button')).find((b) =>
       b.textContent?.includes('Calendar')
     );
     expect(sidebarCalendarBtn?.className).toContain('text-[16px]');
     const sidebarKbds = Array.from(sidebarView.container.querySelectorAll('kbd'));
-    expect(sidebarKbds.map((k) => k.textContent?.trim())).toEqual(['N', '1', '2', '3', '4', '5', '/', '?']);
+    expect(sidebarKbds.map((k) => k.textContent?.trim())).toEqual(['1', '2', '3', '4', '5', '/', '?']);
     for (const kbd of sidebarKbds) {
       expect(kbd.className).toContain('text-[13px]');
       expect(kbd.className).toContain('kbd-key');
       expect(kbd.getAttribute('aria-hidden')).toBe('true');
     }
-    expect(sidebarKbds[0].className).toContain('kbd-key-accent');
-    expect(sidebarKbds[2].className).toContain('kbd-key-active');
-    for (const inactiveKbd of [sidebarKbds[1], ...sidebarKbds.slice(3)]) {
+    expect(sidebarKbds[1].className).toContain('kbd-key-active');
+    for (const inactiveKbd of [sidebarKbds[0], ...sidebarKbds.slice(2)]) {
       expect(inactiveKbd.className).not.toContain('kbd-key-active');
     }
 
@@ -685,7 +680,6 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
         onSelectSomeday={vi.fn()}
         onSelectRecurring={vi.fn()}
         onSelectSearch={vi.fn()}
-        onNewTask={vi.fn()}
         onOpenShortcuts={vi.fn()}
         onSyncNow={onSidebarSync}
         onUpdateApp={vi.fn()}
@@ -723,7 +717,6 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
         onSelectSomeday={vi.fn()}
         onSelectRecurring={vi.fn()}
         onSelectSearch={vi.fn()}
-        onNewTask={vi.fn()}
         onOpenShortcuts={vi.fn()}
         onSyncNow={onSidebarSync}
         onUpdateApp={vi.fn()}
@@ -757,7 +750,6 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
         onSelectSomeday={vi.fn()}
         onSelectRecurring={vi.fn()}
         onSelectSearch={vi.fn()}
-        onNewTask={vi.fn()}
         onOpenShortcuts={vi.fn()}
         onSyncNow={onSidebarSync}
         onUpdateApp={vi.fn()}
@@ -781,7 +773,6 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
         onSelectSomeday={vi.fn()}
         onSelectRecurring={vi.fn()}
         onSelectSearch={vi.fn()}
-        onNewTask={vi.fn()}
         onOpenShortcuts={vi.fn()}
         onSyncNow={onSidebarSync}
         onUpdateApp={vi.fn()}
@@ -805,7 +796,6 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
         onSelectSomeday={vi.fn()}
         onSelectRecurring={vi.fn()}
         onSelectSearch={vi.fn()}
-        onNewTask={vi.fn()}
         onOpenShortcuts={vi.fn()}
         onSyncNow={onSidebarSync}
         onUpdateApp={vi.fn()}
@@ -830,7 +820,6 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
         onSelectSomeday={vi.fn()}
         onSelectRecurring={vi.fn()}
         onSelectSearch={vi.fn()}
-        onNewTask={vi.fn()}
         onOpenShortcuts={vi.fn()}
         onSyncNow={onSidebarSync}
         onUpdateApp={vi.fn()}

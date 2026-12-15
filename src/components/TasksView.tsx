@@ -310,7 +310,7 @@ export function SoonView({
   return (
     <div
       data-task-scroll-container="true"
-      className="flex-1 overflow-y-auto overscroll-y-contain scroll-stable min-h-0 px-3 sm:px-5 pt-2 pb-20 desktop:pb-6"
+      className="flex-1 overflow-y-auto overscroll-y-contain scroll-stable min-h-0 px-3 sm:px-5 pt-2 pb-20"
       data-testid="soon-view"
     >
       {oneTimeTasks.length === 0 ? (
@@ -458,7 +458,7 @@ export function TasksOffCalendarView({
       >
         <div
           data-task-scroll-container="true"
-          className="min-h-0 overflow-y-auto overscroll-y-contain scroll-stable px-3 sm:px-4 pt-2 pb-20 desktop:pb-6 space-y-2"
+          className="min-h-0 overflow-y-auto overscroll-y-contain scroll-stable px-3 sm:px-4 pt-2 pb-20 space-y-2"
         >
           {renderOverdueSection()}
           {periodicSection}
@@ -467,7 +467,7 @@ export function TasksOffCalendarView({
 
         <div
           data-task-scroll-container="true"
-          className="min-h-0 overflow-y-auto overscroll-y-contain scroll-stable px-3 sm:px-4 pt-2 pb-20 desktop:pb-6"
+          className="min-h-0 overflow-y-auto overscroll-y-contain scroll-stable px-3 sm:px-4 pt-2 pb-20"
         >
           {soonSection}
         </div>
@@ -478,7 +478,7 @@ export function TasksOffCalendarView({
   return (
     <div
       data-task-scroll-container="true"
-      className="flex-1 overflow-y-auto overscroll-y-contain scroll-stable min-h-0 px-3 sm:px-4 pt-2 pb-20 desktop:pb-6 space-y-2"
+      className="flex-1 overflow-y-auto overscroll-y-contain scroll-stable min-h-0 px-3 sm:px-4 pt-2 pb-20 space-y-2"
       data-testid="tasks-off-calendar-view"
       data-layout="stacked"
     >

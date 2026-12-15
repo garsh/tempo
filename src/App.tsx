@@ -1680,7 +1680,7 @@ export function App() {
     </button>
   );
 
-  const renderDesktopSelectedDayPane = (className: string) => {
+  const renderDesktopSelectedDayPane = (className: string, includeOverflow = true) => {
     const selectedSubtitle = calSelectedDate ? formatSelectedDaySubtitle(calSelectedDate) : null;
     return (
     <section
@@ -1698,14 +1698,14 @@ export function App() {
             </span>
           )}
         </div>
-        {renderDesktopOverflowButton()}
+        {includeOverflow && renderDesktopOverflowButton()}
       </div>
 
       {calSelectedDate && (
         <div
           ref={calScrollRef}
           data-task-scroll-container="true"
-          className="flex-1 overflow-y-auto overscroll-y-contain scroll-stable min-h-0 px-4 pt-2 pb-6"
+          className="flex-1 overflow-y-auto overscroll-y-contain scroll-stable min-h-0 px-4 pt-2 pb-20"
         >
           <div className={isThreePaneDashboard ? 'space-y-2' : 'max-w-3xl mx-auto w-full space-y-2'}>
             {renderSelectedDayListContent(calSelectedDate)}
@@ -1815,7 +1815,6 @@ export function App() {
           onSelectSomeday={() => selectMainView('someday')}
           onSelectRecurring={() => selectMainView('recurring')}
           onSelectSearch={openSearch}
-          onNewTask={() => openCapture()}
           onSignIn={() => openSettings('account')}
           onOpenShortcuts={() => setShowShortcutsHelp(true)}
           onUnsnoozeAll={handleUnsnoozeAll}
@@ -1960,13 +1959,14 @@ export function App() {
                       className="flex-1 flex min-w-0 min-h-0 overflow-hidden"
                     >
                       {renderDesktopCalendarMonthPane('w-[360px] 2xl:w-[380px]')}
-                      {renderDesktopSelectedDayPane('border-r border-line')}
+                      {renderDesktopSelectedDayPane('border-r border-line', false)}
                       <section
                         aria-label="Soon tasks"
                         className="flex-1 min-w-0 flex flex-col min-h-0 bg-canvas/50 dark:bg-canvas/60"
                       >
-                        <div className="shrink-0 h-14 px-4 border-b border-line flex items-center">
+                        <div className="shrink-0 h-14 px-4 border-b border-line flex items-center justify-between gap-2">
                           <h2 className="text-[16px] font-bold text-ink min-w-0">Soon</h2>
+                          {renderDesktopOverflowButton()}
                         </div>
                         {renderPureSoonList(false)}
                       </section>
@@ -2094,18 +2094,19 @@ export function App() {
         onDismiss={() => dismissAuthPrompt?.()}
       />
 
-      {/* FAB (Portrait, Compact Landscape, Medium Split) */}
-      {!layout.isDesktop && (
+      {/* FAB (all layouts; hidden on desktop while the right-hand task drawer is open) */}
+      {!(layout.isDesktop && isTaskModalOpen) && (
         <button
           type="button"
           onClick={() => openCapture()}
-          className="fixed z-40 w-14 h-14 compact-landscape:w-12 compact-landscape:h-12 rounded-full bg-accent hover:bg-accent-hover text-white flex items-center justify-center shadow-[0_6px_18px_rgba(71,114,250,0.35)] cursor-pointer hover:scale-105 active:scale-95 transition-all"
+          className="fixed z-40 w-14 h-14 compact-landscape:w-12 compact-landscape:h-12 rounded-full bg-accent hover:bg-accent-hover text-white flex items-center justify-center shadow-[0_6px_18px_rgba(71,114,250,0.35)] cursor-pointer hover:scale-105 active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
           style={{
             bottom: 'calc(16px + env(safe-area-inset-bottom))',
             right: 'max(20px, env(safe-area-inset-right))',
           }}
-          title="Add task"
+          title={layout.isDesktop ? 'Add task (N)' : 'Add task'}
           aria-label="Add task"
+          aria-keyshortcuts="n"
         >
           <Plus className="w-7 h-7 compact-landscape:w-6 compact-landscape:h-6" strokeWidth={2.25} />
         </button>

@@ -408,7 +408,7 @@ describe('SomedayTasksView, TaskCard Someday actions & App integration', () => {
 
     // Open New Task on Soon -> defaults to Soon
     act(() => {
-      sidebar.querySelector<HTMLButtonElement>('button[aria-label="New task"]')!.click();
+      view.container.querySelector<HTMLButtonElement>('button[aria-label="Add task"]')!.click();
     });
     expect(
       view.container.querySelector('[data-testid="quick-add-sheet"] button[aria-label="Date"]')?.textContent
@@ -427,7 +427,7 @@ describe('SomedayTasksView, TaskCard Someday actions & App integration', () => {
 
     // Open New Task on Someday -> defaults to Someday, saves Someday task
     act(() => {
-      sidebar.querySelector<HTMLButtonElement>('button[aria-label="New task"]')!.click();
+      view.container.querySelector<HTMLButtonElement>('button[aria-label="Add task"]')!.click();
     });
     expect(
       view.container.querySelector('[data-testid="quick-add-sheet"] button[aria-label="Date"]')?.textContent

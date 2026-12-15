@@ -357,7 +357,6 @@ describe('Snooze UI Components', () => {
           onSelectSomeday={vi.fn()}
           onSelectRecurring={vi.fn()}
           onSelectSearch={vi.fn()}
-          onNewTask={vi.fn()}
           onOpenShortcuts={vi.fn()}
           onUnsnoozeAll={onUnsnoozeAll}
           onSyncNow={vi.fn()}

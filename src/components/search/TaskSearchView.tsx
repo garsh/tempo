@@ -323,7 +323,7 @@ export function TaskSearchView({
 
       <div className="flex-1 flex min-h-0 relative">
         <main className="flex-1 min-w-0 flex flex-col min-h-0 bg-canvas desktop:bg-surface">
-          <div className="flex-1 overflow-y-auto overscroll-y-contain scroll-stable min-h-0 px-3 sm:px-5 pt-2 pb-20 desktop:pb-6">
+          <div className="flex-1 overflow-y-auto overscroll-y-contain scroll-stable min-h-0 px-3 sm:px-5 pt-2 pb-20">
             <div className="max-w-3xl mx-auto w-full space-y-2" data-testid="search-results">
               {!hasQuery && !trimmedDeferred ? (
                 <p className="text-sm text-muted px-4 py-10 text-center">
