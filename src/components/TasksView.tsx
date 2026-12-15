@@ -3,18 +3,8 @@ import { TaskCard } from './TaskCard';
 import { ReorderableTaskList } from './ReorderableTaskList';
 import { TaskGroupHeader } from './shell/TaskGroupHeader';
 
-export interface OffCalendarTaskSectionsProps {
-  periodicTasks: Task[];
-  oneTimeTasks: Task[];
-  showDetails: boolean;
-  collapsedGroups: Record<string, boolean>;
-  periodicGroupId?: string;
-  oneTimeGroupId?: string;
+export interface TaskCardActionCallbacks {
   selectedTaskId?: string | null;
-  surfaceClassName?: string;
-  onToggleGroup: (id: string) => void;
-  onReorderOneTime: (orderedIds: string[]) => void;
-  onDragActiveChange?: (active: boolean) => void;
   onSelect: (task: Task) => void;
   onComplete: (id: string, dateStr?: string) => void;
   onUncomplete?: (id: string, dateStr?: string) => void;
@@ -23,11 +13,49 @@ export interface OffCalendarTaskSectionsProps {
   onRequestChangeDate?: (task: Task, anchorRect?: DOMRect) => void;
   onRequestLogDate?: (task: Task, anchorRect?: DOMRect) => void;
   onRequestSnooze?: (task: Task, anchorRect?: DOMRect) => void;
+  onRequestSkipOccurrence?: (task: Task) => void;
   onRequestDelete?: (task: Task) => void;
 }
 
-interface TasksViewProps extends Omit<OffCalendarTaskSectionsProps, 'periodicGroupId' | 'oneTimeGroupId'> {
+export interface PeriodicTasksSectionProps extends TaskCardActionCallbacks {
+  periodicTasks: Task[];
+  showDetails: boolean;
+  collapsed: boolean;
+  surfaceClassName?: string;
+  onToggle: () => void;
+}
+
+export interface SoonTasksSectionProps extends TaskCardActionCallbacks {
+  oneTimeTasks: Task[];
+  showDetails: boolean;
+  collapsed: boolean;
+  surfaceClassName?: string;
+  onToggle: () => void;
+  onReorderOneTime: (orderedIds: string[]) => void;
+  onDragActiveChange?: (active: boolean) => void;
+}
+
+export interface SoonViewProps extends TaskCardActionCallbacks {
+  oneTimeTasks: Task[];
+  showDetails: boolean;
+  centered?: boolean;
+  onReorderOneTime: (orderedIds: string[]) => void;
+  onDragActiveChange?: (active: boolean) => void;
+}
+
+export interface TasksOffCalendarViewProps extends TaskCardActionCallbacks {
+  overdueTasks: Task[];
+  periodicTasks: Task[];
+  oneTimeTasks: Task[];
+  completedTasks: Task[];
+  todayDateStr: string;
+  showDetails: boolean;
+  collapsedGroups: Record<string, boolean>;
   layoutMode?: 'stacked' | 'two-column';
+  surfaceClassName?: string;
+  onToggleGroup: (id: string) => void;
+  onReorderOneTime: (orderedIds: string[]) => void;
+  onDragActiveChange?: (active: boolean) => void;
 }
 
 function renderPeriodicTasks({
@@ -43,7 +71,7 @@ function renderPeriodicTasks({
   onRequestSnooze,
   onRequestDelete,
 }: Pick<
-  OffCalendarTaskSectionsProps,
+  PeriodicTasksSectionProps,
   | 'periodicTasks'
   | 'selectedTaskId'
   | 'showDetails'
@@ -88,7 +116,7 @@ function renderOneTimeTasks({
   onRequestChangeDate,
   onRequestDelete,
 }: Pick<
-  OffCalendarTaskSectionsProps,
+  SoonTasksSectionProps,
   | 'oneTimeTasks'
   | 'selectedTaskId'
   | 'showDetails'
@@ -128,21 +156,11 @@ function renderOneTimeTasks({
   );
 }
 
-/**
- * Collapsible Recurring and One-Time sections shared by the Soon view and the calendar's Soon column.
- */
-export function OffCalendarTaskSections({
-  periodicTasks,
-  oneTimeTasks,
-  showDetails,
-  collapsedGroups,
-  periodicGroupId = 'tasks-periodic',
-  oneTimeGroupId = 'tasks-onetime',
+function renderDateAnchoredRows({
+  tasks,
   selectedTaskId = null,
-  surfaceClassName,
-  onToggleGroup,
-  onReorderOneTime,
-  onDragActiveChange,
+  showDetails,
+  occurrenceDateStr,
   onSelect,
   onComplete,
   onUncomplete,
@@ -151,74 +169,184 @@ export function OffCalendarTaskSections({
   onRequestChangeDate,
   onRequestLogDate,
   onRequestSnooze,
+  onRequestSkipOccurrence,
   onRequestDelete,
-}: OffCalendarTaskSectionsProps) {
-  return (
-    <>
-      {periodicTasks.length > 0 && (
-        <section aria-label="Recurring">
-          <TaskGroupHeader
-            label="Recurring"
-            collapsed={!!collapsedGroups[periodicGroupId]}
-            onToggle={() => onToggleGroup(periodicGroupId)}
-            sticky={false}
-            bgClassName={surfaceClassName}
-          />
-          {!collapsedGroups[periodicGroupId] &&
-            renderPeriodicTasks({
-              periodicTasks,
-              selectedTaskId,
-              showDetails,
-              onSelect,
-              onComplete,
-              onUncomplete,
-              onEdit,
-              onDelete,
-              onRequestLogDate,
-              onRequestSnooze,
-              onRequestDelete,
-            })}
-        </section>
-      )}
+}: TaskCardActionCallbacks & {
+  tasks: Task[];
+  showDetails: boolean;
+  occurrenceDateStr?: string;
+}) {
+  return tasks.map((t) => (
+    <TaskCard
+      key={`${t.id}-${t.dueAt ?? ''}`}
+      task={t}
+      selected={selectedTaskId === t.id}
+      showDetails={showDetails}
+      occurrenceDateStr={occurrenceDateStr}
+      onSelect={onSelect}
+      onComplete={onComplete}
+      onUncomplete={onUncomplete}
+      onEdit={onEdit}
+      onDelete={onDelete}
+      onRequestChangeDate={onRequestChangeDate}
+      onRequestLogDate={onRequestLogDate}
+      onRequestSnooze={onRequestSnooze}
+      onRequestSkipOccurrence={onRequestSkipOccurrence}
+      onRequestDelete={onRequestDelete}
+    />
+  ));
+}
 
-      {oneTimeTasks.length > 0 && (
-        <section aria-label="One-Time">
-          <TaskGroupHeader
-            label="One-Time"
-            collapsed={!!collapsedGroups[oneTimeGroupId]}
-            onToggle={() => onToggleGroup(oneTimeGroupId)}
-            sticky={false}
-            bgClassName={surfaceClassName}
-          />
-          {!collapsedGroups[oneTimeGroupId] &&
-            renderOneTimeTasks({
-              oneTimeTasks,
-              selectedTaskId,
-              showDetails,
-              onDragActiveChange,
-              onReorderOneTime,
-              onSelect,
-              onComplete,
-              onUncomplete,
-              onEdit,
-              onDelete,
-              onRequestChangeDate,
-              onRequestDelete,
-            })}
-        </section>
-      )}
-    </>
+/** Collapsible Recurring (open due-window) section used inside the Tasks view. */
+export function PeriodicTasksSection({
+  periodicTasks,
+  showDetails,
+  collapsed,
+  selectedTaskId = null,
+  surfaceClassName,
+  onToggle,
+  onSelect,
+  onComplete,
+  onUncomplete,
+  onEdit,
+  onDelete,
+  onRequestLogDate,
+  onRequestSnooze,
+  onRequestDelete,
+}: PeriodicTasksSectionProps) {
+  if (periodicTasks.length === 0) return null;
+  return (
+    <section aria-label="Recurring">
+      <TaskGroupHeader
+        label="Recurring"
+        collapsed={collapsed}
+        onToggle={onToggle}
+        sticky={false}
+        bgClassName={surfaceClassName}
+      />
+      {!collapsed &&
+        renderPeriodicTasks({
+          periodicTasks,
+          selectedTaskId,
+          showDetails,
+          onSelect,
+          onComplete,
+          onUncomplete,
+          onEdit,
+          onDelete,
+          onRequestLogDate,
+          onRequestSnooze,
+          onRequestDelete,
+        })}
+    </section>
+  );
+}
+
+/** Collapsible Soon (undated one-time) section used inside the Tasks view. */
+export function SoonTasksSection({
+  oneTimeTasks,
+  showDetails,
+  collapsed,
+  selectedTaskId = null,
+  surfaceClassName,
+  onToggle,
+  onReorderOneTime,
+  onDragActiveChange,
+  onSelect,
+  onComplete,
+  onUncomplete,
+  onEdit,
+  onDelete,
+  onRequestChangeDate,
+  onRequestDelete,
+}: SoonTasksSectionProps) {
+  if (oneTimeTasks.length === 0) return null;
+  return (
+    <section aria-label="Soon">
+      <TaskGroupHeader
+        label="Soon"
+        collapsed={collapsed}
+        onToggle={onToggle}
+        sticky={false}
+        bgClassName={surfaceClassName}
+      />
+      {!collapsed &&
+        renderOneTimeTasks({
+          oneTimeTasks,
+          selectedTaskId,
+          showDetails,
+          onDragActiveChange,
+          onReorderOneTime,
+          onSelect,
+          onComplete,
+          onUncomplete,
+          onEdit,
+          onDelete,
+          onRequestChangeDate,
+          onRequestDelete,
+        })}
+    </section>
   );
 }
 
 /**
- * Soon view:
- * 1. Recurring: approximate routines currently inside or past their window (or not done yet).
- * 2. One-Time: undated one-time tasks in manual order.
+ * Pure Soon list: flat, drag-reorderable undated one-time tasks with no section sub-headers.
  */
-export function TasksView({
+export function SoonView({
+  oneTimeTasks,
+  showDetails,
+  centered = true,
+  selectedTaskId = null,
+  onReorderOneTime,
+  onDragActiveChange,
+  onSelect,
+  onComplete,
+  onUncomplete,
+  onEdit,
+  onDelete,
+  onRequestChangeDate,
+  onRequestDelete,
+}: SoonViewProps) {
+  return (
+    <div
+      data-task-scroll-container="true"
+      className="flex-1 overflow-y-auto overscroll-y-contain scroll-stable min-h-0 px-3 sm:px-5 pt-2 pb-20 desktop:pb-6"
+      data-testid="soon-view"
+    >
+      {oneTimeTasks.length === 0 ? (
+        <p className="text-sm text-muted px-4 py-12 text-center">No soon tasks</p>
+      ) : (
+        <div className={centered ? 'max-w-3xl mx-auto w-full' : undefined}>
+          {renderOneTimeTasks({
+            oneTimeTasks,
+            selectedTaskId,
+            showDetails,
+            onDragActiveChange,
+            onReorderOneTime,
+            onSelect,
+            onComplete,
+            onUncomplete,
+            onEdit,
+            onDelete,
+            onRequestChangeDate,
+            onRequestDelete,
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Tasks view layout when Calendar (showDated) is toggled OFF.
+ * Displays enabled sections among Overdue, Recurring, Soon, and Completed (today).
+ */
+export function TasksOffCalendarView({
+  overdueTasks,
   periodicTasks,
   oneTimeTasks,
+  completedTasks,
+  todayDateStr,
   showDetails,
   collapsedGroups,
   layoutMode = 'stacked',
@@ -235,81 +363,114 @@ export function TasksView({
   onRequestChangeDate,
   onRequestLogDate,
   onRequestSnooze,
+  onRequestSkipOccurrence,
   onRequestDelete,
-}: TasksViewProps) {
-  const isEmpty = periodicTasks.length === 0 && oneTimeTasks.length === 0;
-  const useTwoColumns =
-    layoutMode === 'two-column' && periodicTasks.length > 0 && oneTimeTasks.length > 0;
+}: TasksOffCalendarViewProps) {
+  const hasTimedSections =
+    overdueTasks.length > 0 || periodicTasks.length > 0 || completedTasks.length > 0;
+  const isEmpty = !hasTimedSections && oneTimeTasks.length === 0;
+  const useTwoColumns = layoutMode === 'two-column' && hasTimedSections && oneTimeTasks.length > 0;
+
+  const cardCallbacks: TaskCardActionCallbacks = {
+    selectedTaskId,
+    onSelect,
+    onComplete,
+    onUncomplete,
+    onEdit,
+    onDelete,
+    onRequestChangeDate,
+    onRequestLogDate,
+    onRequestSnooze,
+    onRequestSkipOccurrence,
+    onRequestDelete,
+  };
+
+  const renderOverdueSection = () =>
+    overdueTasks.length > 0 ? (
+      <section aria-label="Overdue">
+        <TaskGroupHeader
+          label="Overdue"
+          tone="overdue"
+          collapsed={!!collapsedGroups['cal-overdue']}
+          onToggle={() => onToggleGroup('cal-overdue')}
+          sticky={false}
+          bgClassName={surfaceClassName}
+        />
+        {!collapsedGroups['cal-overdue'] &&
+          renderDateAnchoredRows({
+            tasks: overdueTasks,
+            showDetails,
+            ...cardCallbacks,
+          })}
+      </section>
+    ) : null;
+
+  const renderCompletedSection = () =>
+    completedTasks.length > 0 ? (
+      <section aria-label="Completed">
+        <TaskGroupHeader
+          label="Completed"
+          collapsed={!!collapsedGroups['cal-completed']}
+          onToggle={() => onToggleGroup('cal-completed')}
+          sticky={false}
+          bgClassName={surfaceClassName}
+        />
+        {!collapsedGroups['cal-completed'] &&
+          renderDateAnchoredRows({
+            tasks: completedTasks,
+            showDetails,
+            occurrenceDateStr: todayDateStr,
+            ...cardCallbacks,
+          })}
+      </section>
+    ) : null;
+
+  const periodicSection = (
+    <PeriodicTasksSection
+      periodicTasks={periodicTasks}
+      showDetails={showDetails}
+      collapsed={!!collapsedGroups['cal-undated-periodic']}
+      surfaceClassName={surfaceClassName}
+      onToggle={() => onToggleGroup('cal-undated-periodic')}
+      {...cardCallbacks}
+    />
+  );
+
+  const soonSection = (
+    <SoonTasksSection
+      oneTimeTasks={oneTimeTasks}
+      showDetails={showDetails}
+      collapsed={!!collapsedGroups['cal-undated-onetime']}
+      surfaceClassName={surfaceClassName}
+      onToggle={() => onToggleGroup('cal-undated-onetime')}
+      onReorderOneTime={onReorderOneTime}
+      onDragActiveChange={onDragActiveChange}
+      {...cardCallbacks}
+    />
+  );
 
   if (useTwoColumns) {
     return (
       <div
         className="flex-1 min-h-0 overflow-hidden grid grid-cols-2 divide-x divide-line max-w-6xl mx-auto w-full"
-        data-testid="tasks-view"
+        data-testid="tasks-off-calendar-view"
         data-layout="two-column"
       >
-        <section aria-label="Recurring" className="min-h-0 flex flex-col overflow-hidden">
-          <div className="shrink-0 px-3 sm:px-4 pt-2">
-            <TaskGroupHeader
-              label="Recurring"
-              collapsed={!!collapsedGroups['tasks-periodic']}
-              onToggle={() => onToggleGroup('tasks-periodic')}
-              sticky={false}
-              bgClassName={surfaceClassName}
-            />
-          </div>
-          <div
-            data-task-scroll-container="true"
-            className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain scroll-stable px-3 sm:px-4 pb-20 desktop:pb-6"
-          >
-            {!collapsedGroups['tasks-periodic'] &&
-              renderPeriodicTasks({
-                periodicTasks,
-                selectedTaskId,
-                showDetails,
-                onSelect,
-                onComplete,
-                onUncomplete,
-                onEdit,
-                onDelete,
-                onRequestLogDate,
-                onRequestSnooze,
-                onRequestDelete,
-              })}
-          </div>
-        </section>
+        <div
+          data-task-scroll-container="true"
+          className="min-h-0 overflow-y-auto overscroll-y-contain scroll-stable px-3 sm:px-4 pt-2 pb-20 desktop:pb-6 space-y-2"
+        >
+          {renderOverdueSection()}
+          {periodicSection}
+          {renderCompletedSection()}
+        </div>
 
-        <section aria-label="One-Time" className="min-h-0 flex flex-col overflow-hidden">
-          <div className="shrink-0 px-3 sm:px-4 pt-2">
-            <TaskGroupHeader
-              label="One-Time"
-              collapsed={!!collapsedGroups['tasks-onetime']}
-              onToggle={() => onToggleGroup('tasks-onetime')}
-              sticky={false}
-              bgClassName={surfaceClassName}
-            />
-          </div>
-          <div
-            data-task-scroll-container="true"
-            className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain scroll-stable px-3 sm:px-4 pb-20 desktop:pb-6"
-          >
-            {!collapsedGroups['tasks-onetime'] &&
-              renderOneTimeTasks({
-                oneTimeTasks,
-                selectedTaskId,
-                showDetails,
-                onDragActiveChange,
-                onReorderOneTime,
-                onSelect,
-                onComplete,
-                onUncomplete,
-                onEdit,
-                onDelete,
-                onRequestChangeDate,
-                onRequestDelete,
-              })}
-          </div>
-        </section>
+        <div
+          data-task-scroll-container="true"
+          className="min-h-0 overflow-y-auto overscroll-y-contain scroll-stable px-3 sm:px-4 pt-2 pb-20 desktop:pb-6"
+        >
+          {soonSection}
+        </div>
       </div>
     );
   }
@@ -318,33 +479,17 @@ export function TasksView({
     <div
       data-task-scroll-container="true"
       className="flex-1 overflow-y-auto overscroll-y-contain scroll-stable min-h-0 px-3 sm:px-4 pt-2 pb-20 desktop:pb-6 space-y-2"
-      data-testid="tasks-view"
+      data-testid="tasks-off-calendar-view"
       data-layout="stacked"
     >
       {isEmpty ? (
-        <p className="text-sm text-muted px-4 py-12 text-center">No soon or periodic tasks due</p>
+        <p className="text-sm text-muted px-4 py-12 text-center">No tasks due</p>
       ) : (
         <div className={layoutMode === 'two-column' ? 'max-w-3xl mx-auto w-full space-y-2' : 'space-y-2'}>
-          <OffCalendarTaskSections
-            periodicTasks={periodicTasks}
-            oneTimeTasks={oneTimeTasks}
-            showDetails={showDetails}
-            collapsedGroups={collapsedGroups}
-            selectedTaskId={selectedTaskId}
-            surfaceClassName={surfaceClassName}
-            onToggleGroup={onToggleGroup}
-            onReorderOneTime={onReorderOneTime}
-            onDragActiveChange={onDragActiveChange}
-            onSelect={onSelect}
-            onComplete={onComplete}
-            onUncomplete={onUncomplete}
-            onEdit={onEdit}
-            onDelete={onDelete}
-            onRequestChangeDate={onRequestChangeDate}
-            onRequestLogDate={onRequestLogDate}
-            onRequestSnooze={onRequestSnooze}
-            onRequestDelete={onRequestDelete}
-          />
+          {renderOverdueSection()}
+          {periodicSection}
+          {soonSection}
+          {renderCompletedSection()}
         </div>
       )}
     </div>

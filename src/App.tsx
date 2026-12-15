@@ -113,7 +113,12 @@ import { NavigationDrawer, NavMenuButton } from './components/shell/NavigationDr
 import { getSyncAttention } from './components/shell/syncAttention';
 import { OverflowMenu } from './components/menu/OverflowMenu';
 import { TaskSearchView } from './components/search/TaskSearchView';
-import { OffCalendarTaskSections, TasksView } from './components/TasksView';
+import {
+  PeriodicTasksSection,
+  SoonTasksSection,
+  SoonView,
+  TasksOffCalendarView,
+} from './components/TasksView';
 import { SomedayTasksView } from './components/SomedayTasksView';
 import { RecurringTasksView } from './components/RecurringTasksView';
 import { triggerAppUpdate } from './components/triggerAppUpdate';
@@ -135,6 +140,10 @@ interface PendingRecurringMove {
   title: string;
   notes?: string;
   textChanged: boolean;
+}
+
+function isWindowProgressOverdue(progress: WindowProgress | null | undefined): boolean {
+  return progress?.stage === 'at_or_past_max' && (progress.daysUntilMax ?? 0) < 0;
 }
 
 export function App() {
@@ -192,12 +201,24 @@ export function App() {
   }, [todayKey, calYear, calMonth]);
 
   const effectiveExpanded = layout.isSplit ? true : calExpanded;
-  const calendarRowHeight = layout.isCompactLandscape ? 32 : layout.isDesktop ? 42 : undefined;
+  const hasCalendarGrid =
+    activeView === 'calendar' || (activeView === 'tasks' && prefs.showDated);
   const isThreePaneDashboard =
-    layout.isWideDesktop &&
-    activeView === 'calendar' &&
+    layout.isThreePane &&
+    activeView === 'tasks' &&
     !isSearchOpen &&
+    prefs.showDated &&
     prefs.showUndated;
+  const isSpaciousDesktopCalendar = layout.isDesktop && !isThreePaneDashboard;
+  const calendarRowHeight = layout.isCompactLandscape
+    ? 32
+    : isSpaciousDesktopCalendar
+      ? layout.isWideDesktop
+        ? 56
+        : 48
+      : layout.isDesktop
+        ? 42
+        : undefined;
   const selectedTaskId = layout.isDesktop && isTaskModalOpen ? (editingTask?.id ?? null) : null;
 
   if (layout.isDesktop && isNavDrawerOpen) setIsNavDrawerOpen(false);
@@ -281,7 +302,7 @@ export function App() {
     monthViewRef,
     calExpanded,
     setCalExpanded,
-    active: !layout.isSplit && activeView === 'calendar' && !isSearchOpen,
+    active: !layout.isSplit && hasCalendarGrid && !isSearchOpen,
   });
 
   const [settingsPage, setSettingsPage] = useState<SettingsPageId>('root');
@@ -384,9 +405,8 @@ export function App() {
     return sortTasksForDailyView(completedTasksOnDate(activeTasks, calSelectedDate));
   }, [calSelectedDate, activeTasks, prefs.hideCompleted]);
 
-  const calOverdueTasks = useMemo(() => {
+  const todayDatedOverdueTasks = useMemo(() => {
     if (!prefs.showOverdue) return [];
-    if (calSelectedDate !== todayKey) return [];
     const overdue: Task[] = [];
     for (const t of activeTasks) {
       if (t.deletedAt || isCompleted(t)) continue;
@@ -399,14 +419,32 @@ export function App() {
         overdue.push(t);
       }
     }
-    const displayedKeys = new Set(displayedTasks.map((t) => `${t.id}:${t.dueAt || ''}`));
+    const displayedKeys =
+      calSelectedDate === todayKey
+        ? new Set(displayedTasks.map((t) => `${t.id}:${t.dueAt || ''}`))
+        : null;
     return sortTasksForDailyView(
-      overdue.filter((t) => !displayedKeys.has(`${t.id}:${t.dueAt || ''}`))
+      displayedKeys
+        ? overdue.filter((t) => !displayedKeys.has(`${t.id}:${t.dueAt || ''}`))
+        : overdue
     );
   }, [prefs.showOverdue, calSelectedDate, activeTasks, displayedTasks, todayDate, todayKey]);
 
-  const { visiblePeriodicTasks, undatedOneTimeTasks, somedayTasks } = useMemo(() => {
+  const calOverdueTasks = useMemo(() => {
+    if (calSelectedDate !== todayKey) return [];
+    return todayDatedOverdueTasks;
+  }, [calSelectedDate, todayKey, todayDatedOverdueTasks]);
+
+  const {
+    visiblePeriodicTasks,
+    overduePeriodicTasks,
+    nonOverduePeriodicTasks,
+    undatedOneTimeTasks,
+    somedayTasks,
+  } = useMemo(() => {
     const periodic: Task[] = [];
+    const overduePeriodic: Task[] = [];
+    const nonOverduePeriodic: Task[] = [];
     const progressById = new Map<string, WindowProgress | null>();
     const oneTime: Task[] = [];
     const someday: Task[] = [];
@@ -418,6 +456,11 @@ export function App() {
         if (prog?.visibleInTasks) {
           periodic.push(t);
           progressById.set(t.id, prog);
+          if (isWindowProgressOverdue(prog)) {
+            overduePeriodic.push(t);
+          } else {
+            nonOverduePeriodic.push(t);
+          }
         }
       } else if (isSomedayTask(t) && !isCompleted(t)) {
         someday.push(t);
@@ -428,10 +471,45 @@ export function App() {
 
     return {
       visiblePeriodicTasks: sortWindowTasks(periodic, todayDate, progressById),
+      overduePeriodicTasks: sortWindowTasks(overduePeriodic, todayDate, progressById),
+      nonOverduePeriodicTasks: sortWindowTasks(nonOverduePeriodic, todayDate, progressById),
       undatedOneTimeTasks: sortUndatedOneTimeTasks(oneTime),
       somedayTasks: sortUndatedOneTimeTasks(someday),
     };
   }, [activeTasks, todayDate]);
+
+  const todayCompletedTasks = useMemo(() => {
+    if (prefs.hideCompleted) return [];
+    if (calSelectedDate === todayKey) return calCompletedTasks;
+    return sortTasksForDailyView(completedTasksOnDate(activeTasks, todayKey));
+  }, [prefs.hideCompleted, calSelectedDate, todayKey, calCompletedTasks, activeTasks]);
+
+  const tasksIsOnSelectedToday = !prefs.showDated || calSelectedDate === todayKey;
+  const tasksOverdueTasks = useMemo(() => {
+    if (!prefs.showOverdue || !tasksIsOnSelectedToday) return [];
+    return [...todayDatedOverdueTasks, ...overduePeriodicTasks];
+  }, [prefs.showOverdue, tasksIsOnSelectedToday, todayDatedOverdueTasks, overduePeriodicTasks]);
+
+  const tasksRecurringTasks = useMemo(() => {
+    if (!prefs.showRecurring || !tasksIsOnSelectedToday) return [];
+    return prefs.showOverdue ? nonOverduePeriodicTasks : visiblePeriodicTasks;
+  }, [
+    prefs.showRecurring,
+    tasksIsOnSelectedToday,
+    prefs.showOverdue,
+    nonOverduePeriodicTasks,
+    visiblePeriodicTasks,
+  ]);
+
+  const tasksSoonTasks = useMemo(() => {
+    if (!prefs.showUndated) return [];
+    return undatedOneTimeTasks;
+  }, [prefs.showUndated, undatedOneTimeTasks]);
+
+  const tasksCompletedTasks = useMemo(() => {
+    if (prefs.hideCompleted) return [];
+    return prefs.showDated ? calCompletedTasks : todayCompletedTasks;
+  }, [prefs.hideCompleted, prefs.showDated, calCompletedTasks, todayCompletedTasks]);
 
   const snoozedCount = useMemo(() => {
     let count = 0;
@@ -471,7 +549,7 @@ export function App() {
       savedCalScrollTopRef.current = null;
       restoreNavFocusRef.current = false;
       setIsSearchOpen(false);
-      setActiveView('calendar');
+      setActiveView((prev) => (prev === 'tasks' && prefs.showDated ? 'tasks' : 'calendar'));
       setSearchQuery('');
       if (expandCompleted) {
         if (prefs.hideCompleted) {
@@ -486,7 +564,7 @@ export function App() {
         applyCalendarTarget({ year: y, monthIndex: m - 1, dateStr });
       }
     },
-    [applyCalendarTarget, prefs.hideCompleted, updatePrefs]
+    [applyCalendarTarget, prefs.hideCompleted, prefs.showDated, updatePrefs]
   );
 
   useLayoutEffect(() => {
@@ -739,15 +817,16 @@ export function App() {
     if (isCreating && prefs.newTaskPosition === 'bottom' && saved?.id) {
       if (isUndatedOneTime(saved)) {
         setCollapsedGroups((prev) =>
-          prev['tasks-onetime'] || prev['cal-undated-onetime']
-            ? { ...prev, 'tasks-onetime': false, 'cal-undated-onetime': false }
+          prev['cal-undated-onetime']
+            ? { ...prev, 'cal-undated-onetime': false }
             : prev
         );
       } else if (isWindowPeriodic(saved)) {
+        const isSavedOverdue = isWindowProgressOverdue(getWindowProgress(saved, todayDate));
+        const targetGroup =
+          isSavedOverdue && prefs.showOverdue ? 'cal-overdue' : 'cal-undated-periodic';
         setCollapsedGroups((prev) =>
-          prev['tasks-periodic'] || prev['cal-undated-periodic']
-            ? { ...prev, 'tasks-periodic': false, 'cal-undated-periodic': false }
-            : prev
+          prev[targetGroup] ? { ...prev, [targetGroup]: false } : prev
         );
       } else if (saved.dueAt && getDueDatePart(saved.dueAt) < todayKey) {
         setCollapsedGroups((prev) =>
@@ -778,6 +857,7 @@ export function App() {
     allTasks,
     activeView,
     prefs.showDated,
+    prefs.showRecurring,
     prefs.showUndated,
     isSearchOpen,
     calSelectedDate,
@@ -1159,6 +1239,12 @@ export function App() {
     {
       onCapture: !hasBlockingModal ? () => openCapture() : undefined,
       onSearch: canOpenSearch ? openSearch : undefined,
+      onViewTasks: canUseNavShortcuts
+        ? () => {
+            setOverflowAnchor(null);
+            setActiveView('tasks');
+          }
+        : undefined,
       onViewCalendar: canUseNavShortcuts
         ? () => {
             setOverflowAnchor(null);
@@ -1186,16 +1272,18 @@ export function App() {
       onToday: canUseNavShortcuts
         ? () => {
             setOverflowAnchor(null);
-            setActiveView('calendar');
+            if (!hasCalendarGrid) {
+              setActiveView('calendar');
+            }
             handleJumpToToday();
           }
         : undefined,
       onPrevPeriod:
-        canUseNavShortcuts && activeView === 'calendar'
+        canUseNavShortcuts && hasCalendarGrid
           ? () => handleStepCalendar(-1)
           : undefined,
       onNextPeriod:
-        canUseNavShortcuts && activeView === 'calendar'
+        canUseNavShortcuts && hasCalendarGrid
           ? () => handleStepCalendar(1)
           : undefined,
       onEscape: () => {
@@ -1401,7 +1489,7 @@ export function App() {
         aria-label="Choose month and year"
         aria-expanded={isMonthYearPickerOpen}
         title="Choose month and year"
-        className="shrink-0 w-8 h-8 sm:w-9 sm:h-9 compact-landscape:w-7 compact-landscape:h-7 flex items-center justify-center rounded-lg text-secondary hover:text-ink hover:bg-sidebar transition-colors cursor-pointer"
+        className="shrink-0 w-8 h-8 sm:w-9 sm:h-9 compact-landscape:w-7 compact-landscape:h-7 desktop:w-7 desktop:h-7 flex items-center justify-center rounded-lg text-secondary hover:text-ink hover:bg-sidebar transition-colors cursor-pointer"
       >
         <ChevronDown
           className={`w-4 h-4 transition-transform duration-200 ${
@@ -1413,22 +1501,28 @@ export function App() {
     </div>
   );
 
-  const renderSelectedDayListContent = (selectedDate: string) => {
-    const showInlineUndated = !isThreePaneDashboard && prefs.showUndated;
-    const hasInlineUndatedTasks =
-      showInlineUndated && (visiblePeriodicTasks.length > 0 || undatedOneTimeTasks.length > 0);
+  const renderSelectedDayListContent = (
+    selectedDate: string,
+    mode: 'tasks' | 'calendar' = activeView === 'tasks' ? 'tasks' : 'calendar',
+  ) => {
+    const overdueList = mode === 'tasks' ? tasksOverdueTasks : calOverdueTasks;
+    const recurringList = mode === 'tasks' ? tasksRecurringTasks : [];
+    const inlineSoonList = mode === 'tasks' && !isThreePaneDashboard ? tasksSoonTasks : [];
+    const hasRecurring = recurringList.length > 0;
+    const hasInlineSoon = inlineSoonList.length > 0;
 
     if (
       displayedTasks.length === 0 &&
       calCompletedTasks.length === 0 &&
-      calOverdueTasks.length === 0 &&
-      !hasInlineUndatedTasks
+      overdueList.length === 0 &&
+      !hasRecurring &&
+      !hasInlineSoon
     ) {
       return <p className="text-sm text-muted px-4 py-6 text-center">No tasks this day</p>;
     }
     return (
       <>
-        {calOverdueTasks.length > 0 && (
+        {overdueList.length > 0 && (
           <div>
             <TaskGroupHeader
               label="Overdue"
@@ -1437,10 +1531,10 @@ export function App() {
               onToggle={() => toggleGroup('cal-overdue')}
               sticky={false}
             />
-            {!collapsedGroups['cal-overdue'] && renderTaskRows(calOverdueTasks)}
+            {!collapsedGroups['cal-overdue'] && renderTaskRows(overdueList)}
           </div>
         )}
-        {(displayedTasks.length > 0 || calOverdueTasks.length > 0 || hasInlineUndatedTasks) && (
+        {(displayedTasks.length > 0 || overdueList.length > 0 || hasRecurring || hasInlineSoon) && (
           <div>
             <TaskGroupHeader
               label={formatCalendarDayHeading(selectedDate)}
@@ -1461,20 +1555,36 @@ export function App() {
               ))}
           </div>
         )}
-        {hasInlineUndatedTasks && (
+        {hasRecurring && (
+          <div data-testid="tasks-day-recurring">
+            <PeriodicTasksSection
+              periodicTasks={recurringList}
+              showDetails={prefs.showDetails}
+              collapsed={!!collapsedGroups['cal-undated-periodic']}
+              selectedTaskId={selectedTaskId}
+              onToggle={() => toggleGroup('cal-undated-periodic')}
+              onSelect={handleEdit}
+              onComplete={handleComplete}
+              onUncomplete={handleUncomplete}
+              onEdit={handleEdit}
+              onDelete={handleDelete}
+              onRequestLogDate={handleRequestLogDate}
+              onRequestSnooze={handleRequestSnooze}
+              onRequestDelete={setDeleteConfirmTask}
+            />
+          </div>
+        )}
+        {hasInlineSoon && (
           <div
             data-testid="calendar-inline-undated"
             className="pt-2 mt-2 border-t border-line/80 space-y-2"
           >
-            <OffCalendarTaskSections
-              periodicTasks={visiblePeriodicTasks}
-              oneTimeTasks={undatedOneTimeTasks}
+            <SoonTasksSection
+              oneTimeTasks={inlineSoonList}
               showDetails={prefs.showDetails}
-              collapsedGroups={collapsedGroups}
-              periodicGroupId="cal-undated-periodic"
-              oneTimeGroupId="cal-undated-onetime"
+              collapsed={!!collapsedGroups['cal-undated-onetime']}
               selectedTaskId={selectedTaskId}
-              onToggleGroup={toggleGroup}
+              onToggle={() => toggleGroup('cal-undated-onetime')}
               onDragActiveChange={handleDragActiveChange}
               onReorderOneTime={handleReorder}
               onSelect={handleEdit}
@@ -1483,14 +1593,12 @@ export function App() {
               onEdit={handleEdit}
               onDelete={handleDelete}
               onRequestChangeDate={handleRequestChangeDate}
-              onRequestLogDate={handleRequestLogDate}
-              onRequestSnooze={handleRequestSnooze}
               onRequestDelete={setDeleteConfirmTask}
             />
           </div>
         )}
         {calCompletedTasks.length > 0 && (
-          <div className={hasInlineUndatedTasks ? 'pt-2 mt-2 border-t border-line/80' : undefined}>
+          <div className={hasInlineSoon || hasRecurring ? 'pt-2 mt-2 border-t border-line/80' : undefined}>
             <TaskGroupHeader
               label="Completed"
               collapsed={!!collapsedGroups['cal-completed']}
@@ -1516,7 +1624,11 @@ export function App() {
           {renderCalendarNavButtons(false)}
         </div>
       </div>
-      <div className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain px-3 py-3">
+      <div
+        className={`flex-1 min-h-0 overflow-y-auto overscroll-y-contain ${
+          isSpaciousDesktopCalendar ? 'px-4 py-4' : 'px-3 py-3'
+        }`}
+      >
         <CalendarMonthView
           ref={monthViewRef}
           year={calYear}
@@ -1606,6 +1718,7 @@ export function App() {
 
   const resolvedDefaults = resolveNewTaskDefaults({
     activeView,
+    showDated: prefs.showDated,
     showUndated: prefs.showUndated,
     newTaskDefaultDate: prefs.newTaskDefaultDate,
     selectedDateStr: calSelectedDate,
@@ -1635,19 +1748,41 @@ export function App() {
     />
   );
 
-  const renderSoonTaskList = (
-    layoutMode: 'stacked' | 'two-column',
-    surfaceClassName?: string,
-  ) => (
-    <TasksView
-      periodicTasks={visiblePeriodicTasks}
+  const renderSimpleViewHeader = (title: string) =>
+    !layout.isDesktop ? (
+      <header className="shrink-0 flex items-center justify-between gap-1 sm:gap-2 h-14 sm:h-16 compact-landscape:h-12 px-2.5 sm:px-5 bg-canvas border-b border-line text-ink z-20">
+        <div className="flex items-center gap-1 sm:gap-2 min-w-0">
+          {renderNavMenuButton()}
+          <h1 className="px-1 text-[20px] sm:text-[22px] compact-landscape:text-[18px] font-bold tracking-tight text-ink">
+            {title}
+          </h1>
+        </div>
+        <div className="shrink-0 flex items-center gap-0.5 sm:gap-1">
+          {renderMobileOverflowButton()}
+        </div>
+      </header>
+    ) : (
+      <header className="shrink-0 h-14 px-5 border-b border-line bg-surface flex items-center justify-between gap-2 z-20">
+        <h1 className="text-[18px] font-bold tracking-tight text-ink">{title}</h1>
+        {renderDesktopOverflowButton()}
+      </header>
+    );
+
+  const toggleTaskSource = (key: 'showDated' | 'showRecurring' | 'showUndated') => {
+    const enabledCount =
+      Number(prefs.showDated) + Number(prefs.showRecurring) + Number(prefs.showUndated);
+    if (prefs[key] && enabledCount <= 1 && (key !== 'showUndated' || activeView === 'tasks')) {
+      return;
+    }
+    updatePrefs({ [key]: !prefs[key] });
+  };
+
+  const renderPureSoonList = (centered: boolean) => (
+    <SoonView
       oneTimeTasks={undatedOneTimeTasks}
       showDetails={prefs.showDetails}
-      collapsedGroups={collapsedGroups}
-      layoutMode={layoutMode}
+      centered={centered}
       selectedTaskId={selectedTaskId}
-      surfaceClassName={surfaceClassName}
-      onToggleGroup={toggleGroup}
       onDragActiveChange={handleDragActiveChange}
       onReorderOneTime={handleReorder}
       onSelect={handleEdit}
@@ -1656,8 +1791,6 @@ export function App() {
       onEdit={handleEdit}
       onDelete={handleDelete}
       onRequestChangeDate={handleRequestChangeDate}
-      onRequestLogDate={handleRequestLogDate}
-      onRequestSnooze={handleRequestSnooze}
       onRequestDelete={setDeleteConfirmTask}
     />
   );
@@ -1676,6 +1809,7 @@ export function App() {
           syncNeedsAuth={syncNeedsAuth}
           isSignedIn={Boolean(syncStatus.account)}
           snoozedCount={snoozedCount}
+          onSelectTasks={() => selectMainView('tasks')}
           onSelectCalendar={() => selectMainView('calendar')}
           onSelectSoon={() => selectMainView('soon')}
           onSelectSomeday={() => selectMainView('someday')}
@@ -1717,33 +1851,42 @@ export function App() {
             />
           ) : activeView === 'soon' ? (
             <>
-              {!layout.isDesktop ? (
-                <header className="shrink-0 flex items-center justify-between gap-1 sm:gap-2 h-14 sm:h-16 compact-landscape:h-12 px-2.5 sm:px-5 bg-canvas border-b border-line text-ink z-20">
-                  <div className="flex items-center gap-1 sm:gap-2 min-w-0">
-                    {renderNavMenuButton()}
-                    <h1 className="px-1 text-[20px] sm:text-[22px] compact-landscape:text-[18px] font-bold tracking-tight text-ink">
-                      Soon
-                    </h1>
-                  </div>
-                  <div className="shrink-0 flex items-center gap-0.5 sm:gap-1">
-                    {renderMobileOverflowButton()}
-                  </div>
-                </header>
-              ) : (
-                <header className="shrink-0 h-14 px-5 border-b border-line bg-surface flex items-center justify-between gap-2 z-20">
-                  <div className="flex items-baseline gap-2.5 min-w-0">
-                    <h1 className="text-[18px] font-bold tracking-tight text-ink">Soon</h1>
-                    <span className="text-[13px] text-secondary truncate">
-                      Periodic routines &amp; soon tasks
-                    </span>
-                  </div>
-                  {renderDesktopOverflowButton()}
-                </header>
-              )}
-
+              {renderSimpleViewHeader('Soon')}
               <div className="flex-1 flex min-h-0 relative">
                 <main className="flex-1 min-w-0 flex flex-col min-h-0 bg-canvas desktop:bg-surface">
-                  {renderSoonTaskList(layout.isSplit ? 'two-column' : 'stacked')}
+                  {renderPureSoonList(true)}
+                </main>
+              </div>
+            </>
+          ) : activeView === 'tasks' && !prefs.showDated ? (
+            <>
+              {renderSimpleViewHeader('Tasks')}
+              <div className="flex-1 flex min-h-0 relative">
+                <main className="flex-1 min-w-0 flex flex-col min-h-0 bg-canvas desktop:bg-surface">
+                  <TasksOffCalendarView
+                    overdueTasks={tasksOverdueTasks}
+                    periodicTasks={tasksRecurringTasks}
+                    oneTimeTasks={tasksSoonTasks}
+                    completedTasks={tasksCompletedTasks}
+                    todayDateStr={todayKey}
+                    showDetails={prefs.showDetails}
+                    collapsedGroups={collapsedGroups}
+                    layoutMode={layout.isSplit ? 'two-column' : 'stacked'}
+                    selectedTaskId={selectedTaskId}
+                    onToggleGroup={toggleGroup}
+                    onDragActiveChange={handleDragActiveChange}
+                    onReorderOneTime={handleReorder}
+                    onSelect={handleEdit}
+                    onComplete={handleComplete}
+                    onUncomplete={handleUncomplete}
+                    onEdit={handleEdit}
+                    onDelete={handleDelete}
+                    onRequestChangeDate={handleRequestChangeDate}
+                    onRequestLogDate={handleRequestLogDate}
+                    onRequestSnooze={handleRequestSnooze}
+                    onRequestSkipOccurrence={setSkipOccurrenceTask}
+                    onRequestDelete={setDeleteConfirmTask}
+                  />
                 </main>
               </div>
             </>
@@ -1816,7 +1959,7 @@ export function App() {
                       data-testid="calendar-three-pane"
                       className="flex-1 flex min-w-0 min-h-0 overflow-hidden"
                     >
-                      {renderDesktopCalendarMonthPane('w-[304px] min-[1440px]:w-[336px] 2xl:w-[360px]')}
+                      {renderDesktopCalendarMonthPane('w-[360px] 2xl:w-[380px]')}
                       {renderDesktopSelectedDayPane('border-r border-line')}
                       <section
                         aria-label="Soon tasks"
@@ -1825,14 +1968,14 @@ export function App() {
                         <div className="shrink-0 h-14 px-4 border-b border-line flex items-center">
                           <h2 className="text-[16px] font-bold text-ink min-w-0">Soon</h2>
                         </div>
-                        {renderSoonTaskList('stacked', 'bg-transparent')}
+                        {renderPureSoonList(false)}
                       </section>
                     </div>
                   ) : layout.isSplit ? (
                     <div
                       ref={calAreaRef}
                       data-testid="calendar-split-pane"
-                      className="flex-1 min-h-0 overflow-hidden grid grid-cols-[minmax(252px,38%)_minmax(0,1fr)] desktop:grid-cols-[320px_minmax(0,1fr)]"
+                      className="flex-1 min-h-0 overflow-hidden grid grid-cols-[minmax(252px,38%)_minmax(0,1fr)] desktop:grid-cols-[clamp(344px,42%,540px)_minmax(0,1fr)] wide-desktop:grid-cols-[clamp(360px,45%,600px)_minmax(0,1fr)]"
                     >
                       {layout.isDesktop ? (
                         <>
@@ -1994,6 +2137,7 @@ export function App() {
           isSignedIn={Boolean(syncStatus.account)}
           snoozedCount={snoozedCount}
           onClose={() => setIsNavDrawerOpen(false)}
+          onSelectTasks={() => selectMainView('tasks')}
           onSelectCalendar={() => selectMainView('calendar')}
           onSelectSoon={() => selectMainView('soon')}
           onSelectSomeday={() => selectMainView('someday')}
@@ -2029,13 +2173,19 @@ export function App() {
         showDetails={prefs.showDetails}
         hideCompleted={prefs.hideCompleted}
         showOverdue={prefs.showOverdue}
+        showDated={prefs.showDated}
+        showRecurring={prefs.showRecurring}
         showUndated={prefs.showUndated}
-        showCalendarToggles={activeView === 'calendar'}
+        toggleMode={
+          activeView === 'tasks' ? 'tasks' : activeView === 'calendar' ? 'calendar' : 'none'
+        }
         onClose={() => setOverflowAnchor(null)}
         onToggleDetails={() => updatePrefs({ showDetails: !prefs.showDetails })}
         onToggleHideCompleted={() => updatePrefs({ hideCompleted: !prefs.hideCompleted })}
         onToggleShowOverdue={() => updatePrefs({ showOverdue: !prefs.showOverdue })}
-        onToggleShowUndated={() => updatePrefs({ showUndated: !prefs.showUndated })}
+        onToggleShowDated={() => toggleTaskSource('showDated')}
+        onToggleShowRecurring={() => toggleTaskSource('showRecurring')}
+        onToggleShowUndated={() => toggleTaskSource('showUndated')}
         undoLabel={pendingUndo?.message}
         onUndo={pendingUndo ? () => { void handleConsumeUndo(); } : undefined}
       />

@@ -737,6 +737,7 @@ describe('compactSyncData', () => {
         hideCompleted: false,
         showOverdue: true,
         showDated: true,
+        showRecurring: true,
         showUndated: true,
       },
       updatedAt: {
@@ -795,6 +796,7 @@ describe('compactSyncData', () => {
           hideCompleted: false,
           showOverdue: true,
           showDated: true,
+          showRecurring: true,
           showUndated: true,
         },
         updatedAt: {},
@@ -817,6 +819,7 @@ describe('compactSyncData', () => {
           hideCompleted: false,
           showOverdue: true,
           showDated: true,
+          showRecurring: true,
           showUndated: true,
         },
         updatedAt: { theme: 1234 },

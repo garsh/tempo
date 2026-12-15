@@ -23,10 +23,11 @@ import { useTodayKey } from '../hooks/useTodayKey';
 import { TaskCard } from './TaskCard';
 import { SnoozeChoiceMenu } from './menu/SnoozeChoiceMenu';
 
-type RecurringFilter = 'all' | 'fixed' | 'approx' | 'annual' | 'snoozed';
+type RecurringFilter = 'all' | 'due' | 'fixed' | 'approx' | 'annual' | 'snoozed';
 
 const BASE_FILTER_OPTIONS: ReadonlyArray<{ id: Exclude<RecurringFilter, 'snoozed'>; label: string }> = [
   { id: 'all', label: 'All' },
+  { id: 'due', label: 'Due' },
   { id: 'fixed', label: 'Fixed' },
   { id: 'approx', label: 'Approx' },
   { id: 'annual', label: 'Yearly' },
@@ -153,11 +154,17 @@ export function RecurringTasksView({
     if (effectiveFilter === 'all') return entries;
     return entries.filter((entry) => {
       if (effectiveFilter === 'snoozed') return snoozedIds.has(entry.raw.id);
+      if (effectiveFilter === 'due') {
+        if (entry.kind === 'window') {
+          return entry.progress.visibleInTasks;
+        }
+        return !snoozedIds.has(entry.raw.id) && entry.nextDate != null && entry.nextDate <= todayKey;
+      }
       if (effectiveFilter === 'fixed') return entry.kind === 'fixed';
       if (effectiveFilter === 'annual') return entry.kind === 'window' && isAnnualWindow(entry.raw);
       return entry.kind === 'window' && !isAnnualWindow(entry.raw);
     });
-  }, [entries, effectiveFilter, snoozedIds]);
+  }, [entries, effectiveFilter, snoozedIds, todayKey]);
 
   const filterOptions: ReadonlyArray<{ id: RecurringFilter; label: string }> = useMemo(() => {
     if (snoozedCount === 0) return BASE_FILTER_OPTIONS;
@@ -275,7 +282,9 @@ export function RecurringTasksView({
                 <p className="text-sm text-muted px-4 py-12 text-center">No active recurring tasks</p>
               ) : filteredEntries.length === 0 ? (
                 <p className="text-sm text-muted px-4 py-12 text-center">
-                  No matching recurring tasks
+                  {effectiveFilter === 'due'
+                    ? 'No recurring tasks currently due'
+                    : 'No matching recurring tasks'}
                 </p>
               ) : (
                 filteredEntries.map((entry) =>

@@ -91,6 +91,7 @@ interface NavigationDrawerProps {
   isSignedIn?: boolean;
   snoozedCount?: number;
   onClose: () => void;
+  onSelectTasks?: () => void;
   onSelectCalendar: () => void;
   onSelectSoon: () => void;
   onSelectSomeday: () => void;
@@ -114,6 +115,7 @@ export function NavigationDrawer({
   isSignedIn = true,
   snoozedCount = 0,
   onClose,
+  onSelectTasks,
   onSelectCalendar,
   onSelectSoon,
   onSelectSomeday,
@@ -140,6 +142,7 @@ export function NavigationDrawer({
     }`;
 
   const onSelectDestination = {
+    tasks: () => onSelectTasks?.(),
     calendar: onSelectCalendar,
     soon: onSelectSoon,
     someday: onSelectSomeday,

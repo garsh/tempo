@@ -363,7 +363,7 @@ export function isRecurring(task: Pick<Task, 'recurrence'>): boolean {
 
 /**
  * Annual calendar-window routine. It stays off the calendar grid.
- * Soon lists it while the window is open; Recurring lists it with the other routines.
+ * Tasks lists it under Recurring while the window is open; Recurring lists it with the other routines.
  * Matches `type === 'annual_window'` with at least one configured annual window.
  */
 export function isAnnualWindow(task: Pick<Task, 'recurrence'>): boolean {
@@ -378,7 +378,7 @@ export function isAnnualWindow(task: Pick<Task, 'recurrence'>): boolean {
 
 /**
  * Approximate periodic routine. It stays off the calendar grid.
- * Soon lists it while the window is open; Recurring lists it with the other routines.
+ * Tasks lists it under Recurring while the window is open; Recurring lists it with the other routines.
  * Matches `type === 'after_completion'` (legacy rules normalized to a tight [N, N] window),
  * `type === 'annual_window'`, or any rule with `maxIntervalValue >= intervalValue`.
  */
@@ -400,7 +400,7 @@ export function isSomedayTask(task: Pick<Task, 'someday' | 'dueAt' | 'recurrence
   return Boolean(task.someday) && !task.dueAt && !task.recurrence;
 }
 
-/** Undated one-time task belonging in the Soon view's One-Time section. */
+/** Undated one-time task belonging in the Soon view (and the Tasks view's Soon section). */
 export function isUndatedOneTime(task: Pick<Task, 'dueAt' | 'recurrence' | 'someday'>): boolean {
   return !task.dueAt && !task.recurrence && !task.someday;
 }
@@ -453,7 +453,7 @@ export type WindowStage =
 
 export interface WindowProgress {
   stage: WindowStage;
-  /** True while this routine belongs in the Soon list. */
+  /** True while this routine is actionable in the Tasks view's Recurring (or Overdue) section. */
   visibleInTasks: boolean;
   sortScore: number;
   /** 0..1 clockwise fill amount for the radial progress ring (steady, no pulsing). */

@@ -12,6 +12,7 @@ import {
   MEDIA_COMPACT_LANDSCAPE,
   MEDIA_DESKTOP,
   MEDIA_SPLIT,
+  MEDIA_THREE_PANE,
   MEDIA_WIDE_DESKTOP,
   computeLayoutMode,
 } from '../../hooks/useLayoutMode';
@@ -105,7 +106,7 @@ vi.mock('../PwaUpdatePrompt', () => ({
 
 import { App } from '../../App';
 import { CalendarMonthView } from '../CalendarMonthView';
-import { TasksView } from '../TasksView';
+import { TasksOffCalendarView } from '../TasksView';
 import { QuickAddSheet } from '../QuickAddSheet';
 import { TaskCard } from '../TaskCard';
 import { SettingsPage } from '../settings/SettingsPage';
@@ -189,6 +190,7 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
       isCompactLandscape: false,
       isDesktop: false,
       isWideDesktop: false,
+      isThreePane: false,
     });
 
     // Phone in landscape (e.g. 932x430): wide enough for split, too short for desktop
@@ -205,6 +207,7 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
       isCompactLandscape: true,
       isDesktop: false,
       isWideDesktop: false,
+      isThreePane: false,
     });
 
     expect(
@@ -220,6 +223,7 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
       isCompactLandscape: false,
       isDesktop: false,
       isWideDesktop: false,
+      isThreePane: false,
     });
 
     expect(
@@ -235,6 +239,25 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
       isCompactLandscape: false,
       isDesktop: true,
       isWideDesktop: false,
+      isThreePane: false,
+    });
+
+    // 1280-1439px: expanded sidebar, still 2-pane (isThreePane false)
+    expect(
+      computeLayoutMode({
+        split: true,
+        compactLandscape: false,
+        desktop: true,
+        wideDesktop: true,
+        threePane: false,
+      })
+    ).toEqual({
+      tier: 'wide-desktop',
+      isSplit: true,
+      isCompactLandscape: false,
+      isDesktop: true,
+      isWideDesktop: true,
+      isThreePane: false,
     });
 
     expect(
@@ -243,6 +266,7 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
         compactLandscape: false,
         desktop: true,
         wideDesktop: true,
+        threePane: true,
       })
     ).toEqual({
       tier: 'wide-desktop',
@@ -250,6 +274,7 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
       isCompactLandscape: false,
       isDesktop: true,
       isWideDesktop: true,
+      isThreePane: true,
     });
   });
 
@@ -278,7 +303,7 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
     expect(dayButtons[0].style.height).toBe('42px');
   });
 
-  it('renders TasksView as two columns when both Recurring and One-Time have tasks and falls back to stacked when one is empty', () => {
+  it('renders TasksOffCalendarView as two columns when both timed sections and Soon have tasks and falls back to stacked when one is empty', () => {
     const periodic = makeTask('p-1', 'Replace filter', {
       recurrence: {
         type: 'after_completion',
@@ -290,9 +315,12 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
     const oneTime = makeTask('o-1', 'Buy lightbulbs');
 
     const twoColView = mount(
-      <TasksView
+      <TasksOffCalendarView
+        overdueTasks={[]}
         periodicTasks={[periodic]}
         oneTimeTasks={[oneTime]}
+        completedTasks={[]}
+        todayDateStr="2026-11-23"
         showDetails={false}
         collapsedGroups={{}}
         layoutMode="two-column"
@@ -306,14 +334,17 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
     );
     mounted.push(twoColView.unmount);
 
-    const twoColRoot = twoColView.container.querySelector('[data-testid="tasks-view"]');
+    const twoColRoot = twoColView.container.querySelector('[data-testid="tasks-off-calendar-view"]');
     expect(twoColRoot?.getAttribute('data-layout')).toBe('two-column');
     expect(twoColRoot?.className).toContain('grid-cols-2');
 
     const singleColView = mount(
-      <TasksView
+      <TasksOffCalendarView
+        overdueTasks={[]}
         periodicTasks={[]}
         oneTimeTasks={[oneTime]}
+        completedTasks={[]}
+        todayDateStr="2026-11-23"
         showDetails={false}
         collapsedGroups={{}}
         layoutMode="two-column"
@@ -327,7 +358,7 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
     );
     mounted.push(singleColView.unmount);
 
-    const singleColRoot = singleColView.container.querySelector('[data-testid="tasks-view"]');
+    const singleColRoot = singleColView.container.querySelector('[data-testid="tasks-off-calendar-view"]');
     expect(singleColRoot?.getAttribute('data-layout')).toBe('stacked');
   });
 
@@ -398,6 +429,7 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
 
     const hoverBox = view.container.querySelector<HTMLElement>('[data-testid="task-hover-actions"]')!;
     expect(hoverBox).toBeTruthy();
+    expect(hoverBox.className).toContain('absolute');
 
     act(() => {
       hoverBox.querySelector<HTMLButtonElement>('[data-hover-action="date"]')!.click();
@@ -579,8 +611,14 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
       makeTask('u-1', 'Undated task'),
     ];
 
-    // 1. Wide Desktop -> 3-pane dashboard + sidebar + docked drawer on capture
-    stubMatchMedia((q) => q === MEDIA_SPLIT || q === MEDIA_DESKTOP || q === MEDIA_WIDE_DESKTOP);
+    // 1. Wide Desktop (1440px+) -> 3-pane dashboard + sidebar + docked drawer on capture
+    stubMatchMedia(
+      (q) =>
+        q === MEDIA_SPLIT ||
+        q === MEDIA_DESKTOP ||
+        q === MEDIA_WIDE_DESKTOP ||
+        q === MEDIA_THREE_PANE
+    );
 
     const wideView = mount(<App />);
     mounted.push(wideView.unmount);
@@ -755,5 +793,57 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
       drawerCalendarBtn.click();
     });
     expect(landscapeView.container.querySelector('[data-testid="calendar-split-pane"]')).toBeTruthy();
+
+    landscapeView.unmount();
+
+    // 4. 1280-1439px keeps expanded sidebar in 2-pane Tasks; 1440px+ enables 3-pane Tasks with 42px calendar rows; pure Calendar 2-pane uses 56px rows
+    vi.restoreAllMocks();
+    stubMatchMedia((q) => q === MEDIA_SPLIT || q === MEDIA_DESKTOP || q === MEDIA_WIDE_DESKTOP);
+    localStorage.setItem('tempo_active_view', 'tasks');
+    localStorage.setItem('tempo_active_view_tasks_v1', '1');
+
+    const midWideView = mount(<App />);
+    mounted.push(midWideView.unmount);
+    expect(midWideView.container.querySelector('[data-testid="calendar-three-pane"]')).toBeNull();
+    expect(midWideView.container.querySelector('[data-testid="calendar-split-pane"]')).toBeTruthy();
+    expect(midWideView.container.querySelector('[data-testid="desktop-sidebar"]')?.className).toContain('w-[192px]');
+    midWideView.unmount();
+
+    vi.restoreAllMocks();
+    stubMatchMedia(
+      (q) =>
+        q === MEDIA_SPLIT ||
+        q === MEDIA_DESKTOP ||
+        q === MEDIA_WIDE_DESKTOP ||
+        q === MEDIA_THREE_PANE
+    );
+
+    const desktopCalView = mount(<App />);
+    mounted.push(desktopCalView.unmount);
+    const threePaneMonthPane = desktopCalView.container.querySelector<HTMLElement>(
+      '[data-testid="calendar-three-pane"] section[aria-label="Calendar month"]'
+    );
+    expect(threePaneMonthPane?.className).toContain('w-[360px]');
+    expect(threePaneMonthPane?.className).toContain('2xl:w-[380px]');
+    const monthTitleBtn = Array.from(threePaneMonthPane?.querySelectorAll('button') ?? []).find((b) =>
+      b.className.includes('desktop:text-[18px]')
+    );
+    expect(monthTitleBtn).toBeTruthy();
+    const threePaneDayBtn = desktopCalView.container.querySelector<HTMLButtonElement>(
+      '[data-testid="calendar-three-pane"] button[data-date]'
+    );
+    expect(threePaneDayBtn?.style.height).toBe('42px');
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true }));
+    });
+    const splitPane = desktopCalView.container.querySelector<HTMLElement>(
+      '[data-testid="calendar-split-pane"]'
+    );
+    expect(splitPane).toBeTruthy();
+    expect(splitPane?.className).toContain('desktop:grid-cols-[clamp(344px,42%,540px)_minmax(0,1fr)]');
+    expect(splitPane?.className).toContain('wide-desktop:grid-cols-[clamp(360px,45%,600px)_minmax(0,1fr)]');
+    const splitDayBtn = splitPane?.querySelector<HTMLButtonElement>('button[data-date]');
+    expect(splitDayBtn?.style.height).toBe('56px');
   });
 });

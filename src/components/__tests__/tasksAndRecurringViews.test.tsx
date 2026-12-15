@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RadialProgressRing, RadialProgressRingWithTooltip } from '../RadialProgressRing';
 import { ringColorForProgress } from '../radialProgressColor';
 import { CalendarMonthView } from '../CalendarMonthView';
-import { TasksView } from '../TasksView';
+import { SoonView, TasksOffCalendarView } from '../TasksView';
 import { RecurringTasksView } from '../RecurringTasksView';
 import { DeleteConfirmDialog } from '../dialogs/DeleteConfirmDialog';
 import { QuickAddSheet } from '../QuickAddSheet';
@@ -309,15 +309,12 @@ describe('Tasks, Recurring, Progress Ring, Delete Dialog & QuickAddSheet History
     });
   });
 
-  describe('TasksView', () => {
-    it('renders empty state when there are no due periodic or undated one-time tasks', () => {
+  describe('SoonView & TasksOffCalendarView', () => {
+    it('SoonView renders empty state when there are no undated one-time tasks', () => {
       const view = mount(
-        <TasksView
-          periodicTasks={[]}
+        <SoonView
           oneTimeTasks={[]}
           showDetails={false}
-          collapsedGroups={{}}
-          onToggleGroup={vi.fn()}
           onReorderOneTime={vi.fn()}
           onSelect={vi.fn()}
           onComplete={vi.fn()}
@@ -325,11 +322,34 @@ describe('Tasks, Recurring, Progress Ring, Delete Dialog & QuickAddSheet History
           onDelete={vi.fn()}
         />
       );
-      expect(view.container.textContent).toContain('No soon or periodic tasks due');
+      expect(view.container.textContent).toContain('No soon tasks');
       view.unmount();
     });
 
-    it('renders Recurring and One-Time sections with ring-only rows and no Completed section', () => {
+    it('SoonView renders flat undated one-time tasks with no One-Time or Recurring headers', () => {
+      const oneTime = makeTask('o-1', 'Donate old monitor');
+
+      const view = mount(
+        <SoonView
+          oneTimeTasks={[oneTime]}
+          showDetails={false}
+          onReorderOneTime={vi.fn()}
+          onSelect={vi.fn()}
+          onComplete={vi.fn()}
+          onEdit={vi.fn()}
+          onDelete={vi.fn()}
+        />
+      );
+
+      expect(view.container.querySelector('section[aria-label="One-Time"]')).toBeNull();
+      expect(view.container.querySelector('section[aria-label="Recurring"]')).toBeNull();
+      expect(view.container.textContent).not.toContain('One-Time');
+      expect(view.container.textContent).toContain('Donate old monitor');
+      view.unmount();
+    });
+
+    it('TasksOffCalendarView renders Overdue, Recurring, Soon, and Completed sections', () => {
+      const overdue = makeTask('ov-1', 'Overdue bill', { dueAt: '2026-05-01' });
       const periodic = makeTask('p-1', 'Clean kettle', {
         recurrence: {
           type: 'after_completion',
@@ -339,11 +359,19 @@ describe('Tasks, Recurring, Progress Ring, Delete Dialog & QuickAddSheet History
         },
       });
       const oneTime = makeTask('o-1', 'Donate old monitor');
+      const completed = makeTask('c-1', 'Done today', {
+        dueAt: '2026-05-20',
+        completedAt: Date.now(),
+        completionHistory: [Date.now()],
+      });
 
       const view = mount(
-        <TasksView
+        <TasksOffCalendarView
+          overdueTasks={[overdue]}
           periodicTasks={[periodic]}
           oneTimeTasks={[oneTime]}
+          completedTasks={[completed]}
+          todayDateStr="2026-05-20"
           showDetails={false}
           collapsedGroups={{}}
           onToggleGroup={vi.fn()}
@@ -355,14 +383,17 @@ describe('Tasks, Recurring, Progress Ring, Delete Dialog & QuickAddSheet History
         />
       );
 
+      expect(view.container.querySelector('section[aria-label="Overdue"]')).toBeTruthy();
       expect(view.container.querySelector('section[aria-label="Recurring"]')).toBeTruthy();
-      expect(view.container.querySelector('section[aria-label="Periodic"]')).toBeNull();
-      expect(view.container.querySelector('section[aria-label="One-Time"]')).toBeTruthy();
-      expect(view.container.querySelector('section[aria-label="Completed"]')).toBeNull();
+      expect(view.container.querySelector('section[aria-label="Soon"]')).toBeTruthy();
+      expect(view.container.querySelector('section[aria-label="Completed"]')).toBeTruthy();
+      expect(view.container.querySelector('section[aria-label="One-Time"]')).toBeNull();
       expect(view.container.querySelector('[data-testid="radial-progress-ring"]')).toBeTruthy();
       expect(view.container.textContent).not.toContain('Not done yet');
+      expect(view.container.textContent).toContain('Overdue bill');
       expect(view.container.textContent).toContain('Clean kettle');
       expect(view.container.textContent).toContain('Donate old monitor');
+      expect(view.container.textContent).toContain('Done today');
       view.unmount();
     });
   });
@@ -617,6 +648,108 @@ describe('Tasks, Recurring, Progress Ring, Delete Dialog & QuickAddSheet History
       expect(onRequestDelete).toHaveBeenCalledWith(upcomingFixed1d);
 
       view.unmount();
+    });
+
+    it('Due filter includes overdue/today fixed and open/past-max window routines while excluding snoozed and future ones', () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date(2026, 10, 22, 12, 0)); // 2026-11-22
+
+      const overdueFixed = makeTask('fixed-over', 'Overdue Fixed', {
+        dueAt: '2026-11-20',
+        startDate: '2026-11-01',
+        recurrence: { type: 'fixed_interval', intervalValue: 1, intervalUnit: 'days' },
+      });
+      const todayFixed = makeTask('fixed-today', 'Today Fixed', {
+        dueAt: '2026-11-22',
+        startDate: '2026-11-22',
+        recurrence: { type: 'fixed_interval', intervalValue: 1, intervalUnit: 'weeks' },
+      });
+      const futureFixed = makeTask('fixed-future', 'Future Fixed', {
+        dueAt: '2026-11-25',
+        startDate: '2026-11-25',
+        recurrence: { type: 'fixed_interval', intervalValue: 1, intervalUnit: 'weeks' },
+      });
+      const snoozedFixed = makeTask('fixed-snoozed', 'Snoozed Fixed', {
+        dueAt: '2026-11-20',
+        startDate: '2026-11-01',
+        snoozedUntil: '2026-11-24',
+        recurrence: { type: 'fixed_interval', intervalValue: 1, intervalUnit: 'days' },
+      });
+      const inWindowApprox = makeTask('approx-open', 'Open Approx', {
+        recurrence: { type: 'after_completion', intervalValue: 3, maxIntervalValue: 5, intervalUnit: 'days' },
+        completionHistory: [new Date(2026, 10, 18, 10, 0).getTime()],
+      });
+      const beforeMinApprox = makeTask('approx-wait', 'Waiting Approx', {
+        recurrence: { type: 'after_completion', intervalValue: 3, maxIntervalValue: 5, intervalUnit: 'days' },
+        completionHistory: [new Date(2026, 10, 21, 10, 0).getTime()],
+      });
+      const snoozedApprox = makeTask('approx-snoozed', 'Snoozed Approx', {
+        snoozedUntil: '2026-11-24',
+        recurrence: { type: 'after_completion', intervalValue: 3, maxIntervalValue: 5, intervalUnit: 'days' },
+      });
+      const openAnnual = makeTask('annual-open', 'Open Yearly', {
+        createdAt: new Date(2025, 0, 1).getTime(),
+        recurrence: {
+          type: 'annual_window',
+          intervalValue: 1,
+          intervalUnit: 'years',
+          annualWindows: [{ startMonth: 11, startDay: 15, endMonth: 11, endDay: 30 }],
+        },
+      });
+
+      const view = mount(
+        <RecurringTasksView
+          tasks={[
+            overdueFixed,
+            todayFixed,
+            futureFixed,
+            snoozedFixed,
+            inWindowApprox,
+            beforeMinApprox,
+            snoozedApprox,
+            openAnnual,
+          ]}
+          showDetails={false}
+          onClose={vi.fn()}
+          onComplete={vi.fn()}
+          onEdit={vi.fn()}
+          onDelete={vi.fn()}
+        />
+      );
+
+      const dueBtn = Array.from(
+        view.container.querySelectorAll<HTMLButtonElement>('div[aria-label="Filter recurring tasks"] button')
+      ).find((b) => b.textContent?.trim() === 'Due');
+      expect(dueBtn).toBeTruthy();
+      act(() => {
+        dueBtn!.click();
+      });
+
+      const titles = Array.from(
+        view.container.querySelectorAll('[data-testid="recurring-tasks-view"] [data-testid="task-title"]')
+      ).map((el) => el.textContent);
+      expect(titles).toEqual(['Overdue Fixed', 'Today Fixed', 'Open Approx', 'Open Yearly']);
+      view.unmount();
+
+      // Empty state when no routines are currently due
+      const emptyDueView = mount(
+        <RecurringTasksView
+          tasks={[futureFixed, beforeMinApprox]}
+          showDetails={false}
+          onClose={vi.fn()}
+          onComplete={vi.fn()}
+          onEdit={vi.fn()}
+          onDelete={vi.fn()}
+        />
+      );
+      const dueBtn2 = Array.from(
+        emptyDueView.container.querySelectorAll<HTMLButtonElement>('div[aria-label="Filter recurring tasks"] button')
+      ).find((b) => b.textContent?.trim() === 'Due');
+      act(() => {
+        dueBtn2!.click();
+      });
+      expect(emptyDueView.container.textContent).toContain('No recurring tasks currently due');
+      emptyDueView.unmount();
     });
   });
 

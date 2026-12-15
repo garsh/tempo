@@ -8,6 +8,7 @@ import { formatDate } from '../../domain/recurrence';
 import {
   MEDIA_DESKTOP,
   MEDIA_SPLIT,
+  MEDIA_THREE_PANE,
   MEDIA_WIDE_DESKTOP,
 } from '../../hooks/useLayoutMode';
 import type { Task, TaskInput } from '../../types/task';
@@ -371,8 +372,14 @@ describe('SomedayTasksView, TaskCard Someday actions & App integration', () => {
     ).toEqual(['Change Date', 'Delete']);
   });
 
-  it('switches across all 4 top-level views via sidebar and keyboard shortcuts 1-4, and sets capture defaults', async () => {
-    stubMatchMedia((q) => q === MEDIA_SPLIT || q === MEDIA_DESKTOP || q === MEDIA_WIDE_DESKTOP);
+  it('switches across all 5 top-level views via sidebar and keyboard shortcuts 1-5, and sets capture defaults', async () => {
+    stubMatchMedia(
+      (q) =>
+        q === MEDIA_SPLIT ||
+        q === MEDIA_DESKTOP ||
+        q === MEDIA_WIDE_DESKTOP ||
+        q === MEDIA_THREE_PANE
+    );
     mockDbState.tasks = [
       makeTask('s1', 'Someday item', { someday: true }),
       makeTask('u1', 'Soon item'),
@@ -388,13 +395,13 @@ describe('SomedayTasksView, TaskCard Someday actions & App integration', () => {
     const navButtons = Array.from(sidebar.querySelectorAll('nav button')).map((b) =>
       b.textContent?.trim()
     );
-    expect(navButtons).toEqual(['Calendar1', 'Soon2', 'Someday3', 'Recurring4', 'Search/']);
+    expect(navButtons).toEqual(['Tasks1', 'Calendar2', 'Soon3', 'Someday4', 'Recurring5', 'Search/']);
 
-    // Shortcut 2 -> Soon
+    // Shortcut 3 -> Soon
     act(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true }));
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '3', bubbles: true }));
     });
-    expect(view.container.querySelector('[data-testid="tasks-view"]')).not.toBeNull();
+    expect(view.container.querySelector('[data-testid="soon-view"]')).not.toBeNull();
     expect(view.container.querySelector('h1')?.textContent).toBe('Soon');
     expect(view.container.textContent).toContain('Soon item');
     expect(view.container.textContent).not.toContain('Someday item');
@@ -410,9 +417,9 @@ describe('SomedayTasksView, TaskCard Someday actions & App integration', () => {
       view.container.querySelector<HTMLButtonElement>('[data-testid="quick-add-sheet"] button[aria-label="Close"]')!.click();
     });
 
-    // Shortcut 3 -> Someday
+    // Shortcut 4 -> Someday
     act(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: '3', bubbles: true }));
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '4', bubbles: true }));
     });
     expect(view.container.querySelector('[data-testid="someday-view"]')).not.toBeNull();
     expect(view.container.textContent).toContain('Someday item');
@@ -431,14 +438,20 @@ describe('SomedayTasksView, TaskCard Someday actions & App integration', () => {
     });
     expect(mockDbState.tasks.some((t) => t.title === 'New Someday plan' && t.someday === true)).toBe(true);
 
-    // Close drawer, then Shortcut 4 -> Recurring, Shortcut 1 -> Calendar
+    // Close drawer, then Shortcut 5 -> Recurring, Shortcut 2 -> Calendar (2-pane), Shortcut 1 -> Tasks (3-pane)
     act(() => {
       view.container.querySelector<HTMLButtonElement>('[data-testid="quick-add-sheet"] button[aria-label="Close"]')!.click();
     });
     act(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: '4', bubbles: true }));
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '5', bubbles: true }));
     });
     expect(view.container.querySelector('[data-testid="recurring-tasks-view"]')).not.toBeNull();
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true }));
+    });
+    expect(view.container.querySelector('[data-testid="calendar-split-pane"]')).not.toBeNull();
+    expect(view.container.querySelector('[data-testid="calendar-three-pane"]')).toBeNull();
 
     act(() => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: '1', bubbles: true }));

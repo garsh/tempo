@@ -45,6 +45,7 @@ describe('prefs persistence', () => {
     expect(p.newTaskDefaultDate).toBe('dated');
     expect(p.showOverdue).toBe(true);
     expect(p.showDated).toBe(true);
+    expect(p.showRecurring).toBe(true);
     expect(p.showUndated).toBe(true);
     expect(p.hideCompleted).toBe(false);
     expect(p.showDetails).toBe(false);
@@ -70,13 +71,20 @@ describe('prefs persistence', () => {
     expect(loadPrefs(storage)).toEqual(next);
   });
 
-  it('prevents both showDated and showUndated from being false simultaneously', () => {
-    const coerced = sanitizePrefs({ showDated: false, showUndated: false });
+  it('prevents showDated, showRecurring, and showUndated from all being false simultaneously', () => {
+    const coerced = sanitizePrefs({ showDated: false, showRecurring: false, showUndated: false });
     expect(coerced.showDated).toBe(true);
+    expect(coerced.showRecurring).toBe(false);
     expect(coerced.showUndated).toBe(false);
 
-    const datedOnly = sanitizePrefs({ showDated: true, showUndated: false });
+    const undatedAndRecurringOff = sanitizePrefs({ showDated: false, showRecurring: true, showUndated: false });
+    expect(undatedAndRecurringOff.showDated).toBe(false);
+    expect(undatedAndRecurringOff.showRecurring).toBe(true);
+    expect(undatedAndRecurringOff.showUndated).toBe(false);
+
+    const datedOnly = sanitizePrefs({ showDated: true, showRecurring: false, showUndated: false });
     expect(datedOnly.showDated).toBe(true);
+    expect(datedOnly.showRecurring).toBe(false);
     expect(datedOnly.showUndated).toBe(false);
   });
 
@@ -220,19 +228,20 @@ describe('prefs persistence', () => {
     expect(merged.updatedAt.theme).toBe(2000);
   });
 
-  it('mergePrefs concurrent `showDated: false` + `showUndated: false` enforces the invariant deterministically and commutatively', () => {
+  it('mergePrefs concurrent `showDated: false` + `showRecurring: false` + `showUndated: false` enforces the invariant deterministically and commutatively', () => {
     const local: SyncedPrefs = {
-      values: { ...DEFAULT_PREFS, showDated: false, showUndated: true },
-      updatedAt: { showDated: 1000 },
+      values: { ...DEFAULT_PREFS, showDated: false, showRecurring: false, showUndated: true },
+      updatedAt: { showDated: 1000, showRecurring: 1500 },
     };
     const remote: SyncedPrefs = {
-      values: { ...DEFAULT_PREFS, showDated: true, showUndated: false },
-      updatedAt: { showUndated: 2000 },
+      values: { ...DEFAULT_PREFS, showDated: true, showRecurring: false, showUndated: false },
+      updatedAt: { showRecurring: 1500, showUndated: 2000 },
     };
     const mergedLR = mergePrefs(local, remote);
     const mergedRL = mergePrefs(remote, local);
     expect(mergedLR).toEqual(mergedRL);
     expect(mergedLR.values.showDated).toBe(true);
+    expect(mergedLR.values.showRecurring).toBe(false);
     expect(mergedLR.values.showUndated).toBe(false);
     expect(mergedLR.updatedAt.showDated).toBe(2000);
     expect(mergedLR.updatedAt.showUndated).toBe(2000);

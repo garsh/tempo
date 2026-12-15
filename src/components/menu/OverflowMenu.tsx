@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { Check, ListChecks, Undo2 } from 'lucide-react';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { Calendar, Check, ListChecks, RefreshCw, Undo2 } from 'lucide-react';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { handleMenuArrowKeyDown } from './useAnchoredMenu';
 
@@ -66,12 +66,16 @@ interface OverflowMenuProps {
   showDetails: boolean;
   hideCompleted: boolean;
   showOverdue: boolean;
+  showDated?: boolean;
+  showRecurring?: boolean;
   showUndated: boolean;
-  showCalendarToggles?: boolean;
+  toggleMode?: 'tasks' | 'calendar' | 'none';
   onClose: () => void;
   onToggleDetails: () => void;
   onToggleHideCompleted: () => void;
   onToggleShowOverdue: () => void;
+  onToggleShowDated?: () => void;
+  onToggleShowRecurring?: () => void;
   onToggleShowUndated: () => void;
   /** Toast message for the last undo. Absent or empty greys the Undo row out. */
   undoLabel?: string | null;
@@ -80,7 +84,7 @@ interface OverflowMenuProps {
 
 /**
  * Three-dot "⋮" menu: rounded card anchored to the button.
- * Current-view display toggles (Details · Soon · Completed · Overdue) and Undo.
+ * Current-view display toggles (Tasks / Calendar) and Undo.
  */
 export function OverflowMenu(props: OverflowMenuProps) {
   const { open, anchor, onClose } = props;
@@ -127,8 +131,48 @@ export function OverflowMenu(props: OverflowMenuProps) {
     'w-full h-[43px] flex items-center pl-[20px] pr-[18px] gap-[12px] text-left text-[18px] leading-none text-ink outline-none cursor-pointer hover:bg-hover focus-visible:bg-hover active:bg-hover';
   const disabledRow =
     'w-full h-[43px] flex items-center pl-[20px] pr-[18px] gap-[12px] text-left text-[18px] leading-none text-muted opacity-50 outline-none cursor-default';
+  const toggleMode = props.toggleMode ?? 'calendar';
+  const showDated = props.showDated ?? true;
+  const showRecurring = props.showRecurring ?? true;
+  const enabledSourceCount =
+    Number(showDated) + Number(showRecurring) + Number(props.showUndated);
+  const disableCalendarToggle = showDated && enabledSourceCount <= 1;
+  const disableRecurringToggle = showRecurring && enabledSourceCount <= 1;
+  const disableSoonToggle = props.showUndated && enabledSourceCount <= 1;
   const undoEnabled = Boolean(props.undoLabel && props.onUndo);
   const undoText = undoEnabled ? `Undo · ${props.undoLabel}` : 'Undo';
+
+  const renderCheckboxItem = ({
+    label,
+    checked,
+    icon,
+    disabled = false,
+    title,
+    onClick,
+  }: {
+    label: string;
+    checked: boolean;
+    icon: ReactNode;
+    disabled?: boolean;
+    title?: string;
+    onClick?: () => void;
+  }) => (
+    <button
+      key={label}
+      type="button"
+      role="menuitemcheckbox"
+      aria-checked={checked}
+      disabled={disabled}
+      aria-disabled={disabled || undefined}
+      title={title}
+      className={disabled ? disabledRow : row}
+      onClick={disabled ? undefined : onClick}
+    >
+      {icon}
+      <span className="flex-1 truncate min-w-0">{label}</span>
+      <MenuCheckbox checked={checked} />
+    </button>
+  );
 
   return (
     <div className="fixed inset-0 z-[65]" onClick={handleDismiss} data-testid="overflow-menu-layer">
@@ -145,52 +189,66 @@ export function OverflowMenu(props: OverflowMenuProps) {
           maxHeight: typeof window !== 'undefined' ? `calc(100dvh - ${pos.top + 8}px)` : undefined,
         }}
       >
-        <button
-          type="button"
-          role="menuitemcheckbox"
-          aria-checked={props.showDetails}
-          className={row}
-          onClick={props.onToggleDetails}
-        >
-          <DetailsIcon />
-          <span className="flex-1 truncate min-w-0">Details</span>
-          <MenuCheckbox checked={props.showDetails} />
-        </button>
-        {props.showCalendarToggles !== false && (
+        {renderCheckboxItem({
+          label: 'Details',
+          checked: props.showDetails,
+          icon: <DetailsIcon />,
+          onClick: props.onToggleDetails,
+        })}
+        {toggleMode === 'tasks' && (
           <>
-            <button
-              type="button"
-              role="menuitemcheckbox"
-              aria-checked={props.showUndated}
-              className={row}
-              onClick={props.onToggleShowUndated}
-            >
-              <ListChecks className="w-5 h-5 shrink-0" strokeWidth={1.8} />
-              <span className="flex-1 truncate min-w-0">Soon</span>
-              <MenuCheckbox checked={props.showUndated} />
-            </button>
-            <button
-              type="button"
-              role="menuitemcheckbox"
-              aria-checked={!props.hideCompleted}
-              className={row}
-              onClick={props.onToggleHideCompleted}
-            >
-              <CompletedIcon />
-              <span className="flex-1 truncate min-w-0">Completed</span>
-              <MenuCheckbox checked={!props.hideCompleted} />
-            </button>
-            <button
-              type="button"
-              role="menuitemcheckbox"
-              aria-checked={props.showOverdue}
-              className={row}
-              onClick={props.onToggleShowOverdue}
-            >
-              <OverdueIcon />
-              <span className="flex-1 truncate min-w-0">Overdue</span>
-              <MenuCheckbox checked={props.showOverdue} />
-            </button>
+            {renderCheckboxItem({
+              label: 'Calendar',
+              checked: showDated,
+              icon: <Calendar className="w-5 h-5 shrink-0" strokeWidth={1.8} />,
+              disabled: disableCalendarToggle,
+              title: disableCalendarToggle ? 'At least one section must stay visible' : undefined,
+              onClick: props.onToggleShowDated,
+            })}
+            {renderCheckboxItem({
+              label: 'Recurring',
+              checked: showRecurring,
+              icon: <RefreshCw className="w-5 h-5 shrink-0" strokeWidth={1.8} />,
+              disabled: disableRecurringToggle,
+              title: disableRecurringToggle ? 'At least one section must stay visible' : undefined,
+              onClick: props.onToggleShowRecurring,
+            })}
+            {renderCheckboxItem({
+              label: 'Soon',
+              checked: props.showUndated,
+              icon: <ListChecks className="w-5 h-5 shrink-0" strokeWidth={1.8} />,
+              disabled: disableSoonToggle,
+              title: disableSoonToggle ? 'At least one section must stay visible' : undefined,
+              onClick: props.onToggleShowUndated,
+            })}
+            {renderCheckboxItem({
+              label: 'Overdue',
+              checked: props.showOverdue,
+              icon: <OverdueIcon />,
+              onClick: props.onToggleShowOverdue,
+            })}
+            {renderCheckboxItem({
+              label: 'Completed',
+              checked: !props.hideCompleted,
+              icon: <CompletedIcon />,
+              onClick: props.onToggleHideCompleted,
+            })}
+          </>
+        )}
+        {toggleMode === 'calendar' && (
+          <>
+            {renderCheckboxItem({
+              label: 'Completed',
+              checked: !props.hideCompleted,
+              icon: <CompletedIcon />,
+              onClick: props.onToggleHideCompleted,
+            })}
+            {renderCheckboxItem({
+              label: 'Overdue',
+              checked: props.showOverdue,
+              icon: <OverdueIcon />,
+              onClick: props.onToggleShowOverdue,
+            })}
           </>
         )}
         <div className="mx-[24px] my-[10px] h-px bg-menu-divider" role="separator" />

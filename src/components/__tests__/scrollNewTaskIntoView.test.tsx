@@ -580,7 +580,7 @@ describe('App scroll new task into view integration', () => {
     expect(scrollToSpy).not.toHaveBeenCalled();
   });
 
-  it('expands a collapsed One-Time group in Tasks view and scrolls to reveal a newly-added undated task', async () => {
+  it('expands a collapsed Soon group in Tasks view and scrolls to reveal a newly-added undated task', async () => {
     mockDbState.tasks = [
       makeTask({ id: 'undated-1', title: 'Existing undated task', dueAt: null }),
     ];
@@ -591,13 +591,13 @@ describe('App scroll new task into view integration', () => {
 
     const { scrollToSpy } = attachScrollerSpy(view.container);
 
-    // Collapse the One-Time group before creating the task.
-    const oneTimeHeader = Array.from(
-      view.container.querySelectorAll<HTMLButtonElement>('section[aria-label="One-Time"] button')
-    ).find((btn) => btn.textContent?.includes('One-Time'));
-    expect(oneTimeHeader).toBeTruthy();
+    // Collapse the Soon group before creating the task.
+    const soonHeader = Array.from(
+      view.container.querySelectorAll<HTMLButtonElement>('section[aria-label="Soon"] button')
+    ).find((btn) => btn.textContent?.includes('Soon'));
+    expect(soonHeader).toBeTruthy();
     act(() => {
-      oneTimeHeader!.click();
+      soonHeader!.click();
     });
     expect(view.container.querySelector('[data-task-id="undated-1"]')).toBeNull();
 

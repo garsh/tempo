@@ -24,13 +24,15 @@ export interface Prefs {
   newTaskDefaultDate: NewTaskDefaultDate;
   /** Task rows show a notes preview line. */
   showDetails: boolean;
-  /** Calendar view hides the trailing Completed group. */
+  /** Tasks and Calendar views hide the trailing Completed group. */
   hideCompleted: boolean;
-  /** Calendar views show overdue tasks. */
+  /** Tasks and Calendar views show overdue tasks. */
   showOverdue: boolean;
-  /** Calendar views show dated calendar grid and dated task sections. */
+  /** Tasks view shows the dated calendar grid and dated task sections. */
   showDated: boolean;
-  /** Calendar views show off-calendar (periodic & undated one-time) tasks. */
+  /** Tasks view shows due-window recurring routines. */
+  showRecurring: boolean;
+  /** Tasks view shows undated one-time (Soon) tasks. */
   showUndated: boolean;
 }
 
@@ -46,6 +48,7 @@ export const PREF_KEYS: readonly PrefKey[] = [
   'hideCompleted',
   'showOverdue',
   'showDated',
+  'showRecurring',
   'showUndated',
 ] as const;
 
@@ -72,6 +75,7 @@ export const DEFAULT_PREFS: Prefs = {
   hideCompleted: false,
   showOverdue: true,
   showDated: true,
+  showRecurring: true,
   showUndated: true,
 };
 
@@ -83,8 +87,9 @@ const oneOf = <T extends string | number>(v: unknown, allowed: readonly T[], fal
 export function sanitizePrefs(raw: unknown): Prefs {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<Record<keyof Prefs, unknown>>;
   let showDated = typeof r.showDated === 'boolean' ? r.showDated : DEFAULT_PREFS.showDated;
+  const showRecurring = typeof r.showRecurring === 'boolean' ? r.showRecurring : DEFAULT_PREFS.showRecurring;
   const showUndated = typeof r.showUndated === 'boolean' ? r.showUndated : DEFAULT_PREFS.showUndated;
-  if (!showDated && !showUndated) {
+  if (!showDated && !showRecurring && !showUndated) {
     showDated = true;
   }
   return {
@@ -97,6 +102,7 @@ export function sanitizePrefs(raw: unknown): Prefs {
     hideCompleted: typeof r.hideCompleted === 'boolean' ? r.hideCompleted : DEFAULT_PREFS.hideCompleted,
     showOverdue: typeof r.showOverdue === 'boolean' ? r.showOverdue : DEFAULT_PREFS.showOverdue,
     showDated,
+    showRecurring,
     showUndated,
   };
 }
@@ -145,23 +151,27 @@ function syncedPrefsEqual(a: SyncedPrefs, b: SyncedPrefs): boolean {
   );
 }
 
-function enforceDatedOrUndated(
+function enforceAtLeastOneTaskSource(
   values: Prefs,
   updatedAt: PrefsUpdatedAt
 ): { values: Prefs; updatedAt: PrefsUpdatedAt } {
   let nextValues = values;
   let nextUpdatedAt = updatedAt;
-  if (!nextValues.showDated && !nextValues.showUndated) {
-    const tsDated = nextUpdatedAt.showDated ?? 0;
-    const tsUndated = nextUpdatedAt.showUndated ?? 0;
-    if (tsDated > tsUndated) {
-      nextValues = { ...nextValues, showUndated: true };
-      nextUpdatedAt = { ...nextUpdatedAt, showUndated: tsDated };
-    } else {
-      nextValues = { ...nextValues, showDated: true };
-      if (tsUndated > 0) {
-        nextUpdatedAt = { ...nextUpdatedAt, showDated: tsUndated };
-      }
+  if (!nextValues.showDated && !nextValues.showRecurring && !nextValues.showUndated) {
+    const candidates: Array<{ key: 'showDated' | 'showUndated' | 'showRecurring'; ts: number }> = [
+      { key: 'showDated', ts: nextUpdatedAt.showDated ?? 0 },
+      { key: 'showUndated', ts: nextUpdatedAt.showUndated ?? 0 },
+      { key: 'showRecurring', ts: nextUpdatedAt.showRecurring ?? 0 },
+    ];
+    let restore = candidates[0];
+    let maxTs = candidates[0].ts;
+    for (const candidate of candidates) {
+      if (candidate.ts < restore.ts) restore = candidate;
+      if (candidate.ts > maxTs) maxTs = candidate.ts;
+    }
+    nextValues = { ...nextValues, [restore.key]: true };
+    if (maxTs > 0) {
+      nextUpdatedAt = { ...nextUpdatedAt, [restore.key]: maxTs };
     }
   }
   return { values: nextValues, updatedAt: sanitizePrefsUpdatedAt(nextUpdatedAt) };
@@ -192,7 +202,7 @@ export function mergePrefs(local: SyncedPrefs, remote: SyncedPrefs | null | unde
     }
   }
 
-  return enforceDatedOrUndated(mergedValues as unknown as Prefs, mergedUpdatedAt);
+  return enforceAtLeastOneTaskSource(mergedValues as unknown as Prefs, mergedUpdatedAt);
 }
 
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
@@ -303,7 +313,7 @@ export function applySyncedPrefs(
         if (incTs > 0) updatedAt[key] = incTs;
       }
     }
-    next = enforceDatedOrUndated(values as unknown as Prefs, updatedAt);
+    next = enforceAtLeastOneTaskSource(values as unknown as Prefs, updatedAt);
   } else {
     next = mergePrefs(live, cleanIncoming);
   }

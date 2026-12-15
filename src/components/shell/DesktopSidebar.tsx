@@ -13,7 +13,7 @@ import { TempoBrandIcon } from './NavigationDrawer';
 import { getSyncAttention, syncAttentionDotClass } from './syncAttention';
 import { MAIN_NAV_DESTINATIONS } from './navDestinations';
 
-export type DesktopNavItem = 'calendar' | 'soon' | 'someday' | 'recurring' | 'search';
+export type DesktopNavItem = 'tasks' | 'calendar' | 'soon' | 'someday' | 'recurring' | 'search';
 
 interface DesktopSidebarProps {
   wide: boolean;
@@ -22,6 +22,7 @@ interface DesktopSidebarProps {
   syncNeedsAuth?: boolean;
   isSignedIn?: boolean;
   snoozedCount?: number;
+  onSelectTasks?: () => void;
   onSelectCalendar: () => void;
   onSelectSoon: () => void;
   onSelectSomeday: () => void;
@@ -47,6 +48,7 @@ export function DesktopSidebar({
   syncNeedsAuth = false,
   isSignedIn = true,
   snoozedCount = 0,
+  onSelectTasks,
   onSelectCalendar,
   onSelectSoon,
   onSelectSomeday,
@@ -76,6 +78,7 @@ export function DesktopSidebar({
   const keycapClass = (active: boolean) =>
     `kbd-key ${active ? 'kbd-key-active ' : ''}min-w-[26px] h-[25px] px-2 text-[13px]`;
   const onSelectDestination = {
+    tasks: () => onSelectTasks?.(),
     calendar: onSelectCalendar,
     soon: onSelectSoon,
     someday: onSelectSomeday,

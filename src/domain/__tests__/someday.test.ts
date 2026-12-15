@@ -275,7 +275,7 @@ describe('Someday domain logic', () => {
   });
 
   describe('activeView & resolveNewTaskDefaults', () => {
-    it('reads/saves all 4 views and maps legacy tasks to calendar', () => {
+    it('reads/saves all 5 views and migrates legacy calendar once to tasks', () => {
       const map = new Map<string, string>();
       const storage = {
         getItem: (k: string) => map.get(k) ?? null,
@@ -284,17 +284,17 @@ describe('Someday domain logic', () => {
         },
       };
 
-      expect(readStoredActiveView(storage)).toBe('calendar');
-      storage.setItem(ACTIVE_VIEW_STORAGE_KEY, 'tasks');
-      expect(readStoredActiveView(storage)).toBe('calendar');
+      expect(readStoredActiveView(storage)).toBe('tasks');
+      storage.setItem(ACTIVE_VIEW_STORAGE_KEY, 'calendar');
+      expect(readStoredActiveView(storage)).toBe('tasks');
 
-      for (const view of ['calendar', 'soon', 'someday', 'recurring'] as const) {
+      for (const view of ['tasks', 'calendar', 'soon', 'someday', 'recurring'] as const) {
         saveStoredActiveView(view, storage);
         expect(readStoredActiveView(storage)).toBe(view);
       }
     });
 
-    it('resolves defaults across Calendar, Soon, Someday, and Recurring', () => {
+    it('resolves defaults across Tasks, Calendar, Soon, Someday, and Recurring', () => {
       expect(
         resolveNewTaskDefaults({
           activeView: 'someday',
@@ -316,6 +316,16 @@ describe('Someday domain logic', () => {
       expect(
         resolveNewTaskDefaults({
           activeView: 'calendar',
+          showUndated: true,
+          newTaskDefaultDate: 'undated',
+          selectedDateStr: '2026-12-10',
+        })
+      ).toEqual({ dueAt: '2026-12-10', someday: false });
+
+      expect(
+        resolveNewTaskDefaults({
+          activeView: 'tasks',
+          showDated: true,
           showUndated: false,
           newTaskDefaultDate: 'undated',
           selectedDateStr: '2026-12-10',
@@ -324,7 +334,8 @@ describe('Someday domain logic', () => {
 
       expect(
         resolveNewTaskDefaults({
-          activeView: 'calendar',
+          activeView: 'tasks',
+          showDated: true,
           showUndated: true,
           newTaskDefaultDate: 'undated',
           selectedDateStr: '2026-12-10',

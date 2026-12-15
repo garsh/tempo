@@ -489,6 +489,123 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
     }
   };
 
+  const hasHoverActions = Boolean(
+    showMoveToSoonAction ||
+      onRequestChangeDate ||
+      onRequestLogDate ||
+      onRequestSnooze ||
+      canSkip ||
+      onRequestDelete ||
+      onDelete
+  );
+  const hasTrailingMeta = Boolean(
+    (windowPeriodic && progress && task.completedAt == null) || recurring || dueLabel
+  );
+  const hoverActionsBar = hasHoverActions ? (
+    <div
+      data-testid="task-hover-actions"
+      className={`hidden hover-pointer:flex items-center gap-0.5 absolute top-1/2 -translate-y-1/2 z-20 px-1 py-0.5 rounded-lg bg-elevated/95 border border-line/70 shadow-sm opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto transition-opacity ${
+        hasTrailingMeta ? 'right-full mr-1.5' : 'right-2 sm:right-3'
+      }`}
+      onPointerDown={(e) => e.stopPropagation()}
+      onTouchStart={(e) => e.stopPropagation()}
+    >
+      {showMoveToSoonAction && (
+        <button
+          type="button"
+          data-hover-action="move-to-soon"
+          aria-label="Move to Soon"
+          title="Move to Soon"
+          onClick={(e) => {
+            e.stopPropagation();
+            onMoveToSoon?.(task);
+          }}
+          className="w-7 h-7 flex items-center justify-center rounded-lg text-secondary hover:text-accent hover:bg-hover transition-colors cursor-pointer"
+        >
+          <ArrowUpRight className="w-3.5 h-3.5" />
+        </button>
+      )}
+      {windowPeriodic && task.completedAt == null && onRequestLogDate ? (
+        <button
+          type="button"
+          data-hover-action="date"
+          aria-label="Log Date"
+          title="Log Date"
+          onClick={(e) => {
+            e.stopPropagation();
+            onRequestLogDate(task, e.currentTarget.getBoundingClientRect());
+          }}
+          className="w-7 h-7 flex items-center justify-center rounded-lg text-secondary hover:text-amber-600 dark:hover:text-amber-400 hover:bg-hover transition-colors cursor-pointer"
+        >
+          <Calendar className="w-3.5 h-3.5" />
+        </button>
+      ) : (!windowPeriodic || task.completedAt != null) && onRequestChangeDate ? (
+        <button
+          type="button"
+          data-hover-action="date"
+          aria-label={someday ? 'Set Date' : 'Change Date'}
+          title={completed ? 'Change completed date' : someday ? 'Set Date' : 'Change Date'}
+          onClick={(e) => {
+            e.stopPropagation();
+            onRequestChangeDate(task, e.currentTarget.getBoundingClientRect());
+          }}
+          className="w-7 h-7 flex items-center justify-center rounded-lg text-secondary hover:text-amber-600 dark:hover:text-amber-400 hover:bg-hover transition-colors cursor-pointer"
+        >
+          <Calendar className="w-3.5 h-3.5" />
+        </button>
+      ) : null}
+      {recurring && task.completedAt == null && onRequestSnooze && (
+        <button
+          type="button"
+          data-hover-action="snooze"
+          aria-label={isSnoozed ? 'Change snooze' : 'Snooze'}
+          title={isSnoozed ? 'Change snooze' : 'Snooze'}
+          onClick={(e) => {
+            e.stopPropagation();
+            onRequestSnooze(task, e.currentTarget.getBoundingClientRect());
+          }}
+          className="w-7 h-7 flex items-center justify-center rounded-lg text-secondary hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-hover transition-colors cursor-pointer"
+        >
+          <Moon className="w-3.5 h-3.5" />
+        </button>
+      )}
+      {canSkip && (
+        <button
+          type="button"
+          data-hover-action="skip"
+          aria-label="Skip Occurrence"
+          title="Skip Occurrence"
+          onClick={(e) => {
+            e.stopPropagation();
+            onRequestSkipOccurrence?.(task);
+          }}
+          className="w-7 h-7 flex items-center justify-center rounded-lg text-secondary hover:text-accent hover:bg-hover transition-colors cursor-pointer"
+        >
+          <SkipForward className="w-3.5 h-3.5" />
+        </button>
+      )}
+      {(onRequestDelete || onDelete) && (
+        <button
+          type="button"
+          data-hover-action="delete"
+          aria-label="Delete"
+          title="Delete"
+          onClick={(e) => {
+            e.stopPropagation();
+            if (onRequestDelete) {
+              onRequestDelete(task);
+            } else {
+              onDelete?.(task.id);
+            }
+          }}
+          className="w-7 h-7 flex items-center justify-center rounded-lg text-secondary hover:text-overdue hover:bg-hover transition-colors cursor-pointer"
+        >
+          <Trash2 className="w-3.5 h-3.5" />
+        </button>
+      )}
+    </div>
+  ) : null;
+
   return (
     <div
       ref={attachRow}
@@ -769,128 +886,30 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
         )}
       </div>
 
-      <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0 min-h-[26px]">
-        {(showMoveToSoonAction || onRequestChangeDate || onRequestLogDate || onRequestSnooze || canSkip || onRequestDelete || onDelete) && (
-          <div
-            data-testid="task-hover-actions"
-            className="hidden hover-pointer:flex items-center gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100 transition-opacity"
-            onPointerDown={(e) => e.stopPropagation()}
-            onTouchStart={(e) => e.stopPropagation()}
-          >
-            {showMoveToSoonAction && (
-              <button
-                type="button"
-                data-hover-action="move-to-soon"
-                aria-label="Move to Soon"
-                title="Move to Soon"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onMoveToSoon?.(task);
-                }}
-                className="w-7 h-7 flex items-center justify-center rounded-lg text-secondary hover:text-accent hover:bg-hover transition-colors cursor-pointer"
-              >
-                <ArrowUpRight className="w-3.5 h-3.5" />
-              </button>
-            )}
-            {windowPeriodic && task.completedAt == null && onRequestLogDate ? (
-              <button
-                type="button"
-                data-hover-action="date"
-                aria-label="Log Date"
-                title="Log Date"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onRequestLogDate(task, e.currentTarget.getBoundingClientRect());
-                }}
-                className="w-7 h-7 flex items-center justify-center rounded-lg text-secondary hover:text-amber-600 dark:hover:text-amber-400 hover:bg-hover transition-colors cursor-pointer"
-              >
-                <Calendar className="w-3.5 h-3.5" />
-              </button>
-            ) : (!windowPeriodic || task.completedAt != null) && onRequestChangeDate ? (
-              <button
-                type="button"
-                data-hover-action="date"
-                aria-label={someday ? 'Set Date' : 'Change Date'}
-                title={completed ? 'Change completed date' : someday ? 'Set Date' : 'Change Date'}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onRequestChangeDate(task, e.currentTarget.getBoundingClientRect());
-                }}
-                className="w-7 h-7 flex items-center justify-center rounded-lg text-secondary hover:text-amber-600 dark:hover:text-amber-400 hover:bg-hover transition-colors cursor-pointer"
-              >
-                <Calendar className="w-3.5 h-3.5" />
-              </button>
-            ) : null}
-            {recurring && task.completedAt == null && onRequestSnooze && (
-              <button
-                type="button"
-                data-hover-action="snooze"
-                aria-label={isSnoozed ? 'Change snooze' : 'Snooze'}
-                title={isSnoozed ? 'Change snooze' : 'Snooze'}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onRequestSnooze(task, e.currentTarget.getBoundingClientRect());
-                }}
-                className="w-7 h-7 flex items-center justify-center rounded-lg text-secondary hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-hover transition-colors cursor-pointer"
-              >
-                <Moon className="w-3.5 h-3.5" />
-              </button>
-            )}
-            {canSkip && (
-              <button
-                type="button"
-                data-hover-action="skip"
-                aria-label="Skip Occurrence"
-                title="Skip Occurrence"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onRequestSkipOccurrence?.(task);
-                }}
-                className="w-7 h-7 flex items-center justify-center rounded-lg text-secondary hover:text-accent hover:bg-hover transition-colors cursor-pointer"
-              >
-                <SkipForward className="w-3.5 h-3.5" />
-              </button>
-            )}
-            {(onRequestDelete || onDelete) && (
-              <button
-                type="button"
-                data-hover-action="delete"
-                aria-label="Delete"
-                title="Delete"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (onRequestDelete) {
-                    onRequestDelete(task);
-                  } else {
-                    onDelete?.(task.id);
-                  }
-                }}
-                className="w-7 h-7 flex items-center justify-center rounded-lg text-secondary hover:text-overdue hover:bg-hover transition-colors cursor-pointer"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
+      {hasTrailingMeta ? (
+        <div className="relative flex items-center gap-1.5 sm:gap-2 flex-shrink-0 min-h-[26px]">
+          {hoverActionsBar}
+          <div className={`flex items-center gap-1.5 sm:gap-2 flex-shrink-0 text-[15px] desktop:text-[13px] min-h-[26px] ${contentOpacityClass}`}>
+            {windowPeriodic && progress && task.completedAt == null ? (
+              <RadialProgressRingWithTooltip progress={progress} />
+            ) : (
+              <>
+                {recurring && (
+                  <span title="Repeats"><RefreshCw className="w-3 h-3 text-muted" /></span>
+                )}
+
+                {dueLabel && (
+                  <span className={`tabular-nums font-medium ${completed ? 'text-secondary' : dueTextClass(urgency)}`}>
+                    {dueLabel}
+                  </span>
+                )}
+              </>
             )}
           </div>
-        )}
-
-        <div className={`flex items-center gap-1.5 sm:gap-2 flex-shrink-0 text-[15px] desktop:text-[13px] min-h-[26px] ${contentOpacityClass}`}>
-          {windowPeriodic && progress && task.completedAt == null ? (
-            <RadialProgressRingWithTooltip progress={progress} />
-          ) : (
-            <>
-              {recurring && (
-                <span title="Repeats"><RefreshCw className="w-3 h-3 text-muted" /></span>
-              )}
-
-              {dueLabel && (
-                <span className={`tabular-nums font-medium ${completed ? 'text-secondary' : dueTextClass(urgency)}`}>
-                  {dueLabel}
-                </span>
-              )}
-            </>
-          )}
         </div>
-      </div>
+      ) : (
+        hoverActionsBar
+      )}
     </div>
   </div>
 );

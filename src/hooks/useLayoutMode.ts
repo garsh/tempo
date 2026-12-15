@@ -5,6 +5,7 @@ export const MEDIA_COMPACT_LANDSCAPE =
   '(orientation: landscape) and (min-width: 568px) and (max-height: 540px)';
 export const MEDIA_DESKTOP = '(min-width: 1024px) and (min-height: 541px)';
 export const MEDIA_WIDE_DESKTOP = '(min-width: 1280px) and (min-height: 541px)';
+export const MEDIA_THREE_PANE = '(min-width: 1440px) and (min-height: 541px)';
 
 export type LayoutTier =
   | 'portrait'
@@ -19,6 +20,7 @@ export interface LayoutMode {
   isCompactLandscape: boolean;
   isDesktop: boolean;
   isWideDesktop: boolean;
+  isThreePane: boolean;
 }
 
 export function computeLayoutMode(matches: {
@@ -26,14 +28,16 @@ export function computeLayoutMode(matches: {
   compactLandscape: boolean;
   desktop: boolean;
   wideDesktop: boolean;
+  threePane?: boolean;
 }): LayoutMode {
-  if (matches.wideDesktop) {
+  if (matches.threePane || matches.wideDesktop) {
     return {
       tier: 'wide-desktop',
       isSplit: true,
       isCompactLandscape: false,
       isDesktop: true,
       isWideDesktop: true,
+      isThreePane: Boolean(matches.threePane),
     };
   }
   if (matches.desktop) {
@@ -43,6 +47,7 @@ export function computeLayoutMode(matches: {
       isCompactLandscape: false,
       isDesktop: true,
       isWideDesktop: false,
+      isThreePane: false,
     };
   }
   if (matches.compactLandscape) {
@@ -52,6 +57,7 @@ export function computeLayoutMode(matches: {
       isCompactLandscape: true,
       isDesktop: false,
       isWideDesktop: false,
+      isThreePane: false,
     };
   }
   if (matches.split) {
@@ -61,6 +67,7 @@ export function computeLayoutMode(matches: {
       isCompactLandscape: false,
       isDesktop: false,
       isWideDesktop: false,
+      isThreePane: false,
     };
   }
   return {
@@ -69,6 +76,7 @@ export function computeLayoutMode(matches: {
     isCompactLandscape: false,
     isDesktop: false,
     isWideDesktop: false,
+    isThreePane: false,
   };
 }
 
@@ -79,6 +87,7 @@ function readMatchMediaSnapshot(): LayoutMode {
       compactLandscape: false,
       desktop: false,
       wideDesktop: false,
+      threePane: false,
     });
   }
   return computeLayoutMode({
@@ -86,6 +95,7 @@ function readMatchMediaSnapshot(): LayoutMode {
     compactLandscape: window.matchMedia(MEDIA_COMPACT_LANDSCAPE).matches,
     desktop: window.matchMedia(MEDIA_DESKTOP).matches,
     wideDesktop: window.matchMedia(MEDIA_WIDE_DESKTOP).matches,
+    threePane: window.matchMedia(MEDIA_THREE_PANE).matches,
   });
 }
 
@@ -95,13 +105,15 @@ function sameLayoutMode(a: LayoutMode, b: LayoutMode): boolean {
     a.isSplit === b.isSplit &&
     a.isCompactLandscape === b.isCompactLandscape &&
     a.isDesktop === b.isDesktop &&
-    a.isWideDesktop === b.isWideDesktop
+    a.isWideDesktop === b.isWideDesktop &&
+    a.isThreePane === b.isThreePane
   );
 }
 
 /**
  * Tracks Tempo's responsive layout tier across Mobile Portrait, Compact Mobile Landscape,
- * Medium Split (tablets / narrow windows), Desktop (1024–1279px), and Wide Desktop (1280px+).
+ * Medium Split (tablets / narrow windows), Desktop (1024–1279px), Wide Desktop (1280px+),
+ * and Three-Pane Tasks dashboard (1440px+).
  */
 export function useLayoutMode(): LayoutMode {
   const [mode, setMode] = useState<LayoutMode>(readMatchMediaSnapshot);
@@ -116,6 +128,7 @@ export function useLayoutMode(): LayoutMode {
       window.matchMedia(MEDIA_COMPACT_LANDSCAPE),
       window.matchMedia(MEDIA_DESKTOP),
       window.matchMedia(MEDIA_WIDE_DESKTOP),
+      window.matchMedia(MEDIA_THREE_PANE),
     ];
 
     const sync = () => {

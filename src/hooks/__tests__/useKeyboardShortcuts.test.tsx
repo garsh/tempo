@@ -42,6 +42,7 @@ describe('useKeyboardShortcuts', () => {
       onSearch: vi.fn(),
       onEscape: vi.fn(),
       onOpenHelp: vi.fn(),
+      onViewTasks: vi.fn(),
       onViewCalendar: vi.fn(),
       onViewSoon: vi.fn(),
       onViewSomeday: vi.fn(),
@@ -57,10 +58,11 @@ describe('useKeyboardShortcuts', () => {
       ['n', 'onCapture', true],
       ['/', 'onSearch', true],
       ['?', 'onOpenHelp', false],
-      ['1', 'onViewCalendar', true],
-      ['2', 'onViewSoon', true],
-      ['3', 'onViewSomeday', true],
-      ['4', 'onViewRecurring', true],
+      ['1', 'onViewTasks', true],
+      ['2', 'onViewCalendar', true],
+      ['3', 'onViewSoon', true],
+      ['4', 'onViewSomeday', true],
+      ['5', 'onViewRecurring', true],
       ['t', 'onToday', true],
       ['[', 'onPrevPeriod', true],
       [']', 'onNextPeriod', true],
@@ -78,7 +80,7 @@ describe('useKeyboardShortcuts', () => {
 
     // Does not preventDefault when optional navigation handlers are omitted
     view.rerender({});
-    for (const key of ['/', '1', '2', '3', '4', 't', '[', ']']) {
+    for (const key of ['/', '1', '2', '3', '4', '5', 't', '[', ']']) {
       const event = new KeyboardEvent('keydown', { key, cancelable: true, bubbles: true });
       act(() => {
         window.dispatchEvent(event);

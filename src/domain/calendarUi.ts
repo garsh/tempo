@@ -54,6 +54,7 @@ export interface NewTaskDefaults {
  */
 export function resolveNewTaskDefaults(params: {
   activeView: ActiveMainView;
+  showDated?: boolean;
   showUndated: boolean;
   newTaskDefaultDate: NewTaskDefaultDate;
   selectedDateStr: string | null | undefined;
@@ -64,8 +65,17 @@ export function resolveNewTaskDefaults(params: {
   if (params.activeView === 'soon') {
     return { dueAt: null, someday: false };
   }
-  if (params.activeView === 'calendar' && !params.showUndated) {
+  if (params.activeView === 'calendar') {
     return { dueAt: params.selectedDateStr ?? undefined, someday: false };
+  }
+  if (params.activeView === 'tasks') {
+    const showDated = params.showDated ?? true;
+    if (showDated && !params.showUndated) {
+      return { dueAt: params.selectedDateStr ?? undefined, someday: false };
+    }
+    if (!showDated && params.showUndated) {
+      return { dueAt: null, someday: false };
+    }
   }
   if (params.newTaskDefaultDate === 'undated') {
     return { dueAt: null, someday: false };
@@ -220,27 +230,47 @@ export function saveStoredCalendarExpanded(expanded: boolean, storage?: Writable
   writeLocalStorage(CALENDAR_EXPANDED_STORAGE_KEY, expanded ? 'month' : 'week', storage);
 }
 
-export type ActiveMainView = 'calendar' | 'soon' | 'someday' | 'recurring';
+export type ActiveMainView = 'tasks' | 'calendar' | 'soon' | 'someday' | 'recurring';
 
 export const ACTIVE_VIEW_STORAGE_KEY = 'tempo_active_view';
+export const ACTIVE_VIEW_TASKS_MIGRATED_KEY = 'tempo_active_view_tasks_v1';
 
 /**
- * Reads which primary view ('calendar' | 'soon' | 'someday' | 'recurring') was last active.
- * Maps legacy 'tasks' to 'calendar' and defaults to 'calendar' if unset or invalid.
+ * Reads which primary view ('tasks' | 'calendar' | 'soon' | 'someday' | 'recurring') was last active.
+ * Performs a one-time migration from legacy 'calendar' -> 'tasks' when the migration flag is unset,
+ * and defaults to 'tasks' if unset or invalid.
  */
-export function readStoredActiveView(storage?: ReadableStorage): ActiveMainView {
+export function readStoredActiveView(
+  storage?: ReadableStorage & Partial<WritableStorage>
+): ActiveMainView {
   const raw = readLocalStorage(ACTIVE_VIEW_STORAGE_KEY, storage);
   if (raw === 'recurring') return 'recurring';
   if (raw === 'soon') return 'soon';
   if (raw === 'someday') return 'someday';
-  if (raw === 'calendar' || raw === 'tasks') return 'calendar';
-  return 'calendar';
+  if (raw === 'tasks') return 'tasks';
+  if (raw === 'calendar') {
+    const migrated = readLocalStorage(ACTIVE_VIEW_TASKS_MIGRATED_KEY, storage) === '1';
+    if (!migrated) {
+      const writable =
+        storage && typeof storage.setItem === 'function'
+          ? (storage as WritableStorage)
+          : undefined;
+      if (!storage || writable) {
+        writeLocalStorage(ACTIVE_VIEW_TASKS_MIGRATED_KEY, '1', writable);
+        writeLocalStorage(ACTIVE_VIEW_STORAGE_KEY, 'tasks', writable);
+      }
+      return 'tasks';
+    }
+    return 'calendar';
+  }
+  return 'tasks';
 }
 
 /**
- * Persists which primary view ('calendar' | 'soon' | 'someday' | 'recurring') is currently active.
+ * Persists which primary view ('tasks' | 'calendar' | 'soon' | 'someday' | 'recurring') is currently active.
  */
 export function saveStoredActiveView(view: ActiveMainView, storage?: WritableStorage): void {
+  writeLocalStorage(ACTIVE_VIEW_TASKS_MIGRATED_KEY, '1', storage);
   writeLocalStorage(ACTIVE_VIEW_STORAGE_KEY, view, storage);
 }
 

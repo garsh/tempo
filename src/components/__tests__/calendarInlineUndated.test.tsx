@@ -13,6 +13,7 @@ import {
   MEDIA_COMPACT_LANDSCAPE,
   MEDIA_DESKTOP,
   MEDIA_SPLIT,
+  MEDIA_THREE_PANE,
   MEDIA_WIDE_DESKTOP,
 } from '../../hooks/useLayoutMode';
 import type { RecurrenceRule, Task } from '../../types/task';
@@ -175,7 +176,7 @@ const WINDOW_RECURRENCE: RecurrenceRule = {
   intervalUnit: 'weeks',
 };
 
-describe('inline undated tasks in non-wide Calendar views', () => {
+describe('Tasks and Calendar visibility toggles & inline sections', () => {
   const mounted: Array<() => void> = [];
 
   beforeEach(() => {
@@ -219,7 +220,7 @@ describe('inline undated tasks in non-wide Calendar views', () => {
     expect(view.container.textContent).toContain('Periodic Task');
   });
 
-  it('toggles "Soon" via OverflowMenu on Calendar without hiding Calendar and persists across remount', async () => {
+  it('toggles "Soon" via OverflowMenu on Tasks without hiding Calendar and persists across remount', async () => {
     const todayKey = formatDate(new Date());
     mockDbState.tasks = [
       makeTask('1', 'Today Task', { dueAt: todayKey }),
@@ -237,12 +238,13 @@ describe('inline undated tasks in non-wide Calendar views', () => {
     expect(overflowMenuButton).not.toBeNull();
     act(() => overflowMenuButton!.click());
 
-    expect(findMenuItem(view.container, 'Dated')).toBeNull();
+    expect(findMenuItem(view.container, 'Calendar')?.getAttribute('aria-checked')).toBe('true');
+    expect(findMenuItem(view.container, 'Recurring')?.getAttribute('aria-checked')).toBe('true');
     const soonOption = findMenuItem(view.container, 'Soon');
     expect(soonOption?.getAttribute('aria-checked')).toBe('true');
     expect(soonOption?.disabled).toBe(false);
 
-    // Uncheck Soon -> Calendar keeps Dated tasks, hides inline Soon tasks
+    // Uncheck Soon -> Tasks keeps Dated & Recurring tasks, hides inline Soon tasks
     act(() => soonOption!.click());
 
     const savedPrefs = JSON.parse(localStorage.getItem(PREFS_STORAGE_KEY) ?? '{}');
@@ -250,7 +252,7 @@ describe('inline undated tasks in non-wide Calendar views', () => {
     expect(view.container.querySelector('[data-testid="calendar-inline-undated"]')).toBeNull();
     expect(view.container.textContent).toContain('Today Task');
     expect(view.container.textContent).not.toContain('Undated One-Time Task');
-    expect(view.container.textContent).not.toContain('Periodic Task');
+    expect(view.container.textContent).toContain('Periodic Task');
     expect(findMenuItem(view.container, 'Completed')).not.toBeNull();
     expect(findMenuItem(view.container, 'Overdue')).not.toBeNull();
 
@@ -280,7 +282,7 @@ describe('inline undated tasks in non-wide Calendar views', () => {
     expect(JSON.parse(localStorage.getItem(PREFS_STORAGE_KEY) ?? '{}').showUndated).toBe(true);
   });
 
-  it('renders Choice 1 DOM order: Overdue -> Today -> Recurring -> One-Time -> Completed', async () => {
+  it('renders Choice 1 DOM order in Tasks: Overdue -> Today -> Recurring -> Soon -> Completed', async () => {
     const todayKey = formatDate(new Date());
     const now = Date.now();
     mockDbState.tasks = [
@@ -313,7 +315,7 @@ describe('inline undated tasks in non-wide Calendar views', () => {
     expect(containerText.indexOf('One-Time Task')).toBeLessThan(containerText.indexOf('Completed Task'));
   });
 
-  it('collapses each Calendar section, persists across remount, and keeps Soon view independent', async () => {
+  it('collapses each Tasks section, persists across remount, and keeps Soon view independent', async () => {
     const todayKey = formatDate(new Date());
     const now = Date.now();
     mockDbState.tasks = [
@@ -338,7 +340,7 @@ describe('inline undated tasks in non-wide Calendar views', () => {
       ['Overdue', 'Overdue Task'],
       ['Today', 'Today Task'],
       ['Recurring', 'Periodic Task'],
-      ['One-Time', 'Undated One-Time Task'],
+      ['Soon', 'Undated One-Time Task'],
       ['Completed', 'Completed Task'],
     ];
 
@@ -359,22 +361,25 @@ describe('inline undated tasks in non-wide Calendar views', () => {
     });
     expect(localStorage.getItem(CALENDAR_COMPLETED_COLLAPSED_STORAGE_KEY)).toBe('true');
 
-    // Switching to dedicated Soon view keeps its own independent group expansion state
+    // Switching to pure Soon view renders only undated one-time tasks (no Periodic Task, no One-Time header)
     act(() => view.container.querySelector<HTMLButtonElement>('button[aria-label="Open menu"]')!.click());
-    const soonNavBtn = Array.from(view.container.querySelectorAll<HTMLButtonElement>('button')).find(
-      (b) => b.textContent?.trim() === 'Soon'
-    );
+    const soonNavBtn = Array.from(
+      view.container.querySelectorAll<HTMLButtonElement>('[data-testid="navigation-drawer"] button')
+    ).find((b) => b.textContent?.trim() === 'Soon');
     expect(soonNavBtn).toBeTruthy();
     act(() => soonNavBtn!.click());
 
-    expect(view.container.textContent).toContain('Periodic Task');
+    expect(view.container.querySelector('[data-testid="soon-view"]')).not.toBeNull();
+    expect(view.container.textContent).not.toContain('Periodic Task');
+    expect(view.container.querySelector('section[aria-label="One-Time"]')).toBeNull();
+    expect(findGroupHeader(view.container, 'One-Time')).toBeNull();
     expect(view.container.textContent).toContain('Undated One-Time Task');
 
     act(() => view.container.querySelector<HTMLButtonElement>('button[aria-label="Open menu"]')!.click());
-    const calendarNavBtn = Array.from(view.container.querySelectorAll<HTMLButtonElement>('button')).find(
-      (b) => b.textContent?.trim() === 'Calendar'
-    );
-    act(() => calendarNavBtn!.click());
+    const tasksNavBtn = Array.from(
+      view.container.querySelectorAll<HTMLButtonElement>('[data-testid="navigation-drawer"] button')
+    ).find((b) => b.textContent?.trim() === 'Tasks');
+    act(() => tasksNavBtn!.click());
 
     view.unmount();
 
@@ -411,8 +416,9 @@ describe('inline undated tasks in non-wide Calendar views', () => {
 
     const recurringBtn = findGroupHeader(view.container, 'Recurring');
     expect(recurringBtn?.textContent).toBe('Recurring');
-    const oneTimeBtn = findGroupHeader(view.container, 'One-Time');
-    expect(oneTimeBtn?.textContent).toBe('One-Time');
+    const soonBtn = findGroupHeader(view.container, 'Soon');
+    expect(soonBtn?.textContent).toBe('Soon');
+    expect(findGroupHeader(view.container, 'One-Time')).toBeNull();
 
     const emptyMsg = Array.from(view.container.querySelectorAll('p')).find((p) =>
       p.textContent?.includes('No tasks scheduled for today')
@@ -444,6 +450,7 @@ describe('inline undated tasks in non-wide Calendar views', () => {
       ['compact-landscape', (q) => q === MEDIA_SPLIT || q === MEDIA_COMPACT_LANDSCAPE],
       ['medium-split', (q) => q === MEDIA_SPLIT],
       ['desktop', (q) => q === MEDIA_SPLIT || q === MEDIA_DESKTOP],
+      ['wide-desktop-1280', (q) => q === MEDIA_SPLIT || q === MEDIA_DESKTOP || q === MEDIA_WIDE_DESKTOP],
     ];
 
     for (const [, predicate] of nonWideTiers) {
@@ -469,7 +476,13 @@ describe('inline undated tasks in non-wide Calendar views', () => {
     }
 
     vi.restoreAllMocks();
-    stubMatchMedia((q) => q === MEDIA_SPLIT || q === MEDIA_DESKTOP || q === MEDIA_WIDE_DESKTOP);
+    stubMatchMedia(
+      (q) =>
+        q === MEDIA_SPLIT ||
+        q === MEDIA_DESKTOP ||
+        q === MEDIA_WIDE_DESKTOP ||
+        q === MEDIA_THREE_PANE
+    );
 
     const wideView = mount(<App />);
     mounted.push(wideView.unmount);
@@ -494,7 +507,7 @@ describe('inline undated tasks in non-wide Calendar views', () => {
     expect(wideView.container.querySelector('[data-testid="calendar-split-pane"]')).not.toBeNull();
     expect(wideView.container.textContent).not.toContain('Undated One-Time Task');
 
-    // Re-enable Soon -> 3-pane calendar returns; switching to Soon nav shows standalone TasksView
+    // Re-enable Soon -> 3-pane Tasks returns; switching to Soon nav shows standalone pure SoonView
     act(() => findMenuItem(wideView.container, 'Soon')!.click());
     expect(wideView.container.querySelector('[data-testid="calendar-three-pane"]')).not.toBeNull();
     const soonNavBtn = Array.from(
@@ -502,8 +515,94 @@ describe('inline undated tasks in non-wide Calendar views', () => {
     ).find((b) => b.textContent?.includes('Soon'));
     expect(soonNavBtn).toBeTruthy();
     act(() => soonNavBtn!.click());
-    expect(wideView.container.querySelector('[data-testid="tasks-view"]')).not.toBeNull();
+    expect(wideView.container.querySelector('[data-testid="soon-view"]')).not.toBeNull();
     expect(wideView.container.textContent).not.toContain('Today Task');
+    expect(wideView.container.textContent).not.toContain('Periodic Task');
     expect(wideView.container.textContent).toContain('Undated One-Time Task');
+  });
+
+  it('keeps pure Calendar dated-only and supports toggling Calendar OFF in Tasks with Overdue + Today Completed', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 10, 18, 12, 0));
+    const todayKey = formatDate(new Date());
+    const now = Date.now();
+    mockDbState.tasks = [
+      makeTask('1', 'Dated Overdue Task', { dueAt: '2026-11-16' }),
+      makeTask('2', 'Today Task', { dueAt: todayKey }),
+      makeTask('3', 'Overdue Approx Task', {
+        recurrence: {
+          type: 'after_completion',
+          intervalValue: 2,
+          maxIntervalValue: 4,
+          intervalUnit: 'days',
+        },
+        completionHistory: [new Date(2026, 10, 10, 10, 0).getTime()],
+      }),
+      makeTask('4', 'Open Approx Task', { recurrence: WINDOW_RECURRENCE }),
+      makeTask('5', 'Undated One-Time Task'),
+      makeTask('6', 'Done Earlier Today', {
+        dueAt: todayKey,
+        completedAt: now,
+        completionHistory: [now],
+      }),
+    ];
+
+    const view = mount(<App />);
+    mounted.push(view.unmount);
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    // In Tasks view on Today: overdue approx appears under Overdue (not duplicated in Recurring), open approx under Recurring
+    const overdueSection = view.container.querySelector('[data-testid="tasks-day-recurring"]');
+    expect(overdueSection?.textContent).toContain('Open Approx Task');
+    expect(overdueSection?.textContent).not.toContain('Overdue Approx Task');
+    expect(view.container.textContent).toContain('Overdue Approx Task');
+
+    // Selecting tomorrow hides Overdue and Recurring in Tasks view while keeping Soon
+    const tomorrowBtn = view.container.querySelector<HTMLButtonElement>('button[data-date="2026-11-19"]');
+    expect(tomorrowBtn).not.toBeNull();
+    act(() => tomorrowBtn!.click());
+    expect(view.container.querySelector('[data-testid="tasks-day-recurring"]')).toBeNull();
+    expect(view.container.textContent).not.toContain('Open Approx Task');
+    expect(view.container.textContent).toContain('Undated One-Time Task');
+
+    // Return to Today, then toggle Calendar OFF in Tasks -> TasksOffCalendarView shows Overdue (dated + approx), Recurring, Soon, Completed
+    const todayBtn = view.container.querySelector<HTMLButtonElement>('button[data-date="2026-11-18"]');
+    act(() => todayBtn!.click());
+    const moreBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="More options"]');
+    act(() => moreBtn!.click());
+    act(() => findMenuItem(view.container, 'Calendar')!.click());
+    act(() => view.container.querySelector<HTMLElement>('[data-testid="overflow-menu-layer"]')?.click());
+
+    expect(view.container.querySelector('[data-testid="tasks-off-calendar-view"]')).not.toBeNull();
+    expect(view.container.textContent).toContain('Dated Overdue Task');
+    expect(view.container.textContent).toContain('Overdue Approx Task');
+    expect(view.container.textContent).toContain('Open Approx Task');
+    expect(view.container.textContent).toContain('Undated One-Time Task');
+    expect(view.container.textContent).toContain('Done Earlier Today');
+    expect(view.container.textContent).not.toContain('Today Task');
+
+    // Switch to pure Calendar -> shows only dated items (no Open Approx, Overdue Approx, or Undated One-Time)
+    act(() => view.container.querySelector<HTMLButtonElement>('button[aria-label="Open menu"]')!.click());
+    const calNavBtn = Array.from(
+      view.container.querySelectorAll<HTMLButtonElement>('[data-testid="navigation-drawer"] button')
+    ).find((b) => b.textContent?.trim() === 'Calendar');
+    act(() => calNavBtn!.click());
+
+    expect(view.container.textContent).toContain('Dated Overdue Task');
+    expect(view.container.textContent).toContain('Today Task');
+    expect(view.container.textContent).toContain('Done Earlier Today');
+    expect(view.container.textContent).not.toContain('Overdue Approx Task');
+    expect(view.container.textContent).not.toContain('Open Approx Task');
+    expect(view.container.textContent).not.toContain('Undated One-Time Task');
+
+    // Pure Calendar overflow menu only has Details, Completed, Overdue (no Calendar, Recurring, or Soon toggles)
+    act(() => view.container.querySelector<HTMLButtonElement>('button[aria-label="More options"]')!.click());
+    expect(findMenuItem(view.container, 'Calendar')).toBeNull();
+    expect(findMenuItem(view.container, 'Recurring')).toBeNull();
+    expect(findMenuItem(view.container, 'Soon')).toBeNull();
+    expect(findMenuItem(view.container, 'Overdue')).not.toBeNull();
+    expect(findMenuItem(view.container, 'Completed')).not.toBeNull();
   });
 });

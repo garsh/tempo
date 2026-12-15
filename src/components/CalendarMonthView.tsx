@@ -599,7 +599,11 @@ export function CalendarMonthView({
             >
               <span
                 className={`${
-                  rowHeight >= 40 ? 'w-8 h-8 text-[14px]' : 'w-7 h-7 text-[15px]'
+                  rowHeight >= 52
+                    ? 'w-9 h-9 text-[15px]'
+                    : rowHeight >= 40
+                      ? 'w-8 h-8 text-[14px]'
+                      : 'w-7 h-7 text-[15px]'
                 } inline-flex items-center justify-center rounded-full leading-none font-semibold ${
                   selected
                     ? 'bg-accent text-white'
@@ -614,7 +618,9 @@ export function CalendarMonthView({
               </span>
               <span
                 aria-hidden="true"
-                className={`pointer-events-none absolute left-1/2 -translate-x-1/2 top-1/2 mt-2 w-3 h-0.5 rounded-full ${
+                className={`pointer-events-none absolute left-1/2 -translate-x-1/2 top-1/2 ${
+                  rowHeight >= 52 ? 'mt-2.5' : 'mt-2'
+                } w-3 h-0.5 rounded-full ${
                   !hasTasks
                     ? 'opacity-0'
                     : selected
