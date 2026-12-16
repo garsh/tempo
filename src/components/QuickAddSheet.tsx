@@ -50,6 +50,7 @@ import { SnoozeChoiceMenu } from './menu/SnoozeChoiceMenu';
 import { descriptionExpandsDialog } from './quickAdd/descriptionLayout';
 import { RepeatPanel, type EndMode } from './quickAdd/RepeatPanel';
 import { useLatest } from '../hooks/useLatest';
+import { readKeyboardInset, subscribeKeyboardInset } from '../hooks/useKeyboardInset';
 
 function ToolButton({
   label,
@@ -185,33 +186,17 @@ export function QuickAddSheet({
 
   if (!isOpen && keyboardInset !== 0) setKeyboardInset(0);
   if (isOpen && panel !== 'none' && keyboardInset !== 0 && typeof window !== 'undefined') {
-    const vv = window.visualViewport;
-    const activeInset = vv
-      ? Math.max(0, Math.round(window.innerHeight - (vv.height + vv.offsetTop)))
-      : 0;
-    if (activeInset <= 100) setKeyboardInset(0);
+    if (readKeyboardInset() === 0) setKeyboardInset(0);
   }
 
-  // Visual viewport tracking for virtual keyboard
+  // Visual viewport / VirtualKeyboard tracking for virtual keyboard
   useEffect(() => {
     if (!isOpen) return;
     if (typeof window === 'undefined') return;
-    const vv = window.visualViewport;
-    if (!vv) return;
 
-    const update = () => {
-      const activeInset = Math.max(0, Math.round(window.innerHeight - (vv.height + vv.offsetTop)));
-      setKeyboardInset(activeInset > 100 ? activeInset : 0);
-    };
-
-    vv.addEventListener('resize', update);
-    vv.addEventListener('scroll', update);
+    const update = () => setKeyboardInset(readKeyboardInset());
     update();
-
-    return () => {
-      vv.removeEventListener('resize', update);
-      vv.removeEventListener('scroll', update);
-    };
+    return subscribeKeyboardInset(update);
   }, [isOpen]);
 
   // When opening the Repeat panel, dismiss any text-field keyboard focus so the window can expand fully
@@ -1345,7 +1330,9 @@ export function QuickAddSheet({
     : 'relative w-full max-w-xl sm:max-w-2xl flex flex-col bg-elevated rounded-2xl sm:rounded-3xl border border-line/80 shadow-2xl overflow-y-auto';
 
   const dialogStyle: React.CSSProperties | undefined = expanded
-    ? undefined
+    ? keyboardInset > 0
+      ? { bottom: `${keyboardInset}px`, paddingBottom: '0px' }
+      : undefined
     : {
         maxHeight: keyboardInset > 0
           ? `calc(100dvh - ${keyboardInset}px - max(24px, env(safe-area-inset-top)))`
@@ -1367,7 +1354,7 @@ export function QuickAddSheet({
     >
       <button
         type="button"
-        className="fixed inset-0 bg-black/40 backdrop-blur-[2px]"
+        className="fixed inset-0 bg-scrim hover-pointer:backdrop-blur-[2px]"
         aria-label="Dismiss"
         onClick={onClose}
       />

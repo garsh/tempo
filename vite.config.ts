@@ -31,8 +31,8 @@ export default defineConfig({
         short_name: 'Tempo',
         description:
           'Local-first PWA for managing periodic and recurring routines with calendar view and Google Drive sync.',
-        theme_color: '#F2F4F9',
-        background_color: '#F2F4F9',
+        theme_color: '#000000',
+        background_color: '#000000',
         display: 'standalone',
         orientation: 'any',
         start_url: '/',

@@ -161,7 +161,7 @@
     overscroll-behavior-y: contain;
   }
   body {
-    @apply text-ink antialiased min-h-screen selection:bg-accent/20 selection:text-ink;
+    @apply text-ink antialiased min-h-dvh selection:bg-accent/20 selection:text-ink;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial,
       sans-serif;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
@@ -217,9 +217,14 @@ dialog:modal {
 
 dialog::backdrop {
   background: var(--scrim);
-  backdrop-filter: blur(2px);
   overflow: hidden;
   overscroll-behavior: contain;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  dialog::backdrop {
+    backdrop-filter: blur(2px);
+  }
 }
 
 .nav-drawer {

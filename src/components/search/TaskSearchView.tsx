@@ -18,6 +18,7 @@ import {
 } from '../../domain/search';
 import { parseDate } from '../../domain/recurrence';
 import { useTodayKey } from '../../hooks/useTodayKey';
+import { useKeyboardInset } from '../../hooks/useKeyboardInset';
 
 import { TaskCard } from '../TaskCard';
 import { TaskGroupHeader } from '../shell/TaskGroupHeader';
@@ -84,6 +85,7 @@ export function TaskSearchView({
   const deferredQuery = useDeferredValue(query);
   const [occurrenceCache] = useState(createNextOccurrenceCache);
   const todayKey = useTodayKey();
+  const keyboardInset = useKeyboardInset(!embedded);
 
   useEffect(() => {
     resolvedInputRef.current?.focus({ preventScroll: true });
@@ -323,7 +325,10 @@ export function TaskSearchView({
 
       <div className="flex-1 flex min-h-0 relative">
         <main className="flex-1 min-w-0 flex flex-col min-h-0 bg-canvas desktop:bg-surface">
-          <div className="flex-1 overflow-y-auto overscroll-y-contain scroll-stable min-h-0 px-3 sm:px-5 pt-2 pb-20">
+          <div
+            className="flex-1 overflow-y-auto overscroll-y-contain scroll-stable min-h-0 px-3 sm:px-5 pt-2 pb-20"
+            style={keyboardInset > 0 ? { paddingBottom: `calc(5rem + ${keyboardInset}px)` } : undefined}
+          >
             <div className="max-w-3xl mx-auto w-full space-y-2" data-testid="search-results">
               {!hasQuery && !trimmedDeferred ? (
                 <p className="text-sm text-muted px-4 py-10 text-center">

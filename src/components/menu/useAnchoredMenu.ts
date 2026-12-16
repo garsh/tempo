@@ -1,5 +1,6 @@
 import { useLayoutEffect, useState, type RefObject } from 'react';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
+import { readVirtualKeyboardInset, subscribeKeyboardInset } from '../../hooks/useKeyboardInset';
 
 const MENU_MARGIN = 8;
 const DEFAULT_MENU_WIDTH = 188;
@@ -47,9 +48,12 @@ export function dateChoiceMenuPosition(
 
 function currentViewport(): ViewportBox {
   const vv = window.visualViewport;
+  const baseHeight = vv?.height ?? window.innerHeight;
+  const vkInset = readVirtualKeyboardInset();
+  const height = vkInset > 0 ? Math.min(baseHeight, Math.max(0, window.innerHeight - vkInset)) : baseHeight;
   return {
     width: vv?.width ?? window.innerWidth,
-    height: vv?.height ?? window.innerHeight,
+    height,
     offsetTop: vv?.offsetTop ?? 0,
     offsetLeft: vv?.offsetLeft ?? 0,
   };
@@ -119,13 +123,10 @@ export function useAnchoredMenu({
     };
     update();
     window.addEventListener('resize', update);
-    const vv = window.visualViewport;
-    vv?.addEventListener('resize', update);
-    vv?.addEventListener('scroll', update);
+    const unsubscribeKeyboard = subscribeKeyboardInset(update);
     return () => {
       window.removeEventListener('resize', update);
-      vv?.removeEventListener('resize', update);
-      vv?.removeEventListener('scroll', update);
+      unsubscribeKeyboard();
     };
   }, [open, anchorRef, anchorRect, menuHeight, menuWidth]);
 

@@ -6,10 +6,12 @@ import { ErrorBoundary } from './components/ErrorBoundary'
 import { PwaUpdatePrompt } from './components/PwaUpdatePrompt'
 import { getPrefs, subscribePrefs } from './prefs/prefs'
 import { applyTheme } from './prefs/theme'
+import { enableVirtualKeyboardOverlay } from './hooks/useKeyboardInset'
 
 // Settings › Appearance: System follows prefers-color-scheme; Light/Dark pin it.
 applyTheme(getPrefs().theme)
 subscribePrefs(() => applyTheme(getPrefs().theme))
+enableVirtualKeyboardOverlay()
 
 // `npm run dev` does not register the PWA service worker. If a production build was
 // ever served on this origin (e.g. bird.lan:5180), its old SW would keep serving the
