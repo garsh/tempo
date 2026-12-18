@@ -7,19 +7,20 @@ declare global {
     google?: {
       accounts: {
         oauth2: {
-          initTokenClient: (config: {
+          initCodeClient: (config: {
             client_id: string;
             scope: string;
+            ux_mode?: 'popup' | 'redirect';
+            login_hint?: string;
+            select_account?: boolean;
             callback: (response: {
-              access_token?: string;
-              expires_in?: number;
+              code?: string;
               error?: string;
+              error_description?: string;
             }) => void;
             error_callback?: (err: { type?: string; message?: string }) => void;
-            prompt?: string;
-            hint?: string;
           }) => {
-            requestAccessToken: (overrideConfig?: { prompt?: string; hint?: string }) => void;
+            requestCode: () => void;
           };
           /** Present when the GIS script has loaded. Revokes an access token. */
           revoke?: (
@@ -43,14 +44,17 @@ const EXPIRY_SKEW_MS = 60_000;
 const GIS_SCRIPT_URL = 'https://accounts.google.com/gsi/client';
 const GIS_SCRIPT_LOAD_TIMEOUT_MS = 15_000;
 const GIS_REVOKE_TIMEOUT_MS = 5_000;
-const SILENT_AUTH_TIMEOUT_MS = 20_000;
+const AUTH_API_BASE = '/api/auth';
+const AUTH_CSRF_HEADER = 'X-Tempo-Auth';
+const PROXY_TIMEOUT_MS = 15_000;
 
 type CachedToken = { token: string; expiresAt: number };
 
-/** In-memory only. A reload uses silent GIS refresh instead of reading storage. */
+/** In-memory only. A reload uses the stateless refresh proxy instead of reading storage. */
 let cachedToken: CachedToken | null = null;
 let authGeneration = 0;
 let loadScriptPromise: Promise<void> | null = null;
+let inflightSilentRefresh: Promise<string> | null = null;
 
 export class AuthOfflineError extends Error {
   constructor() {
@@ -206,14 +210,139 @@ export function isAuthInteractionError(err: unknown): boolean {
 }
 
 export function isGoogleScriptLoaded(): boolean {
-  return typeof window !== 'undefined' && Boolean(window.google?.accounts?.oauth2);
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.google?.accounts?.oauth2?.initCodeClient === 'function'
+  );
+}
+
+async function fetchAuthProxy(path: string, init: RequestInit = {}): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), PROXY_TIMEOUT_MS);
+  try {
+    const headers = new Headers(init.headers);
+    headers.set(AUTH_CSRF_HEADER, '1');
+    return await fetch(`${AUTH_API_BASE}${path}`, {
+      ...init,
+      credentials: 'same-origin',
+      headers,
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function parseProxyJson(resp: Response): Promise<Record<string, unknown> | null> {
+  try {
+    const parsed: unknown = await resp.json();
+    if (typeof parsed === 'object' && parsed !== null) {
+      return parsed as Record<string, unknown>;
+    }
+  } catch {
+    /* ignore invalid or empty JSON */
+  }
+  return null;
+}
+
+/**
+ * Refresh the 1-hour Drive access token invisibly via the stateless `/api/auth/refresh`
+ * proxy using the browser's `HttpOnly` refresh cookie (zero OAuth popup or flash).
+ */
+async function refreshAccessTokenViaProxy(): Promise<string> {
+  if (inflightSilentRefresh) return inflightSilentRefresh;
+
+  const startGeneration = authGeneration;
+  const pending = (async () => {
+    let resp: Response;
+    try {
+      resp = await fetchAuthProxy('/refresh', { method: 'POST' });
+    } catch {
+      if (browserIsOffline()) throw new AuthOfflineError();
+      throw new Error('Failed to refresh Google session');
+    }
+
+    const data = await parseProxyJson(resp);
+    if (authGeneration !== startGeneration) {
+      throw new Error('Signed out');
+    }
+
+    if (resp.status === 401) {
+      clearStoredToken();
+      const errCode = typeof data?.error === 'string' ? data.error : 'interaction_required';
+      throw new GoogleAuthError(errCode, 'interaction_required');
+    }
+
+    if (!resp.ok) {
+      const errCode = typeof data?.error === 'string' ? data.error : 'upstream_unavailable';
+      throw new Error(errCode);
+    }
+
+    const accessToken = typeof data?.access_token === 'string' ? data.access_token : '';
+    if (!accessToken) {
+      throw new Error('No access token returned from auth refresh.');
+    }
+
+    const expiresIn = typeof data?.expires_in === 'number' ? data.expires_in : undefined;
+    storeAccessToken(accessToken, expiresIn);
+    return accessToken;
+  })();
+
+  inflightSilentRefresh = pending;
+  try {
+    return await pending;
+  } finally {
+    if (inflightSilentRefresh === pending) {
+      inflightSilentRefresh = null;
+    }
+  }
+}
+
+async function exchangeAuthCodeViaProxy(code: string, startGeneration: number): Promise<string> {
+  let resp: Response;
+  try {
+    resp = await fetchAuthProxy('/exchange', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code }),
+    });
+  } catch {
+    if (browserIsOffline()) throw new AuthOfflineError();
+    throw new Error('Failed to exchange Google sign-in code.');
+  }
+
+  const data = await parseProxyJson(resp);
+  if (authGeneration !== startGeneration) {
+    throw new Error('Signed out');
+  }
+
+  if (resp.status === 401) {
+    clearStoredToken();
+    const errCode = typeof data?.error === 'string' ? data.error : 'interaction_required';
+    throw new GoogleAuthError(errCode, 'interaction_required');
+  }
+
+  if (!resp.ok) {
+    const errCode =
+      typeof data?.error === 'string' ? data.error : 'Failed to exchange Google sign-in code.';
+    throw new Error(errCode);
+  }
+
+  const accessToken = typeof data?.access_token === 'string' ? data.access_token : '';
+  if (!accessToken) {
+    throw new Error('No access token returned from Google Sign-In.');
+  }
+
+  const expiresIn = typeof data?.expires_in === 'number' ? data.expires_in : undefined;
+  storeAccessToken(accessToken, expiresIn);
+  return accessToken;
 }
 
 /**
  * Request a Drive AppData access token.
- * - interactive: may show Google consent UI
- * - silent: prompt '' — fails if user must consent again
- * The token stays in memory for this page load only.
+ * - interactive: opens Google's Authorization Code popup and exchanges the code at `/api/auth/exchange`
+ * - silent: posts to `/api/auth/refresh` using the `HttpOnly` refresh cookie (no popup)
+ * The access token stays in memory for this page load only.
  */
 export function requestGoogleAccessToken(
   clientId: string,
@@ -223,40 +352,40 @@ export function requestGoogleAccessToken(
   const cached = getCachedAccessToken();
   if (cached) return Promise.resolve(cached);
 
+  if (mode === 'silent') {
+    return refreshAccessTokenViaProxy();
+  }
+
   return new Promise((resolve, reject) => {
-    if (typeof window === 'undefined' || !window.google?.accounts?.oauth2) {
+    if (
+      typeof window === 'undefined' ||
+      typeof window.google?.accounts?.oauth2?.initCodeClient !== 'function'
+    ) {
       reject(new Error('Google Identity Services script not loaded.'));
       return;
     }
 
     const startGeneration = authGeneration;
     let settled = false;
-    let timeoutId: ReturnType<typeof setTimeout> | null = null;
 
     const finishResolve = (token: string) => {
       if (settled) return;
       settled = true;
-      if (timeoutId) clearTimeout(timeoutId);
       resolve(token);
     };
 
     const finishReject = (err: unknown) => {
       if (settled) return;
       settled = true;
-      if (timeoutId) clearTimeout(timeoutId);
       reject(err);
     };
 
-    if (mode === 'silent') {
-      timeoutId = setTimeout(() => {
-        finishReject(new GoogleAuthError('Silent sign-in timed out', 'interaction_required'));
-      }, SILENT_AUTH_TIMEOUT_MS);
-    }
-
     try {
-      const client = window.google.accounts.oauth2.initTokenClient({
+      const client = window.google.accounts.oauth2.initCodeClient({
         client_id: clientId,
         scope: SCOPES,
+        ux_mode: 'popup',
+        ...(opts.hint ? { login_hint: opts.hint } : { select_account: true }),
         callback: (resp) => {
           if (authGeneration !== startGeneration) {
             finishReject(new Error('Signed out'));
@@ -270,11 +399,13 @@ export function requestGoogleAccessToken(
                 INTERACTION_ERROR_RE.test(resp.error) ? 'interaction_required' : 'unknown'
               )
             );
-          } else if (resp.access_token) {
-            storeAccessToken(resp.access_token, resp.expires_in);
-            finishResolve(resp.access_token);
+          } else if (resp.code) {
+            void exchangeAuthCodeViaProxy(resp.code, startGeneration).then(
+              finishResolve,
+              finishReject
+            );
           } else {
-            finishReject(new Error('No access token returned from Google Sign-In.'));
+            finishReject(new Error('No authorization code returned from Google Sign-In.'));
           }
         },
         error_callback: (err) => {
@@ -294,13 +425,7 @@ export function requestGoogleAccessToken(
         },
       });
 
-      if (mode === 'silent') {
-        client.requestAccessToken(opts.hint ? { prompt: '', hint: opts.hint } : { prompt: '' });
-      } else if (opts.hint) {
-        client.requestAccessToken({ prompt: '', hint: opts.hint });
-      } else {
-        client.requestAccessToken();
-      }
+      client.requestCode();
     } catch (err) {
       finishReject(err);
     }
@@ -312,7 +437,8 @@ function browserIsOffline(): boolean {
 }
 
 /**
- * Prefer the in-memory token; otherwise request silently or interactively.
+ * Prefer the in-memory token; otherwise refresh silently via `/api/auth/refresh`
+ * or start an interactive GIS code popup.
  * Interactive requests run synchronously once the GIS script is loaded so
  * browser user-gesture activation is preserved for OAuth popups.
  * Offline reloads fail soft with AuthOfflineError so the cached account stays put.
@@ -326,16 +452,16 @@ export async function ensureGoogleAccessToken(
 
   if (browserIsOffline()) throw new AuthOfflineError();
 
+  if (!opts.allowInteractive) {
+    return requestGoogleAccessToken(clientId, 'silent', { hint: opts.hint });
+  }
+
   if (!isGoogleScriptLoaded()) {
     await loadGoogleScript();
     if (browserIsOffline()) throw new AuthOfflineError();
   }
 
-  if (opts.allowInteractive) {
-    return requestGoogleAccessToken(clientId, 'interactive', { hint: opts.hint });
-  }
-
-  return requestGoogleAccessToken(clientId, 'silent', { hint: opts.hint });
+  return requestGoogleAccessToken(clientId, 'interactive', { hint: opts.hint });
 }
 
 function broadcastSignOut(): void {
@@ -352,6 +478,7 @@ function broadcastSignOut(): void {
 function dropLocalAuthState(): string | null {
   const token = cachedToken?.token ?? null;
   authGeneration += 1;
+  inflightSilentRefresh = null;
   clearStoredToken();
   return token;
 }
@@ -410,12 +537,28 @@ async function revokeTokenBestEffort(token: string): Promise<void> {
   if (!revoked) await revokeWithHttp(token);
 }
 
+async function logoutProxyBestEffort(): Promise<void> {
+  try {
+    await fetch(`${AUTH_API_BASE}/logout`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { [AUTH_CSRF_HEADER]: '1' },
+      keepalive: true,
+    });
+  } catch {
+    /* offline or blocked; local sign-out still stands */
+  }
+}
+
 /**
- * Drop the token, tell other tabs, and best-effort revoke it at Google.
+ * Drop the token, tell other tabs, clear the refresh cookie, and best-effort revoke at Google.
  * Does not block on the network. Does not delete local tasks.
  */
 export async function signOutGoogleSession(): Promise<void> {
   const token = dropLocalAuthState();
   broadcastSignOut();
-  if (token) await revokeTokenBestEffort(token);
+  await Promise.all([
+    logoutProxyBestEffort(),
+    token ? revokeTokenBestEffort(token) : Promise.resolve(),
+  ]);
 }

@@ -7,12 +7,24 @@ const autoSyncMocks = vi.hoisted(() => ({
   triggerDebouncedSync: vi.fn(),
   runDriveSync: vi.fn(),
   canAutoSync: vi.fn(() => false),
-  readSyncStatusSnapshot: vi.fn(() => ({
-    phase: 'idle' as const,
-    lastSyncedAt: null,
-    lastError: null,
-    account: null,
-  })),
+  readSyncStatusSnapshot: vi.fn(
+    (): {
+      phase: 'idle' | 'syncing' | 'ok' | 'error' | 'skipped';
+      lastSyncedAt: number | null;
+      lastError: string | null;
+      account: { email: string } | null;
+      authPrompt?: {
+        reason: 'popup_blocked' | 'popup_blocked_interactive' | 'auth_required';
+        dismissed: boolean;
+      } | null;
+    } => ({
+      phase: 'idle',
+      lastSyncedAt: null,
+      lastError: null,
+      account: null,
+      authPrompt: null,
+    })
+  ),
   subscribeSyncStatusChange: vi.fn(() => () => {}),
   getLastSyncError: vi.fn(() => null),
   isDriveSyncInflight: vi.fn(() => false),
@@ -27,7 +39,7 @@ const autoSyncMocks = vi.hoisted(() => ({
 
 vi.mock('../../sync/autoSync', () => autoSyncMocks);
 
-vi.mock('../../sync/googleAuth', () => ({
+const googleAuthMocks = vi.hoisted(() => ({
   getStoredClientId: vi.fn(() => ''),
   subscribeGoogleSignOut: vi.fn(() => () => {}),
   isPopupBlockedError: vi.fn(() => false),
@@ -37,10 +49,14 @@ vi.mock('../../sync/googleAuth', () => ({
   applyRemoteSignOut: vi.fn(),
 }));
 
-vi.mock('../../sync/googleAccount', () => ({
-  getGoogleAccount: vi.fn(() => null),
+vi.mock('../../sync/googleAuth', () => googleAuthMocks);
+
+const googleAccountMocks = vi.hoisted(() => ({
+  getGoogleAccount: vi.fn((): { email: string } | null => null),
   setGoogleAccount: vi.fn(),
 }));
+
+vi.mock('../../sync/googleAccount', () => googleAccountMocks);
 
 import { useAutoSync } from '../useAutoSync';
 import {
@@ -129,5 +145,52 @@ describe('useAutoSync preferences wiring', () => {
     });
 
     expect(autoSyncMocks.triggerDebouncedSync).not.toHaveBeenCalled();
+  });
+});
+
+describe('useAutoSync GIS script loading', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubGlobal('localStorage', createMockStorage());
+    resetPrefsCache();
+  });
+
+  afterEach(() => {
+    resetPrefsCache();
+    vi.unstubAllGlobals();
+    document.body.replaceChildren();
+  });
+
+  it('does not call loadGoogleScript when mounted while signed in', () => {
+    googleAuthMocks.getStoredClientId.mockReturnValue('client-123');
+    googleAccountMocks.getGoogleAccount.mockReturnValue({ email: 'u@example.com' });
+    autoSyncMocks.canAutoSync.mockReturnValue(true);
+
+    const view = mountHook();
+
+    expect(googleAuthMocks.loadGoogleScript).not.toHaveBeenCalled();
+    view.unmount();
+  });
+
+  it('calls loadGoogleScript when status.authPrompt becomes active and Google Script is not loaded', async () => {
+    googleAuthMocks.getStoredClientId.mockReturnValue('client-123');
+    googleAuthMocks.isGoogleScriptLoaded.mockReturnValue(false);
+    autoSyncMocks.readSyncStatusSnapshot.mockReturnValue({
+      phase: 'idle',
+      lastSyncedAt: null,
+      lastError: null,
+      account: null,
+      authPrompt: { reason: 'auth_required', dismissed: false },
+    });
+
+    const view = mountHook();
+
+    await act(async () => {
+      // Wait for the initial sync status change to trigger
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+
+    expect(googleAuthMocks.loadGoogleScript).toHaveBeenCalledTimes(1);
+    view.unmount();
   });
 });

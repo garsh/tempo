@@ -61,18 +61,20 @@ You have access to the `local-gpu-subagent` MCP server backed by a local RTX 507
 ## Commands & Workflows
 - **Development Server**: `npm run dev`
   - Runs on port `5180` (binds to `0.0.0.0` / host: true).
-  - Configured to accept `bird.lan:5180` (and `localhost:5180`).
+  - Configured to accept `bird.lan:5180` (and `localhost:5180`), and proxies `/api` to `http://127.0.0.1:3002`.
+  - **Local OAuth Refresh Proxy**: `npm run dev:auth` runs `auth-server/server.ts` on port `3002` (reads `.env`).
   - **Updating**: Vite serves source files with Hot Module Replacement (HMR), so `src/` edits appear automatically. Restart `npm run dev` only if `vite.config.ts` or `package.json` dependencies change.
 - **Run Unit Tests**: `npx vitest run`
 - **Production Build & Server (`https://tempo.bot.nu`)**: `npm run build`
-  - Served by the `caddy-proxy` Docker container (configured in `/home/bgarcia/work/ourmaps/Caddyfile`), which bind-mounts `/home/bgarcia/work/tempo/dist` read-only at `/srv/tempo`.
+  - Served by the `caddy-proxy` Docker container (configured in `/home/bgarcia/work/ourmaps/Caddyfile`), which bind-mounts `/home/bgarcia/work/tempo/dist` read-only at `/srv/tempo` and routes `/api/auth/*` to the `tempo-auth` container (`auth-server/`).
   - **Updating**:
     1. Run `npm run build` (`tsc -b && vite build`) to regenerate `dist/`.
     2. If `dist/` was ever deleted and recreated rather than updated in-place, run `docker restart caddy-proxy` so the bind mount reattaches to the new directory.
-    3. **Browser / PWA updates**: Tempo uses `vite-plugin-pwa` in `prompt` mode with `PwaUpdatePrompt`. When a new build is deployed, clients check periodically (every 60s) and when regaining focus/visibility. Once the new service worker installs in the background, an "Update available" toast appears with a **Refresh** button to seamlessly activate and reload the new version.
+    3. If `auth-server/` changed, rebuild/restart `tempo-auth` from `/home/bgarcia/work/ourmaps` (`docker compose up -d --build tempo-auth`).
+    4. **Browser / PWA updates**: Tempo uses `vite-plugin-pwa` in `prompt` mode with `PwaUpdatePrompt`. When a new build is deployed, clients check periodically (every 60s) and when regaining focus/visibility. Once the new service worker installs in the background, an "Update available" toast appears with a **Refresh** button to seamlessly activate and reload the new version.
 
 ## Architecture & Code Conventions
-- **Client-Side Only**: No backend server. Data is stored in browser IndexedDB via Dexie.js and synced via Google Drive REST API (`tempo_backup.json`).
+- **Local-First Data + Stateless OAuth Proxy**: Task data is stored in browser IndexedDB via Dexie.js and synced directly from the browser to Google Drive (`tempo_backup.json` in `drive.appdata`). A tiny stateless Node container (`auth-server/`, `tempo-auth` at `/api/auth/*`) exchanges Google authorization codes and refreshes access tokens using an AES-256-GCM encrypted `HttpOnly` cookie (`tempo_rt`) held by the browser—storing zero user data or tokens on disk.
 - **Conflict Resolution**: Item-level Last-Write-Wins (LWW) based on `updatedAt`, Set Union for `completionHistory`, and soft-delete tombstones (`deletedAt`).
 - **TypeScript Rules**: `verbatimModuleSyntax` is enabled in `tsconfig.app.json`. Always use `import type { ... }` when importing types and interfaces.
 - **Styling**: Tailwind CSS v4.

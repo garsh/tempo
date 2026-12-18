@@ -178,7 +178,7 @@ export function cancelPendingAutoSync(): void {
 }
 
 const QUIET_SYNC_ERROR_RE =
-  /popup_closed|access_denied|interaction_required|user_logged_out|user_closed|Token request failed|Offline; sync paused|failed to fetch|networkerror|offline/i;
+  /popup_closed|access_denied|interaction_required|user_logged_out|user_closed|Token request failed|Offline; sync paused|failed to fetch|networkerror|offline|upstream_unavailable|Failed to refresh Google session/i;
 
 export function isQuietSyncError(err: unknown): boolean {
   if (err instanceof AuthOfflineError) return true;

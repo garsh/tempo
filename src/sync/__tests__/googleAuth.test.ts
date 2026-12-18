@@ -62,20 +62,37 @@ describe('googleAuth client id resolution', () => {
     expect(getCachedAccessToken()).toBeNull();
   });
 
-  it('revokes the in-memory token on sign-out via GIS when the script is loaded', async () => {
+  it('revokes the in-memory token on sign-out via GIS and calls /api/auth/logout', async () => {
     storeAccessToken('fake-token-123', 3600);
     const revoke = vi.fn((_token: string, done: () => void) => done());
     const previousWindow = (globalThis as { window?: unknown }).window;
+    const previousFetch = (globalThis as { fetch?: unknown }).fetch;
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal('fetch', fetchMock);
     vi.stubGlobal('window', { google: { accounts: { oauth2: { revoke } } } });
     try {
       await signOutGoogleSession();
       expect(revoke).toHaveBeenCalledWith('fake-token-123', expect.any(Function));
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/auth/logout',
+        expect.objectContaining({
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'X-Tempo-Auth': '1' },
+          keepalive: true,
+        })
+      );
       expect(getCachedAccessToken()).toBeNull();
     } finally {
       if (previousWindow === undefined) {
         delete (globalThis as { window?: unknown }).window;
       } else {
         vi.stubGlobal('window', previousWindow);
+      }
+      if (previousFetch === undefined) {
+        delete (globalThis as { fetch?: unknown }).fetch;
+      } else {
+        vi.stubGlobal('fetch', previousFetch);
       }
     }
   });
@@ -99,31 +116,33 @@ describe('googleAuth client id resolution', () => {
     expect(isAuthInteractionError(new Error('popup_closed'))).toBe(true);
 
     const previousWindow = (globalThis as { window?: unknown }).window;
-    const initTokenClient = vi.fn(
+    const previousFetch = (globalThis as { fetch?: unknown }).fetch;
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ error: 'no_session' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const initCodeClient = vi.fn(
       (config: {
-        callback: (resp: { access_token?: string; error?: string }) => void;
+        callback: (resp: { code?: string; error?: string }) => void;
         error_callback?: (err: { type?: string; message?: string }) => void;
       }) => ({
-        requestAccessToken: vi.fn((override?: { prompt?: string }) => {
-          if (override?.prompt === '') {
-            config.error_callback?.({
-              type: 'popup_failed_to_open',
-              message: 'Failed to open popup window',
-            });
-          } else {
-            config.callback({ error: 'interaction_required' });
-          }
+        requestCode: vi.fn(() => {
+          config.callback({ error: 'interaction_required' });
         }),
       })
     );
 
-    vi.stubGlobal('window', { google: { accounts: { oauth2: { initTokenClient } } } });
+    vi.stubGlobal('window', { google: { accounts: { oauth2: { initCodeClient } } } });
     try {
       await expect(
         requestGoogleAccessToken('client.apps.googleusercontent.com', 'silent')
       ).rejects.toMatchObject({
         name: 'GoogleAuthError',
-        code: 'popup_failed_to_open',
+        code: 'interaction_required',
       });
 
       await expect(
@@ -133,8 +152,23 @@ describe('googleAuth client id resolution', () => {
         code: 'interaction_required',
       });
 
-      initTokenClient.mockImplementationOnce((config) => ({
-        requestAccessToken: vi.fn(() => config.error_callback?.({ type: 'popup_closed' })),
+      initCodeClient.mockImplementationOnce((config) => ({
+        requestCode: vi.fn(() =>
+          config.error_callback?.({
+            type: 'popup_failed_to_open',
+            message: 'Failed to open popup window',
+          })
+        ),
+      }));
+      await expect(
+        requestGoogleAccessToken('client.apps.googleusercontent.com', 'interactive')
+      ).rejects.toMatchObject({
+        name: 'GoogleAuthError',
+        code: 'popup_failed_to_open',
+      });
+
+      initCodeClient.mockImplementationOnce((config) => ({
+        requestCode: vi.fn(() => config.error_callback?.({ type: 'popup_closed' })),
       }));
       await expect(
         requestGoogleAccessToken('client.apps.googleusercontent.com', 'interactive')
@@ -148,52 +182,89 @@ describe('googleAuth client id resolution', () => {
       } else {
         vi.stubGlobal('window', previousWindow);
       }
+      if (previousFetch === undefined) {
+        delete (globalThis as { fetch?: unknown }).fetch;
+      } else {
+        vi.stubGlobal('fetch', previousFetch);
+      }
     }
   });
 
-  it('invokes requestAccessToken synchronously on interactive calls when GIS is already loaded', async () => {
+  it('invokes requestCode synchronously on interactive calls when GIS is already loaded and exchanges code at /api/auth/exchange', async () => {
     const previousWindow = (globalThis as { window?: unknown }).window;
-    const requestAccessToken = vi.fn();
-    const initTokenClient = vi.fn(
+    const previousFetch = (globalThis as { fetch?: unknown }).fetch;
+    const fetchMock = vi.fn().mockImplementation(async () =>
+      new Response(JSON.stringify({ access_token: 'fresh-token', expires_in: 3600 }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const requestCode = vi.fn();
+    const initCodeClient = vi.fn(
       (config: {
-        callback: (resp: { access_token?: string; expires_in?: number }) => void;
+        login_hint?: string;
+        select_account?: boolean;
+        callback: (resp: { code?: string; error?: string }) => void;
       }) => {
-        requestAccessToken.mockImplementation(() => {
+        requestCode.mockImplementation(() => {
           queueMicrotask(() => {
-            config.callback({ access_token: 'fresh-token', expires_in: 3600 });
+            config.callback({ code: 'auth-code-123' });
           });
         });
-        return { requestAccessToken };
+        return { requestCode };
       }
     );
 
-    vi.stubGlobal('window', { google: { accounts: { oauth2: { initTokenClient } } } });
+    vi.stubGlobal('window', { google: { accounts: { oauth2: { initCodeClient } } } });
     try {
       const promiseWithHint = ensureGoogleAccessToken('client.apps.googleusercontent.com', {
         allowInteractive: true,
         hint: 'user@example.com',
       });
-      expect(requestAccessToken).toHaveBeenCalledTimes(1);
-      expect(requestAccessToken).toHaveBeenCalledWith({
-        prompt: '',
-        hint: 'user@example.com',
-      });
+      expect(requestCode).toHaveBeenCalledTimes(1);
+      expect(initCodeClient).toHaveBeenCalledWith(
+        expect.objectContaining({
+          ux_mode: 'popup',
+          login_hint: 'user@example.com',
+        })
+      );
       await expect(promiseWithHint).resolves.toBe('fresh-token');
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/auth/exchange',
+        expect.objectContaining({
+          method: 'POST',
+          credentials: 'same-origin',
+          body: JSON.stringify({ code: 'auth-code-123' }),
+        })
+      );
 
       clearStoredToken();
-      requestAccessToken.mockClear();
+      requestCode.mockClear();
+      initCodeClient.mockClear();
 
       const promiseNoHint = ensureGoogleAccessToken('client.apps.googleusercontent.com', {
         allowInteractive: true,
       });
-      expect(requestAccessToken).toHaveBeenCalledTimes(1);
-      expect(requestAccessToken).toHaveBeenCalledWith();
+      expect(requestCode).toHaveBeenCalledTimes(1);
+      expect(initCodeClient).toHaveBeenCalledWith(
+        expect.objectContaining({
+          ux_mode: 'popup',
+          select_account: true,
+        })
+      );
       await expect(promiseNoHint).resolves.toBe('fresh-token');
     } finally {
       if (previousWindow === undefined) {
         delete (globalThis as { window?: unknown }).window;
       } else {
         vi.stubGlobal('window', previousWindow);
+      }
+      if (previousFetch === undefined) {
+        delete (globalThis as { fetch?: unknown }).fetch;
+      } else {
+        vi.stubGlobal('fetch', previousFetch);
       }
     }
   });
@@ -257,7 +328,7 @@ describe('googleAuth client id resolution', () => {
       // Next attempt after reconnect appends a new script and resolves once GIS loads
       const secondAttempt = loadGoogleScript();
       expect(scripts).toHaveLength(1);
-      win.google = { accounts: { oauth2: { initTokenClient: vi.fn() } } };
+      win.google = { accounts: { oauth2: { initCodeClient: vi.fn() } } };
       scripts[0]!.onload?.();
       await expect(secondAttempt).resolves.toBeUndefined();
     } finally {
@@ -274,27 +345,141 @@ describe('googleAuth client id resolution', () => {
     }
   });
 
-  it('times out silent access token requests that never invoke GIS callbacks', async () => {
-    vi.useFakeTimers();
+  it('refreshes silently via /api/auth/refresh without loading GIS, deduping concurrent calls, and handles 401/503/offline', async () => {
     const previousWindow = (globalThis as { window?: unknown }).window;
-    const initTokenClient = vi.fn(() => ({
-      requestAccessToken: vi.fn(),
-    }));
-    vi.stubGlobal('window', { google: { accounts: { oauth2: { initTokenClient } } } });
+    const previousFetch = (globalThis as { fetch?: unknown }).fetch;
+    const previousNavigator = (globalThis as { navigator?: unknown }).navigator;
+    vi.stubGlobal('window', {});
+    vi.stubGlobal('navigator', { onLine: true });
+
     try {
-      const pending = requestGoogleAccessToken('client.apps.googleusercontent.com', 'silent');
-      const assertion = expect(pending).rejects.toMatchObject({
+      let resolveRefresh!: (resp: Response) => void;
+      const fetchMock = vi.fn(
+        (_url: string, _init?: RequestInit) =>
+          new Promise<Response>((resolve) => {
+            resolveRefresh = resolve;
+          })
+      );
+      vi.stubGlobal('fetch', fetchMock);
+
+      const p1 = ensureGoogleAccessToken('client.apps.googleusercontent.com', {
+        allowInteractive: false,
+      });
+      const p2 = ensureGoogleAccessToken('client.apps.googleusercontent.com', {
+        allowInteractive: false,
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const [url, init] = fetchMock.mock.calls[0]!;
+      expect(url).toBe('/api/auth/refresh');
+      expect(init?.method).toBe('POST');
+      expect(init?.credentials).toBe('same-origin');
+      expect(new Headers(init?.headers).get('X-Tempo-Auth')).toBe('1');
+
+      resolveRefresh(
+        new Response(JSON.stringify({ access_token: 'proxy-token', expires_in: 3600 }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      );
+      await expect(Promise.all([p1, p2])).resolves.toEqual(['proxy-token', 'proxy-token']);
+
+      clearStoredToken();
+      fetchMock.mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: 'upstream_unavailable' }), {
+          status: 503,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      );
+      const err503 = await ensureGoogleAccessToken('client.apps.googleusercontent.com', {
+        allowInteractive: false,
+      }).catch((e: unknown) => e);
+      expect(err503).toBeInstanceOf(Error);
+      expect(isAuthInteractionError(err503)).toBe(false);
+
+      fetchMock.mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: 'no_session' }), {
+          status: 401,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      );
+      await expect(
+        ensureGoogleAccessToken('client.apps.googleusercontent.com', {
+          allowInteractive: false,
+        })
+      ).rejects.toMatchObject({
         name: 'GoogleAuthError',
         code: 'interaction_required',
       });
-      await vi.advanceTimersByTimeAsync(20_000);
-      await assertion;
+
+      vi.stubGlobal('navigator', { onLine: false });
+      await expect(
+        ensureGoogleAccessToken('client.apps.googleusercontent.com', {
+          allowInteractive: false,
+        })
+      ).rejects.toMatchObject({ name: 'AuthOfflineError' });
     } finally {
-      vi.useRealTimers();
       if (previousWindow === undefined) {
         delete (globalThis as { window?: unknown }).window;
       } else {
         vi.stubGlobal('window', previousWindow);
+      }
+      if (previousFetch === undefined) {
+        delete (globalThis as { fetch?: unknown }).fetch;
+      } else {
+        vi.stubGlobal('fetch', previousFetch);
+      }
+      if (previousNavigator === undefined) {
+        delete (globalThis as { navigator?: unknown }).navigator;
+      } else {
+        vi.stubGlobal('navigator', previousNavigator);
+      }
+    }
+  });
+
+  it('drops in-flight interactive code exchange when signed out mid-flight', async () => {
+    const previousWindow = (globalThis as { window?: unknown }).window;
+    const previousFetch = (globalThis as { fetch?: unknown }).fetch;
+    let resolveExchange!: (resp: Response) => void;
+    const fetchMock = vi.fn(
+      (url: string) =>
+        url === '/api/auth/logout'
+          ? Promise.resolve(new Response(JSON.stringify({ ok: true }), { status: 200 }))
+          : new Promise<Response>((resolve) => {
+              resolveExchange = resolve;
+            })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const initCodeClient = vi.fn(
+      (config: { callback: (resp: { code?: string }) => void }) => ({
+        requestCode: vi.fn(() => config.callback({ code: 'midflight-code' })),
+      })
+    );
+    vi.stubGlobal('window', { google: { accounts: { oauth2: { initCodeClient } } } });
+
+    try {
+      const pending = ensureGoogleAccessToken('client.apps.googleusercontent.com', {
+        allowInteractive: true,
+      });
+      await signOutGoogleSession();
+      resolveExchange(
+        new Response(JSON.stringify({ access_token: 'late-token', expires_in: 3600 }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      );
+      await expect(pending).rejects.toThrow('Signed out');
+      expect(getCachedAccessToken()).toBeNull();
+    } finally {
+      if (previousWindow === undefined) {
+        delete (globalThis as { window?: unknown }).window;
+      } else {
+        vi.stubGlobal('window', previousWindow);
+      }
+      if (previousFetch === undefined) {
+        delete (globalThis as { fetch?: unknown }).fetch;
+      } else {
+        vi.stubGlobal('fetch', previousFetch);
       }
     }
   });
@@ -335,6 +520,10 @@ describe('googleAuth client id resolution', () => {
       await vi.advanceTimersByTimeAsync(100);
       await pendingFail;
       expect(revokeFail).toHaveBeenCalledWith('fake-token-fail', expect.any(Function));
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/auth/logout',
+        expect.objectContaining({ method: 'POST' })
+      );
       expect(fetchMock).toHaveBeenCalledWith('https://oauth2.googleapis.com/revoke', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -349,6 +538,10 @@ describe('googleAuth client id resolution', () => {
       await vi.advanceTimersByTimeAsync(5_000);
       await pendingTimeout;
       expect(revokeHang).toHaveBeenCalledWith('fake-token-timeout', expect.any(Function));
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/auth/logout',
+        expect.objectContaining({ method: 'POST' })
+      );
       expect(fetchMock).toHaveBeenCalledWith('https://oauth2.googleapis.com/revoke', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },

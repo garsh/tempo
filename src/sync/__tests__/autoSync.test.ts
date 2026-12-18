@@ -5,6 +5,7 @@ import * as googleAccount from '../googleAccount';
 import * as googleDrive from '../googleDrive';
 import * as syncWatermark from '../syncWatermark';
 import { setPwaUpdateWaiting } from '../../pwa/updateState';
+import { isQuietSyncError } from '../autoSync';
 
 function createMockStorage() {
   const store = new Map<string, string>();
@@ -362,5 +363,37 @@ describe('autoSync', () => {
       autoSync.runDriveSync({ allowInteractive: true, force: true })
     ).rejects.toBeInstanceOf(googleDrive.DriveBackupMissingError);
     expect(autoSync.getLastSyncError()).toBeNull();
+  });
+});
+
+describe('autoSync', () => {
+  it('handles transient proxy errors during silent runDriveSync', async () => {
+    vi.spyOn(googleAuth, 'getStoredClientId').mockReturnValue('client-123');
+    vi.spyOn(googleAccount, 'getGoogleAccount').mockReturnValue({ email: 'test@example.com' });
+    vi.spyOn(googleAuth, 'ensureGoogleAccessToken').mockRejectedValue(
+      new Error('upstream_unavailable')
+    );
+
+    const result = await autoSync.runDriveSync();
+
+    expect(result).toBeNull();
+    expect(autoSync.getLastSyncError()).toBeNull();
+    expect(autoSync.getSyncAuthPrompt()).toBeNull();
+    expect(isQuietSyncError(new Error('upstream_unavailable'))).toBe(true);
+  });
+
+  it('handles transient proxy errors during silent runDriveSync with Failed to refresh Google session', async () => {
+    vi.spyOn(googleAuth, 'getStoredClientId').mockReturnValue('client-123');
+    vi.spyOn(googleAccount, 'getGoogleAccount').mockReturnValue({ email: 'test@example.com' });
+    vi.spyOn(googleAuth, 'ensureGoogleAccessToken').mockRejectedValue(
+      new Error('Failed to refresh Google session')
+    );
+
+    const result = await autoSync.runDriveSync();
+
+    expect(result).toBeNull();
+    expect(autoSync.getLastSyncError()).toBeNull();
+    expect(autoSync.getSyncAuthPrompt()).toBeNull();
+    expect(isQuietSyncError(new Error('Failed to refresh Google session'))).toBe(true);
   });
 });

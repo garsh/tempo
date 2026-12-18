@@ -115,6 +115,19 @@ export function useAutoSync(): {
     [refreshStatus]
   );
 
+  const hasActiveAuthPrompt = Boolean(status.authPrompt && !status.authPrompt.dismissed);
+
+  useEffect(() => {
+    if (
+      hasActiveAuthPrompt &&
+      getStoredClientId() &&
+      !isGoogleScriptLoaded() &&
+      (typeof navigator === 'undefined' || navigator.onLine !== false)
+    ) {
+      void loadGoogleScript().catch(() => {});
+    }
+  }, [hasActiveAuthPrompt]);
+
   useEffect(() => {
     const unsubscribeSyncStatus = subscribeSyncStatusChange(() => {
       setStatus(
@@ -123,15 +136,6 @@ export function useAutoSync(): {
         )
       );
     });
-
-    if (
-      getStoredClientId() &&
-      getGoogleAccount() &&
-      !isGoogleScriptLoaded() &&
-      (typeof navigator === 'undefined' || navigator.onLine !== false)
-    ) {
-      void loadGoogleScript().catch(() => {});
-    }
 
     let initialSyncCancelled = false;
     if (canAutoSync()) {

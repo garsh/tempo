@@ -79,6 +79,7 @@ export default defineConfig({
         cacheId: `tempo-${TEMPO_SW_CACHE_VERSION}`,
         importScripts: ['sw-notify.js'],
         navigateFallback: '/index.html',
+        navigateFallbackDenylist: [/^\/api\//],
         cleanupOutdatedCaches: true,
         clientsClaim: true,
       },
@@ -106,5 +107,8 @@ export default defineConfig({
     host: true,
     port: 5180,
     allowedHosts: ['bird.lan'],
+    proxy: {
+      '/api': 'http://127.0.0.1:3002',
+    },
   },
 });
