@@ -224,7 +224,7 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
       />
     );
     mounted.push(sidebarView.unmount);
-    for (const label of ['Calendar', 'Soon', 'Someday', 'Recurring', 'Search', 'Shortcuts', 'Sync Now', 'Update App', 'Settings']) {
+    for (const label of ['Calendar', 'Soon', 'Someday', 'Recurring', 'Custom', 'Search', 'Shortcuts', 'Sync Now', 'Update App', 'Settings']) {
       expect(sidebarView.container.querySelector(`button[aria-label="${label}"]`)).not.toBeNull();
     }
     expect(sidebarView.container.querySelector('button[aria-label="New task"]')).toBeNull();
@@ -434,8 +434,8 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
       expect(kbd.className).toContain('kbd-key');
       expect(kbd.getAttribute('aria-hidden')).toBe('true');
     }
-    expect(sidebarKbds[1].className).toContain('kbd-key-active');
-    for (const inactiveKbd of [sidebarKbds[0], ...sidebarKbds.slice(2)]) {
+    expect(sidebarKbds[0].className).toContain('kbd-key-active');
+    for (const inactiveKbd of sidebarKbds.slice(1)) {
       expect(inactiveKbd.className).not.toContain('kbd-key-active');
     }
 

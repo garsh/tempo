@@ -378,7 +378,7 @@ describe('Tasks and Calendar visibility toggles & inline sections', () => {
     act(() => view.container.querySelector<HTMLButtonElement>('button[aria-label="Open menu"]')!.click());
     const tasksNavBtn = Array.from(
       view.container.querySelectorAll<HTMLButtonElement>('[data-testid="navigation-drawer"] button')
-    ).find((b) => b.textContent?.trim() === 'Tasks');
+    ).find((b) => b.textContent?.trim() === 'Custom');
     act(() => tasksNavBtn!.click());
 
     view.unmount();
@@ -576,6 +576,7 @@ describe('Tasks and Calendar visibility toggles & inline sections', () => {
     act(() => view.container.querySelector<HTMLElement>('[data-testid="overflow-menu-layer"]')?.click());
 
     expect(view.container.querySelector('[data-testid="tasks-off-calendar-view"]')).not.toBeNull();
+    expect(view.container.querySelector('h1')?.textContent).toBe('Custom');
     expect(view.container.textContent).toContain('Dated Overdue Task');
     expect(view.container.textContent).toContain('Overdue Approx Task');
     expect(view.container.textContent).toContain('Open Approx Task');

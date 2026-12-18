@@ -658,6 +658,7 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
     expect(sidebar.textContent).toContain('Soon');
     expect(sidebar.textContent).toContain('Someday');
     expect(sidebar.textContent).toContain('Recurring');
+    expect(sidebar.textContent).toContain('Custom');
     expect(sidebar.textContent).toContain('Update App');
 
     // Signed-out left sidebar includes Sign in above Shortcuts and opens Account settings directly
@@ -756,9 +757,13 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
     });
     const navDrawer = landscapeView.container.querySelector('[data-testid="navigation-drawer"]');
     expect(navDrawer).toBeTruthy();
-    for (const label of ['Calendar', 'Soon', 'Someday', 'Recurring', 'Search', 'Sign in', 'Update App', 'Settings']) {
+    for (const label of ['Calendar', 'Soon', 'Someday', 'Recurring', 'Custom', 'Search', 'Sign in', 'Update App', 'Settings']) {
       expect(navDrawer!.textContent).toContain(label);
     }
+    const drawerNavLabels = Array.from(
+      navDrawer!.querySelectorAll<HTMLButtonElement>('nav button')
+    ).map((b) => b.textContent?.trim());
+    expect(drawerNavLabels).toEqual(['Calendar', 'Soon', 'Someday', 'Recurring', 'Custom', 'Search']);
     const drawerSignInBtn = Array.from(navDrawer!.querySelectorAll<HTMLButtonElement>('button')).find(
       (b) => b.textContent?.trim() === 'Sign in'
     )!;
@@ -842,7 +847,7 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
     expect(threePaneDayBtn?.style.height).toBe('42px');
 
     act(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true }));
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '1', bubbles: true }));
     });
     const splitPane = desktopCalView.container.querySelector<HTMLElement>(
       '[data-testid="calendar-split-pane"]'

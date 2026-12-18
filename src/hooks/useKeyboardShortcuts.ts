@@ -63,33 +63,33 @@ export function useKeyboardShortcuts(handlers: ShortcutHandlers, enabled: boolea
           h.onOpenHelp?.();
           break;
         case '1':
-          if (h.onViewTasks) {
-            e.preventDefault();
-            h.onViewTasks();
-          }
-          break;
-        case '2':
           if (h.onViewCalendar) {
             e.preventDefault();
             h.onViewCalendar();
           }
           break;
-        case '3':
+        case '2':
           if (h.onViewSoon) {
             e.preventDefault();
             h.onViewSoon();
           }
           break;
-        case '4':
+        case '3':
           if (h.onViewSomeday) {
             e.preventDefault();
             h.onViewSomeday();
           }
           break;
-        case '5':
+        case '4':
           if (h.onViewRecurring) {
             e.preventDefault();
             h.onViewRecurring();
+          }
+          break;
+        case '5':
+          if (h.onViewTasks) {
+            e.preventDefault();
+            h.onViewTasks();
           }
           break;
         case 't':

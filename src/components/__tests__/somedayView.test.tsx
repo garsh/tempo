@@ -395,11 +395,11 @@ describe('SomedayTasksView, TaskCard Someday actions & App integration', () => {
     const navButtons = Array.from(sidebar.querySelectorAll('nav button')).map((b) =>
       b.textContent?.trim()
     );
-    expect(navButtons).toEqual(['Tasks1', 'Calendar2', 'Soon3', 'Someday4', 'Recurring5', 'Search/']);
+    expect(navButtons).toEqual(['Calendar1', 'Soon2', 'Someday3', 'Recurring4', 'Custom5', 'Search/']);
 
-    // Shortcut 3 -> Soon
+    // Shortcut 2 -> Soon
     act(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: '3', bubbles: true }));
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true }));
     });
     expect(view.container.querySelector('[data-testid="soon-view"]')).not.toBeNull();
     expect(view.container.querySelector('h1')?.textContent).toBe('Soon');
@@ -417,9 +417,9 @@ describe('SomedayTasksView, TaskCard Someday actions & App integration', () => {
       view.container.querySelector<HTMLButtonElement>('[data-testid="quick-add-sheet"] button[aria-label="Close"]')!.click();
     });
 
-    // Shortcut 4 -> Someday
+    // Shortcut 3 -> Someday
     act(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: '4', bubbles: true }));
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '3', bubbles: true }));
     });
     expect(view.container.querySelector('[data-testid="someday-view"]')).not.toBeNull();
     expect(view.container.textContent).toContain('Someday item');
@@ -438,23 +438,23 @@ describe('SomedayTasksView, TaskCard Someday actions & App integration', () => {
     });
     expect(mockDbState.tasks.some((t) => t.title === 'New Someday plan' && t.someday === true)).toBe(true);
 
-    // Close drawer, then Shortcut 5 -> Recurring, Shortcut 2 -> Calendar (2-pane), Shortcut 1 -> Tasks (3-pane)
+    // Close drawer, then Shortcut 4 -> Recurring, Shortcut 1 -> Calendar (2-pane), Shortcut 5 -> Custom (3-pane)
     act(() => {
       view.container.querySelector<HTMLButtonElement>('[data-testid="quick-add-sheet"] button[aria-label="Close"]')!.click();
     });
     act(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: '5', bubbles: true }));
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '4', bubbles: true }));
     });
     expect(view.container.querySelector('[data-testid="recurring-tasks-view"]')).not.toBeNull();
 
     act(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true }));
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '1', bubbles: true }));
     });
     expect(view.container.querySelector('[data-testid="calendar-split-pane"]')).not.toBeNull();
     expect(view.container.querySelector('[data-testid="calendar-three-pane"]')).toBeNull();
 
     act(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: '1', bubbles: true }));
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '5', bubbles: true }));
     });
     expect(view.container.querySelector('[data-testid="calendar-three-pane"]')).not.toBeNull();
   });

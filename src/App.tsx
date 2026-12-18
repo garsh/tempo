@@ -1859,7 +1859,7 @@ export function App() {
             </>
           ) : activeView === 'tasks' && !prefs.showDated ? (
             <>
-              {renderSimpleViewHeader('Tasks')}
+              {renderSimpleViewHeader('Custom')}
               <div className="flex-1 flex min-h-0 relative">
                 <main className="flex-1 min-w-0 flex flex-col min-h-0 bg-canvas desktop:bg-surface">
                   <TasksOffCalendarView
