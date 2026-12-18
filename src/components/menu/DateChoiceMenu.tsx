@@ -1,5 +1,6 @@
 import { useRef, type RefObject } from 'react';
-import { Check, Cloud } from 'lucide-react';
+import { Check } from 'lucide-react';
+import { DawnIcon } from '../ui/DawnIcon';
 import type { RecurringMoveScope } from '../../domain/moveRecurring';
 import { openNativeDateInput } from '../ui/openNativeDateInput';
 import { handleMenuArrowKeyDown, useAnchoredMenu } from './useAnchoredMenu';
@@ -306,7 +307,7 @@ export function DateChoiceMenu({
                 className={row}
                 onClick={choose(onSomeday)}
               >
-                <Cloud className="h-4 w-4 shrink-0 text-secondary" strokeWidth={2} />
+                <DawnIcon className="h-4 w-4 shrink-0 text-secondary" strokeWidth={2} />
                 <span>Someday</span>
                 {active === 'someday' && <Check className="ml-auto h-4 w-4 shrink-0 text-accent" strokeWidth={2.5} />}
               </button>

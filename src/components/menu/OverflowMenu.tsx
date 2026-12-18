@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { Calendar, Check, ListChecks, RefreshCw, Undo2 } from 'lucide-react';
+import { Calendar, Check, Inbox, RefreshCw, Undo2 } from 'lucide-react';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { handleMenuArrowKeyDown } from './useAnchoredMenu';
 
@@ -216,7 +216,7 @@ export function OverflowMenu(props: OverflowMenuProps) {
             {renderCheckboxItem({
               label: 'Soon',
               checked: props.showUndated,
-              icon: <ListChecks className="w-5 h-5 shrink-0" strokeWidth={1.8} />,
+              icon: <Inbox className="w-5 h-5 shrink-0" strokeWidth={1.8} />,
               disabled: disableSoonToggle,
               title: disableSoonToggle ? 'At least one section must stay visible' : undefined,
               onClick: props.onToggleShowUndated,

@@ -4,13 +4,13 @@ import {
   Calendar,
   Check,
   Clock,
-  Cloud,
   Moon,
   Plus,
   RefreshCw,
   Trash2,
   X,
 } from 'lucide-react';
+import { DawnIcon } from './ui/DawnIcon';
 import type {
   IntervalUnit,
   RecurrenceRule,
@@ -870,7 +870,7 @@ export function QuickAddSheet({
     >
       <span className="inline-flex items-center gap-1.5 px-1 text-[14px] sm:text-[15px] font-semibold">
         {!isEditingCompletedDate && !choosingStart && !isWindowMode && isSomeday ? (
-          <Cloud className="w-4 h-4 stroke-[2.2]" />
+          <DawnIcon className="w-4 h-4 stroke-[2.2]" />
         ) : isEditingCompletedDate || choosingStart || !isWindowMode ? (
           <Calendar className="w-4 h-4 stroke-[2.2]" />
         ) : (

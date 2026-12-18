@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { ArrowLeft, Cloud } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
+import { DawnIcon } from './ui/DawnIcon';
 import type { Task } from '../types/task';
 import { ReorderableTaskList } from './ReorderableTaskList';
 import { TaskCard } from './TaskCard';
@@ -78,7 +79,7 @@ export function SomedayTasksView({
             <div className="max-w-3xl mx-auto w-full" data-testid="someday-view">
               {tasks.length === 0 ? (
                 <div className="px-4 py-12 text-center flex flex-col items-center gap-2.5">
-                  <Cloud className="w-7 h-7 text-muted/70" strokeWidth={1.75} aria-hidden="true" />
+                  <DawnIcon className="w-7 h-7 text-muted/70" strokeWidth={1.75} aria-hidden="true" />
                   <p className="text-sm text-muted max-w-sm">
                     No someday tasks yet — park far-off plans or ideas here until you&apos;re ready to commit.
                   </p>
