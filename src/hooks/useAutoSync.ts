@@ -8,6 +8,7 @@ import {
   dismissSyncAuthPrompt,
   formatSyncErrorMessage,
   getLastSyncError,
+  isBackupMissingError,
   isDriveSyncInflight,
   isQuietSyncError,
   readSyncStatusSnapshot,
@@ -27,18 +28,22 @@ import {
   subscribeGoogleSignOut,
 } from '../sync/googleAuth';
 import { getGoogleAccount, setGoogleAccount } from '../sync/googleAccount';
-import { clearSyncWatermarkState } from '../sync/syncWatermark';
+import { clearSignedInSyncDisplayState } from '../sync/syncWatermark';
 import { subscribeLocalPrefsChange } from '../prefs/prefs';
 
 export interface SyncNowResult {
   synced: boolean;
   authBlocked?: boolean;
+  backupMissing?: boolean;
   error?: string;
 }
 
 export function useAutoSync(): {
   status: SyncStatusSnapshot;
-  syncNow: (interactive?: boolean) => Promise<SyncNowResult>;
+  syncNow: (
+    interactive?: boolean,
+    opts?: { allowCreateIfMissing?: boolean }
+  ) => Promise<SyncNowResult>;
   scheduleSync: (delayMs?: number) => void;
   refreshStatus: () => void;
   dismissAuthPrompt: () => void;
@@ -65,7 +70,10 @@ export function useAutoSync(): {
   }, []);
 
   const syncNow = useCallback(
-    async (interactive = false): Promise<SyncNowResult> => {
+    async (
+      interactive = false,
+      opts?: { allowCreateIfMissing?: boolean }
+    ): Promise<SyncNowResult> => {
       // Background sync requires both a client ID and an already signed-in Google account
       if (!getStoredClientId() || (!interactive && !getGoogleAccount())) {
         refreshStatus('skipped');
@@ -76,6 +84,9 @@ export function useAutoSync(): {
         const result = await runDriveSync({
           allowInteractive: interactive,
           force: true,
+          ...(opts?.allowCreateIfMissing !== undefined
+            ? { allowCreateIfMissing: opts.allowCreateIfMissing }
+            : {}),
         });
         if (result?.success) {
           setStatus(readSyncStatusSnapshot('ok'));
@@ -84,6 +95,10 @@ export function useAutoSync(): {
         setStatus(readSyncStatusSnapshot('skipped'));
         return { synced: false };
       } catch (err: unknown) {
+        if (isBackupMissingError(err)) {
+          setStatus(readSyncStatusSnapshot(interactive ? 'idle' : 'error'));
+          return { synced: false, backupMissing: true };
+        }
         if (isPopupBlockedError(err) || isAuthInteractionError(err)) {
           setStatus(readSyncStatusSnapshot('idle'));
           return { synced: false, authBlocked: true };
@@ -152,7 +167,7 @@ export function useAutoSync(): {
       applyRemoteSignOut();
       cancelPendingAutoSync();
       setGoogleAccount(null);
-      clearSyncWatermarkState();
+      clearSignedInSyncDisplayState();
       clearSyncAuthPrompt();
       clearSyncError();
       refreshStatus('idle');

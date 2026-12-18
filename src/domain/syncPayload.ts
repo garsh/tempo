@@ -10,6 +10,12 @@ import type {
   Weekday,
 } from '../types/task';
 
+/**
+ * Sync payload schema version: tasks and preferences.
+ * Bump this whenever adding fields or enum variants that older builds would strip on upload.
+ */
+export const SYNC_VERSION = 6;
+
 /** Refuse backup bodies larger than this before they are parsed. */
 export const MAX_SYNC_BYTES = 50 * 1024 * 1024;
 export const MAX_SYNC_RECORDS = 100_000;
@@ -34,10 +40,12 @@ const DATE_TIME_RE =
 /** Timestamps further ahead than this are hostile and are rewritten to `now`. */
 export const CLOCK_SKEW_MS = 5 * 60 * 1000;
 
-export class SyncPayloadError extends Error {
-  readonly code: 'too_large' | 'tasks_not_array' | 'invalid';
+export type SyncPayloadErrorCode = 'too_large' | 'tasks_not_array' | 'invalid' | 'unsupported_version';
 
-  constructor(message: string, code: 'too_large' | 'tasks_not_array' | 'invalid') {
+export class SyncPayloadError extends Error {
+  readonly code: SyncPayloadErrorCode;
+
+  constructor(message: string, code: SyncPayloadErrorCode) {
     super(message);
     this.name = 'SyncPayloadError';
     this.code = code;
@@ -59,6 +67,8 @@ export interface ParseSyncOptions {
   maxRecords?: number;
   /** Clock used for the future-timestamp clamp. Defaults to Date.now(). */
   now?: number;
+  /** Highest supported payload version. Defaults to SYNC_VERSION. */
+  maxVersion?: number;
 }
 
 /** Compute UTF-8 byte length without allocating a full encoded buffer. */
@@ -581,6 +591,14 @@ export function parseSyncPayload(text: string, opts: ParseSyncOptions = {}): Par
     taskRows = requireBoundedRecords(parsed, maxRecords);
   } else if (parsed && typeof parsed === 'object') {
     const record = parsed as Record<string, unknown>;
+    const version = asFinite(record.version);
+    const maxVersion = opts.maxVersion ?? SYNC_VERSION;
+    if (version !== undefined && version > maxVersion) {
+      throw new SyncPayloadError(
+        'This backup was created by a newer version of Tempo. Refresh or update the app before syncing.',
+        'unsupported_version'
+      );
+    }
     if (!Array.isArray(record.tasks)) {
       throw new SyncPayloadError('Invalid format: tasks array missing.', 'tasks_not_array');
     }

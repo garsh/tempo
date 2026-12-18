@@ -75,6 +75,9 @@ import {
 import { initDiagnostics, recordDiagEvent } from './domain/diagnostics';
 import { findTaskElementById, scrollTaskElementIntoView } from './domain/scrollTaskIntoView';
 import { takeSharedText } from './pwa/shareText';
+import { usePwaUpdateWaiting } from './pwa/updateState';
+import { subscribeSyncCompleted } from './sync/autoSync';
+import { isLocalSnapshotStale } from './sync/googleDrive';
 import { useAutoSync } from './hooks/useAutoSync';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { useCalendarPullGesture } from './hooks/useCalendarPullGesture';
@@ -106,6 +109,7 @@ import { MoveRecurringDialog } from './components/dialogs/MoveRecurringDialog';
 import { ShortcutsHelpDialog } from './components/dialogs/ShortcutsHelpDialog';
 import { InstallPrompt } from './components/InstallPrompt';
 import { SyncReconnectPrompt } from './components/SyncReconnectPrompt';
+import { ConfirmDialog } from './components/ui/Sheet';
 import { UndoToast } from './components/ui/UndoToast';
 import { TaskGroupHeader } from './components/shell/TaskGroupHeader';
 import { DesktopSidebar, type DesktopNavItem } from './components/shell/DesktopSidebar';
@@ -123,6 +127,7 @@ import { SomedayTasksView } from './components/SomedayTasksView';
 import { RecurringTasksView } from './components/RecurringTasksView';
 import { triggerAppUpdate } from './components/triggerAppUpdate';
 import {
+  AlertCircle,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -151,6 +156,7 @@ export function App() {
   const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
   const [showShortcutsHelp, setShowShortcutsHelp] = useState(false);
+  const [confirmCreateMissingBackup, setConfirmCreateMissingBackup] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -391,6 +397,32 @@ export function App() {
     scheduleSync,
     dismissAuthPrompt,
   } = useAutoSync();
+  const pwaUpdateWaiting = usePwaUpdateWaiting();
+  const isSyncStale = useMemo(() => {
+    void todayKey;
+    return Boolean(syncStatus.account) && isLocalSnapshotStale(syncStatus.lastSyncedAt, Date.now());
+  }, [syncStatus.account, syncStatus.lastSyncedAt, todayKey]);
+
+  useEffect(() => {
+    return subscribeSyncCompleted((result) => {
+      if (!result.staleReplaced) return;
+      const preserved = result.preservedNewTasksCount ?? 0;
+      const discarded = result.discardedStaleEditsCount ?? 0;
+      if (preserved > 0 && discarded > 0) {
+        showInfoToast(
+          `Synced latest tasks from Google Drive. Kept ${preserved} new task${preserved === 1 ? '' : 's'}; ${discarded} edit${discarded === 1 ? '' : 's'} to outdated tasks ${discarded === 1 ? 'was' : 'were'} replaced.`
+        );
+      } else if (preserved > 0) {
+        showInfoToast(
+          `Synced latest tasks from Google Drive. Kept ${preserved} new task${preserved === 1 ? '' : 's'}.`
+        );
+      } else if (discarded > 0) {
+        showInfoToast(
+          `Synced latest tasks from Google Drive (${discarded} edit${discarded === 1 ? '' : 's'} to outdated tasks ${discarded === 1 ? 'was' : 'were'} replaced).`
+        );
+      }
+    });
+  }, [showInfoToast]);
   const activeTasks = useMemo(() => allTasks.filter((t) => !t.deletedAt), [allTasks]);
 
   const displayedTasks = useMemo(() => {
@@ -1795,8 +1827,12 @@ export function App() {
     />
   );
 
-  const handleSyncNow = () => {
-    void syncNow(true);
+  const handleSyncNow = async () => {
+    const res = await syncNow(true);
+    if (res.backupMissing) {
+      setConfirmCreateMissingBackup(true);
+    }
+    return res;
   };
 
   return (
@@ -1818,7 +1854,7 @@ export function App() {
           onSignIn={() => openSettings('account')}
           onOpenShortcuts={() => setShowShortcutsHelp(true)}
           onUnsnoozeAll={handleUnsnoozeAll}
-          onSyncNow={handleSyncNow}
+          onSyncNow={() => { void handleSyncNow(); }}
           onUpdateApp={triggerAppUpdate}
           onOpenSettings={() => openSettings('root')}
         />
@@ -1826,6 +1862,43 @@ export function App() {
 
       <div className="flex-1 flex min-w-0 min-h-0 relative overflow-hidden">
         <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
+          {isSyncStale && syncStatus.lastSyncedAt && (
+            <div
+              role="status"
+              data-testid="stale-sync-banner"
+              className="shrink-0 flex items-center justify-between gap-2 px-3 sm:px-5 py-2 text-[13px] bg-amber-500/10 border-b border-amber-500/30 text-warning-text"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">
+                  Tasks haven&apos;t synced since{' '}
+                  {new Date(syncStatus.lastSyncedAt).toLocaleDateString(undefined, {
+                    month: 'short',
+                    year: 'numeric',
+                  })}
+                  . Sync before editing existing tasks.
+                </span>
+              </div>
+              {pwaUpdateWaiting ? (
+                <button
+                  type="button"
+                  onClick={triggerAppUpdate}
+                  className="shrink-0 px-2.5 py-1 rounded-lg text-xs font-semibold bg-accent hover:bg-accent-hover text-white cursor-pointer"
+                >
+                  Update app
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={syncStatus.phase === 'syncing'}
+                  onClick={() => { void handleSyncNow(); }}
+                  className="shrink-0 px-2.5 py-1 rounded-lg text-xs font-semibold bg-accent hover:bg-accent-hover text-white disabled:opacity-60 cursor-pointer"
+                >
+                  {syncStatus.phase === 'syncing' ? 'Syncing…' : 'Sync now'}
+                </button>
+              )}
+            </div>
+          )}
           {isSearchOpen ? (
             <TaskSearchView
               tasks={activeTasks}
@@ -2090,7 +2163,8 @@ export function App() {
       <SyncReconnectPrompt
         authPrompt={syncStatus.authPrompt}
         hidden={isSettingsModalOpen || Boolean(undoToast)}
-        onReconnect={() => syncNow(true)}
+        isStale={isSyncStale}
+        onReconnect={handleSyncNow}
         onDismiss={() => dismissAuthPrompt?.()}
       />
 
@@ -2146,7 +2220,7 @@ export function App() {
           onSelectSearch={openSearch}
           onSignIn={() => openSettings('account')}
           onUnsnoozeAll={handleUnsnoozeAll}
-          onSyncNow={handleSyncNow}
+          onSyncNow={() => { void handleSyncNow(); }}
           onUpdateApp={triggerAppUpdate}
           onOpenSettings={() => openSettings('root')}
         />
@@ -2258,6 +2332,24 @@ export function App() {
         onSelect={handleSelectMonthYear}
         onJumpToToday={handleJumpToToday}
         onClose={() => setIsMonthYearPickerOpen(false)}
+      />
+
+      <ConfirmDialog
+        open={confirmCreateMissingBackup}
+        title="Google Drive backup not found"
+        confirmLabel="Create new backup"
+        tone="primary"
+        onCancel={() => setConfirmCreateMissingBackup(false)}
+        onConfirm={() => {
+          setConfirmCreateMissingBackup(false);
+          void syncNow(true, { allowCreateIfMissing: true });
+        }}
+        message={
+          <p>
+            Your previous Google Drive backup wasn&apos;t found—it may have been deleted on another device.
+            Create a new backup using the tasks currently on this device? Cancel if you want to sign out in Settings instead.
+          </p>
+        }
       />
     </div>
   );

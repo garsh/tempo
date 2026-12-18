@@ -45,6 +45,7 @@ vi.mock('../settings/dataTransfer', () => dataTransferMocks);
 
 const autoSyncMocks = vi.hoisted(() => ({
   deleteDriveBackupAndSignOut: vi.fn(async () => ({ deletedFiles: 1 })),
+  runDriveSync: vi.fn(async (): Promise<DriveSyncResult | null> => null),
 }));
 
 vi.mock('../../sync/autoSync', async (importOriginal) => {
@@ -52,9 +53,12 @@ vi.mock('../../sync/autoSync', async (importOriginal) => {
   return {
     ...actual,
     deleteDriveBackupAndSignOut: autoSyncMocks.deleteDriveBackupAndSignOut,
+    runDriveSync: autoSyncMocks.runDriveSync,
   };
 });
 
+import * as googleAuth from '../../sync/googleAuth';
+import { DriveBackupMissingError, type DriveSyncResult } from '../../sync/googleDrive';
 import { SettingsPage } from '../settings/SettingsPage';
 
 function mount(ui: ReactElement) {
@@ -403,6 +407,57 @@ describe('SettingsPage Backup & Diagnostics', () => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     });
     expect(onClose).toHaveBeenCalledTimes(1);
+
+    view.unmount();
+  });
+
+  it('prompts for confirmation when Sync Now finds the remembered Drive backup missing and retries with allowCreateIfMissing on confirm', async () => {
+    vi.spyOn(googleAuth, 'getStoredClientId').mockReturnValue('client-123');
+    autoSyncMocks.runDriveSync.mockRejectedValueOnce(new DriveBackupMissingError()).mockResolvedValueOnce({ success: true, tasksCount: 3, syncedAt: 1_700_000_000_000 });
+
+    const view = mount(
+      <SettingsPage
+        isOpen={true}
+        initialPage="account"
+        onClose={vi.fn()}
+        tasks={[]}
+        syncStatus={{
+          phase: 'idle',
+          lastSyncedAt: 1_690_000_000_000,
+          lastError: null,
+          account: { email: 'donna@example.com' },
+        }}
+        onSyncStatusChange={vi.fn()}
+      />
+    );
+
+    const syncNowBtn = Array.from(view.container.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
+      b.textContent?.includes('Sync Now')
+    )!;
+    expect(syncNowBtn).toBeTruthy();
+
+    await act(async () => {
+      syncNowBtn.click();
+    });
+    await flushUi();
+
+    const alertDialog = view.container.querySelector('[role="alertdialog"]');
+    expect(alertDialog?.getAttribute('aria-label')).toBe('Google Drive backup not found');
+
+    const createNewBackupBtn = Array.from(alertDialog?.querySelectorAll<HTMLButtonElement>('button') ?? []).find((b) =>
+      b.textContent === 'Create new backup'
+    )!;
+    expect(createNewBackupBtn).toBeTruthy();
+
+    await act(async () => {
+      createNewBackupBtn.click();
+    });
+    await flushUi();
+
+    expect(autoSyncMocks.runDriveSync).toHaveBeenCalledWith({ allowInteractive: true, force: true });
+    expect(autoSyncMocks.runDriveSync).toHaveBeenCalledWith({ allowInteractive: true, force: true, allowCreateIfMissing: true });
+
+    expect(view.container.textContent).toContain('Synced 3 tasks!');
 
     view.unmount();
   });

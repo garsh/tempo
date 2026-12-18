@@ -39,11 +39,12 @@ import {
   clearSyncError,
   deleteDriveBackupAndSignOut,
   formatSyncErrorMessage,
+  isBackupMissingError,
   runDriveSync,
   type SyncStatusSnapshot,
 } from '../../sync/autoSync';
 import { setGoogleAccount } from '../../sync/googleAccount';
-import { clearSyncWatermarkState } from '../../sync/syncWatermark';
+import { clearSignedInSyncDisplayState } from '../../sync/syncWatermark';
 import { BUILD_ID, buildDiagnosticsSummary } from '../../domain/diagnostics';
 import {
   usePrefs,
@@ -328,11 +329,12 @@ function AccountPage({
 }) {
   const [isSyncing, setIsSyncing] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const [confirmCreateMissingBackup, setConfirmCreateMissingBackup] = useState(false);
 
   useEffect(() => {
-    onChildDialogChange?.(confirmSignOut);
+    onChildDialogChange?.(confirmSignOut || confirmCreateMissingBackup);
     return () => onChildDialogChange?.(false);
-  }, [confirmSignOut, onChildDialogChange]);
+  }, [confirmSignOut, confirmCreateMissingBackup, onChildDialogChange]);
   const activeClientId = getStoredClientId();
   const hasActiveClientId = Boolean(activeClientId);
   const isSignedIn = Boolean(syncStatus.account);
@@ -349,7 +351,7 @@ function AccountPage({
 
   const lastSynced = syncStatus.lastSyncedAt ? new Date(syncStatus.lastSyncedAt).toLocaleString() : 'Never';
 
-  const handleGoogleSync = async () => {
+  const handleGoogleSync = async (syncOpts?: { allowCreateIfMissing?: boolean }) => {
     const targetClientId = getStoredClientId();
     if (!targetClientId) {
       setStatus({
@@ -364,7 +366,13 @@ function AccountPage({
       if (!syncStatus.account) {
         clearStoredToken();
       }
-      const result = await runDriveSync({ allowInteractive: true, force: true });
+      const result = await runDriveSync({
+        allowInteractive: true,
+        force: true,
+        ...(syncOpts?.allowCreateIfMissing !== undefined
+          ? { allowCreateIfMissing: syncOpts.allowCreateIfMissing }
+          : {}),
+      });
       setIsSyncing(false);
       onSyncStatusChange();
       if (result?.success) {
@@ -376,6 +384,10 @@ function AccountPage({
     } catch (err: unknown) {
       setIsSyncing(false);
       onSyncStatusChange();
+      if (isBackupMissingError(err)) {
+        setConfirmCreateMissingBackup(true);
+        return;
+      }
       const message = formatSyncErrorMessage(err);
       setStatus({
         type: 'error',
@@ -388,7 +400,7 @@ function AccountPage({
     void signOutGoogleSession();
     cancelPendingAutoSync();
     setGoogleAccount(null);
-    clearSyncWatermarkState();
+    clearSignedInSyncDisplayState();
     clearSyncAuthPrompt();
     clearSyncError();
     setStatus({ type: 'success', message: 'Signed out on this device. Local tasks are kept.' });
@@ -543,6 +555,24 @@ function AccountPage({
               tasks on this device will merge into that account.
             </p>
           </>
+        }
+      />
+
+      <ConfirmDialog
+        open={confirmCreateMissingBackup}
+        title="Google Drive backup not found"
+        confirmLabel="Create new backup"
+        tone="primary"
+        onCancel={() => setConfirmCreateMissingBackup(false)}
+        onConfirm={() => {
+          setConfirmCreateMissingBackup(false);
+          void handleGoogleSync({ allowCreateIfMissing: true });
+        }}
+        message={
+          <p>
+            Your previous Google Drive backup wasn&apos;t found—it may have been deleted on another device.
+            Create a new backup using the tasks currently on this device? Cancel if you want to sign out instead.
+          </p>
         }
       />
     </>

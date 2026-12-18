@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, Check, RefreshCw, X } from 'lucide-react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { useBottomBannerSlot } from '../domain/bottomBannerCoordinator';
+import { setPwaUpdateWaiting } from '../pwa/updateState';
 
 const MIN_CHECK_INTERVAL_MS = 15_000;
 const POLL_INTERVAL_MS = 60 * 1000;
@@ -106,6 +107,13 @@ export function PwaUpdatePrompt({
   useEffect(() => {
     showPromptRef.current = showPrompt;
   }, [showPrompt]);
+
+  useEffect(() => {
+    setPwaUpdateWaiting(Boolean(needRefresh));
+    return () => {
+      setPwaUpdateWaiting(false);
+    };
+  }, [needRefresh]);
 
   const showError = useCallback(
     (message: string) => {

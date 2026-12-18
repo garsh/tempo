@@ -160,4 +160,20 @@ describe('SyncReconnectPrompt', () => {
     expect(onDismiss).toHaveBeenCalledTimes(1);
     view.unmount();
   });
+
+  it('renders stale-data sign-in copy when isStale is true and reason is auth_required', () => {
+    const view = mount(
+      <SyncReconnectPrompt
+        authPrompt={{ reason: 'auth_required', dismissed: false }}
+        isStale={true}
+        onReconnect={vi.fn()}
+        onDismiss={vi.fn()}
+      />
+    );
+
+    expect(view.container.textContent).toContain('Tasks are outdated — sign in to sync');
+    expect(view.container.textContent).toContain('Sign in');
+
+    view.unmount();
+  });
 });

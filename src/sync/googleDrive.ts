@@ -10,6 +10,7 @@ import {
   MAX_SYNC_BYTES,
   parseSyncPayload,
   readResponseTextCapped,
+  SYNC_VERSION,
   SyncPayloadError,
   utf8ByteLength,
 } from '../domain/syncPayload';
@@ -17,6 +18,7 @@ import {
   getLocalSyncedBeforeForFile,
   getRememberedDriveFileId,
   getTombstonesPrunedBefore,
+  hasClockBehindLastSync,
   recordSyncedFile,
   setRememberedDriveFileId,
   setTombstonesPrunedBefore,
@@ -40,14 +42,17 @@ const DRIVE_DATA_TIMEOUT_MS = 60_000;
 /** Use Google Drive's resumable upload protocol above 4 MB (simple media upload limit is 5 MB). */
 export const SIMPLE_UPLOAD_MAX_BYTES = 4 * 1024 * 1024;
 
-/** Sync payload version: tasks and preferences. */
-export const SYNC_VERSION = 6;
+export { SYNC_VERSION };
 
 export interface DriveSyncResult {
   success: boolean;
   tasksCount: number;
   syncedAt: number;
   error?: string;
+  staleReplaced?: boolean;
+  preservedNewTasksCount?: number;
+  discardedStaleEditsCount?: number;
+  needsFollowUpSync?: boolean;
 }
 
 export class DriveConflictError extends Error {
@@ -68,6 +73,24 @@ export class SyncCancelledError extends Error {
   constructor(message = 'Sync cancelled') {
     super(message);
     this.name = 'SyncCancelledError';
+  }
+}
+
+export class DriveClockSkewError extends Error {
+  constructor(
+    message = 'Your device clock is behind your last sync time. Check your system date and time, then retry.'
+  ) {
+    super(message);
+    this.name = 'DriveClockSkewError';
+  }
+}
+
+export class DriveBackupMissingError extends Error {
+  constructor(
+    message = 'Your Google Drive backup was removed on another device. Open Settings to Sync Now (create a new backup) or Sign out.'
+  ) {
+    super(message);
+    this.name = 'DriveBackupMissingError';
   }
 }
 
@@ -299,16 +322,23 @@ async function deleteAppDataBackupFile(fileId: string, accessToken: string): Pro
 
 export async function getOrCreateAppDataFile(
   accessToken: string,
-  isCancelled?: () => boolean
+  isCancelled?: () => boolean,
+  options?: { allowCreateIfMissing?: boolean }
 ): Promise<string> {
   const found = await searchAppDataBackupFiles(accessToken);
   const ids = orderBackupFileIdsNewestFirst(found);
-  const chosen = selectBackupFileId(getRememberedDriveFileId(), ids);
+  const remembered = getRememberedDriveFileId();
+  const chosen = selectBackupFileId(remembered, ids);
   if (chosen) {
     if (isCancelled?.()) throw new SyncCancelledError();
     setRememberedDriveFileId(chosen);
     recordDiagEvent('drive_file', `chosen=${chosen} matches=${ids.filter(isSafeDriveFileId).length}`);
     return chosen;
+  }
+
+  if (remembered && options?.allowCreateIfMissing !== true) {
+    recordDiagEvent('drive_backup_missing', `remembered=${remembered}`);
+    throw new DriveBackupMissingError();
   }
 
   if (isCancelled?.()) throw new SyncCancelledError();
@@ -536,6 +566,8 @@ interface MergedSyncResult {
   prunedIds: PrunedEntityIds;
   /** Last sync is at least the tombstone window old; write `tasks` only after the Drive upload succeeds. */
   replaceLocal?: boolean;
+  preservedNewTasksCount?: number;
+  discardedStaleEditsCount?: number;
 }
 
 function collectPrunedIds<T extends { id: string }>(localItems: T[], mergedItems: T[]): string[] {
@@ -573,17 +605,53 @@ async function deleteStillPrunableRows<
 }
 
 /** Local snapshot is older than the deletion-marker window for this Drive file. */
-function isLocalSnapshotStale(lastSyncedAt: number | null, now: number): boolean {
+export function isLocalSnapshotStale(lastSyncedAt: number | null, now: number): boolean {
   return lastSyncedAt != null && now - lastSyncedAt >= TOMBSTONE_TTL_MS;
 }
 
-async function replaceLocalTasks(remoteTasks: Task[], removeIds: string[]): Promise<void> {
+async function replaceLocalTasks(
+  remoteTasks: Task[],
+  removeIds: string[],
+  snapshotStartedAt: number
+): Promise<boolean> {
+  let hadConcurrentLocalEdit = false;
   await db.transaction('rw', db.tasks, async () => {
-    if (remoteTasks.length > 0) await db.tasks.bulkPut(remoteTasks);
+    if (remoteTasks.length > 0) {
+      if (typeof db.tasks.bulkGet === 'function') {
+        const liveRows = await db.tasks.bulkGet(remoteTasks.map((t) => t.id));
+        const safeToPut: Task[] = [];
+        for (let i = 0; i < remoteTasks.length; i++) {
+          const live = liveRows[i];
+          if (live && live.updatedAt > snapshotStartedAt) {
+            hadConcurrentLocalEdit = true;
+          } else {
+            safeToPut.push(remoteTasks[i]);
+          }
+        }
+        if (safeToPut.length > 0) await db.tasks.bulkPut(safeToPut);
+      } else {
+        await db.tasks.bulkPut(remoteTasks);
+      }
+    }
     if (removeIds.length > 0 && typeof db.tasks.bulkDelete === 'function') {
-      await db.tasks.bulkDelete(removeIds);
+      if (typeof db.tasks.bulkGet === 'function') {
+        const liveDrops = await db.tasks.bulkGet(removeIds);
+        const safeToDelete: string[] = [];
+        for (let i = 0; i < removeIds.length; i++) {
+          const live = liveDrops[i];
+          if (live && live.updatedAt > snapshotStartedAt) {
+            hadConcurrentLocalEdit = true;
+          } else {
+            safeToDelete.push(removeIds[i]);
+          }
+        }
+        if (safeToDelete.length > 0) await db.tasks.bulkDelete(safeToDelete);
+      } else {
+        await db.tasks.bulkDelete(removeIds);
+      }
     }
   });
+  return hadConcurrentLocalEdit;
 }
 
 async function deletePrunedEntities(prunedIds: PrunedEntityIds, cutoff: number): Promise<void> {
@@ -618,27 +686,44 @@ async function mergeRemoteIntoLocal(
 
     if (isCancelled?.()) throw new SyncCancelledError();
 
-    // A device that has not synced this file for 30 days adopts the downloaded snapshot.
+    // A device that has not synced this file for 30 days adopts the downloaded snapshot,
+    // while preserving brand-new active tasks created locally after `localSyncedBefore`.
     // Writes wait until the upload succeeds, so a failed sync keeps the local tasks.
-    if (remoteData !== null && isLocalSnapshotStale(localSyncedBefore, now)) {
+    if (remoteData !== null && localSyncedBefore != null && isLocalSnapshotStale(localSyncedBefore, now)) {
       const remoteIds = new Set(remoteTasks.map((task) => task.id));
-      const dropIds = localTasks.filter((task) => !remoteIds.has(task.id)).map((task) => task.id);
+      const newlyCreatedLocal: Task[] = [];
+      const dropIds: string[] = [];
+      let discardedStaleEditsCount = 0;
+
+      for (const task of localTasks) {
+        if (!remoteIds.has(task.id)) {
+          if (!task.deletedAt && task.createdAt > localSyncedBefore) {
+            newlyCreatedLocal.push(task);
+          } else {
+            dropIds.push(task.id);
+            if (task.createdAt <= localSyncedBefore && task.updatedAt > localSyncedBefore) {
+              discardedStaleEditsCount += 1;
+            }
+          }
+        } else if (task.createdAt <= localSyncedBefore && task.updatedAt > localSyncedBefore) {
+          discardedStaleEditsCount += 1;
+        }
+      }
+
+      const nextTasks = [...remoteTasks, ...newlyCreatedLocal];
       recordDiagEvent(
         'drive_sync_stale_replace',
-        `local=${localTasks.length} remote=${remoteTasks.length} drop=${dropIds.length}`
+        `local=${localTasks.length} remote=${remoteTasks.length} drop=${dropIds.length} preservedNew=${newlyCreatedLocal.length} discardedEdits=${discardedStaleEditsCount}`
       );
-      const stalePrefs =
-        remoteData.prefs !== undefined
-          ? remoteData.prefs
-          : hasSyncedPrefs(localPrefs)
-            ? localPrefs
-            : undefined;
+      const stalePrefs = remoteData.prefs !== undefined ? remoteData.prefs : undefined;
       return {
-        tasks: remoteTasks,
+        tasks: nextTasks,
         ...(stalePrefs !== undefined ? { prefs: stalePrefs } : {}),
         tombstonesPrunedBefore: remoteData.tombstonesPrunedBefore ?? 0,
         prunedIds: { tasks: dropIds },
         replaceLocal: true,
+        preservedNewTasksCount: newlyCreatedLocal.length,
+        discardedStaleEditsCount,
       };
     }
 
@@ -699,7 +784,7 @@ function syncContentSignature(data: SyncData): string {
  */
 export async function syncWithGoogleDrive(
   accessToken: string,
-  options?: { isCancelled?: () => boolean }
+  options?: { isCancelled?: () => boolean; allowCreateIfMissing?: boolean }
 ): Promise<DriveSyncResult> {
   const isCancelled = options?.isCancelled;
   const assertNotCancelled = () => {
@@ -708,13 +793,19 @@ export async function syncWithGoogleDrive(
 
   assertNotCancelled();
 
-  const fileId = await getOrCreateAppDataFile(accessToken, isCancelled);
+  const fileId = await getOrCreateAppDataFile(accessToken, isCancelled, {
+    allowCreateIfMissing: options?.allowCreateIfMissing,
+  });
 
   const attempt = async (): Promise<DriveSyncResult> => {
     assertNotCancelled();
     const { data: remoteData, etag } = await downloadDriveBackup(fileId, accessToken);
     assertNotCancelled();
     const now = Date.now();
+    if (hasClockBehindLastSync(fileId, now)) {
+      recordDiagEvent('drive_sync_clock_skew', `file=${fileId}`);
+      throw new DriveClockSkewError();
+    }
     const merged = await mergeRemoteIntoLocal(remoteData, fileId, now, isCancelled);
     assertNotCancelled();
 
@@ -735,8 +826,13 @@ export async function syncWithGoogleDrive(
     }
 
     assertNotCancelled();
+    let hadConcurrentLocalEdit = false;
     if (merged.replaceLocal) {
-      await replaceLocalTasks(merged.tasks, merged.prunedIds.tasks);
+      hadConcurrentLocalEdit = await replaceLocalTasks(
+        merged.tasks,
+        merged.prunedIds.tasks,
+        now
+      );
       if (merged.prefs && remoteData?.prefs !== undefined) {
         applySyncedPrefs(merged.prefs, { replaceBefore: now });
       }
@@ -747,7 +843,7 @@ export async function syncWithGoogleDrive(
       }
     }
     assertNotCancelled();
-    recordSyncedFile(fileId);
+    recordSyncedFile(fileId, now);
     if (merged.tombstonesPrunedBefore > 0) {
       setTombstonesPrunedBefore(merged.tombstonesPrunedBefore, fileId);
     }
@@ -756,6 +852,14 @@ export async function syncWithGoogleDrive(
       success: true,
       tasksCount: merged.tasks.length,
       syncedAt: now,
+      ...(merged.replaceLocal
+        ? {
+            staleReplaced: true,
+            preservedNewTasksCount: merged.preservedNewTasksCount ?? 0,
+            discardedStaleEditsCount: merged.discardedStaleEditsCount ?? 0,
+            ...(hadConcurrentLocalEdit ? { needsFollowUpSync: true } : {}),
+          }
+        : {}),
     };
   };
 

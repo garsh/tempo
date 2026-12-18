@@ -9,6 +9,7 @@ import {
   MAX_SYNC_RECORDS,
   parseSyncPayload,
   readResponseTextCapped,
+  SYNC_VERSION,
   SyncPayloadError,
   utf8ByteLength,
 } from '../syncPayload';
@@ -376,6 +377,25 @@ describe('parseSyncPayload', () => {
 
     const absent = parseSyncPayload(JSON.stringify({ tasks: [], tombstonesPrunedBefore: 0 }), { now });
     expect(absent.tombstonesPrunedBefore).toBeUndefined();
+  });
+
+  it('rejects payloads from a newer SYNC_VERSION with unsupported_version', () => {
+    expect(() => parseSyncPayload(JSON.stringify({ version: SYNC_VERSION + 1, tasks: [] }), { now })).toThrowError(
+      new SyncPayloadError('This backup was created by a newer version of Tempo. Refresh or update the app before syncing.', 'unsupported_version')
+    );
+
+    expect(() => parseSyncPayload(JSON.stringify({ version: SYNC_VERSION + 1 }), { now })).toThrowError(
+      new SyncPayloadError('This backup was created by a newer version of Tempo. Refresh or update the app before syncing.', 'unsupported_version')
+    );
+
+    expect(() => parseSyncPayload(JSON.stringify({ version: 4 }), { now, maxVersion: 3 })).toThrowError(
+      new SyncPayloadError('This backup was created by a newer version of Tempo. Refresh or update the app before syncing.', 'unsupported_version')
+    );
+  });
+
+  it('accepts payloads at or below SYNC_VERSION', () => {
+    const parsed = parseSyncPayload(JSON.stringify({ version: SYNC_VERSION, tasks: [task(10)] }), { now });
+    expect(parsed.tasks).toHaveLength(1);
   });
 });
 

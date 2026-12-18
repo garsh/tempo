@@ -4,6 +4,7 @@ import * as googleAuth from '../googleAuth';
 import * as googleAccount from '../googleAccount';
 import * as googleDrive from '../googleDrive';
 import * as syncWatermark from '../syncWatermark';
+import { setPwaUpdateWaiting } from '../../pwa/updateState';
 
 function createMockStorage() {
   const store = new Map<string, string>();
@@ -26,6 +27,7 @@ describe('autoSync', () => {
   });
 
   afterEach(() => {
+    setPwaUpdateWaiting(false);
     autoSync.clearSyncAuthPrompt();
     googleAuth.clearStoredToken();
     vi.restoreAllMocks();
@@ -307,5 +309,58 @@ describe('autoSync', () => {
     await expect(autoSync.deleteDriveBackupAndSignOut()).rejects.toThrow('Network down');
     expect(signOutSpy).not.toHaveBeenCalled();
     expect(setAccountSpy).not.toHaveBeenCalled();
+  });
+
+  it('skips silent background sync while a PWA update is waiting, but allows explicit interactive sync', async () => {
+    setPwaUpdateWaiting(true);
+    vi.spyOn(googleAuth, 'getStoredClientId').mockReturnValue('client-123');
+    vi.spyOn(googleAccount, 'getGoogleAccount').mockReturnValue({ email: 'test@example.com' });
+    vi.spyOn(googleAccount, 'fetchDriveAccount').mockResolvedValue(null);
+    const tokenSpy = vi
+      .spyOn(googleAuth, 'ensureGoogleAccessToken')
+      .mockResolvedValue('interactive-token');
+    vi.spyOn(googleDrive, 'syncWithGoogleDrive').mockResolvedValue({
+      success: true,
+      tasksCount: 1,
+      syncedAt: 1000,
+    });
+
+    const silentResult = await autoSync.runDriveSync({ allowInteractive: false, force: true });
+    expect(silentResult).toBeNull();
+    expect(tokenSpy).not.toHaveBeenCalled();
+
+    const interactiveResult = await autoSync.runDriveSync({ allowInteractive: true, force: true });
+    expect(interactiveResult).toEqual({ success: true, tasksCount: 1, syncedAt: 1000 });
+    expect(tokenSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('clearSignedInSyncDisplayState clears UI lastSyncedAt while keeping file-scoped sync provenance', () => {
+    autoSync.recordSyncSuccess(500_000);
+    syncWatermark.recordSyncedFile('file-1', 500_000);
+
+    syncWatermark.clearSignedInSyncDisplayState();
+
+    expect(autoSync.getLastSyncedAt()).toBeNull();
+    expect(syncWatermark.getLocalSyncedBeforeForFile('file-1', 600_000)).toBe(500_000);
+  });
+
+  it('records error and returns null on silent DriveBackupMissingError, but rethrows on interactive sync', async () => {
+    vi.spyOn(googleAuth, 'getStoredClientId').mockReturnValue('client-123');
+    vi.spyOn(googleAccount, 'getGoogleAccount').mockReturnValue({ email: 'test@example.com' });
+    vi.spyOn(googleAccount, 'fetchDriveAccount').mockResolvedValue(null);
+    vi.spyOn(googleAuth, 'ensureGoogleAccessToken').mockResolvedValue('token-123');
+    vi.spyOn(googleDrive, 'syncWithGoogleDrive').mockRejectedValue(
+      new googleDrive.DriveBackupMissingError()
+    );
+
+    const silentResult = await autoSync.runDriveSync({ allowInteractive: false, force: true });
+    expect(silentResult).toBeNull();
+    expect(autoSync.getLastSyncError()).toContain('backup was removed');
+
+    autoSync.clearSyncError();
+    await expect(
+      autoSync.runDriveSync({ allowInteractive: true, force: true })
+    ).rejects.toBeInstanceOf(googleDrive.DriveBackupMissingError);
+    expect(autoSync.getLastSyncError()).toBeNull();
   });
 });

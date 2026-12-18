@@ -7,6 +7,7 @@ import { useBottomBannerSlot } from '../domain/bottomBannerCoordinator';
 interface SyncReconnectPromptProps {
   authPrompt: SyncAuthPromptState | null | undefined;
   hidden?: boolean;
+  isStale?: boolean;
   onReconnect: () => Promise<SyncNowResult> | void;
   onDismiss: () => void;
 }
@@ -22,6 +23,7 @@ type PromptUiState = 'idle' | 'syncing' | 'synced' | 'error';
 export function SyncReconnectPrompt({
   authPrompt,
   hidden = false,
+  isStale = false,
   onReconnect,
   onDismiss,
 }: SyncReconnectPromptProps) {
@@ -67,7 +69,7 @@ export function SyncReconnectPrompt({
           timerRef.current = setTimeout(() => {
             if (mountedRef.current) setUiState('idle');
           }, 2500);
-        } else if (res?.authBlocked) {
+        } else if (res?.authBlocked || res?.backupMissing) {
           setUiState('idle');
         } else if (res?.error) {
           setUiState('error');
@@ -156,11 +158,17 @@ export function SyncReconnectPrompt({
             action: 'Allow & Sync',
             isWarning: true,
           }
-        : {
-            message: 'Google Drive sign-in needed',
-            action: 'Sign in',
-            isWarning: false,
-          };
+        : isStale
+          ? {
+              message: 'Tasks are outdated — sign in to sync',
+              action: 'Sign in',
+              isWarning: true,
+            }
+          : {
+              message: 'Google Drive sign-in needed',
+              action: 'Sign in',
+              isWarning: false,
+            };
 
   return (
     <div

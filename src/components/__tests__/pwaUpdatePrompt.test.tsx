@@ -12,6 +12,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PwaUpdatePrompt } from '../PwaUpdatePrompt';
 import { triggerAppUpdate } from '../triggerAppUpdate';
+import { isPwaUpdateWaiting, setPwaUpdateWaiting } from '../../pwa/updateState';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -927,5 +928,20 @@ describe('PwaUpdatePrompt', () => {
     });
     expect(onReload).toHaveBeenCalledTimes(1);
     view.unmount();
+  });
+
+  it('tracks waiting update state in updateState while needRefresh is true and resets on unmount', async () => {
+    setPwaUpdateWaiting(false);
+
+    const view = mount(<PwaUpdatePrompt isDev={false} />);
+    expect(isPwaUpdateWaiting()).toBe(false);
+
+    act(() => {
+      pwaMockState.setNeedRefresh?.(true);
+    });
+    expect(isPwaUpdateWaiting()).toBe(true);
+
+    view.unmount();
+    expect(isPwaUpdateWaiting()).toBe(false);
   });
 });

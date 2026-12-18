@@ -12,12 +12,16 @@ import {
 import {
   deleteGoogleDriveBackup,
   DriveAuthError,
+  DriveBackupMissingError,
   SyncCancelledError,
   syncWithGoogleDrive,
   type DriveSyncResult,
 } from './googleDrive';
 import { fetchDriveAccount, getGoogleAccount, setGoogleAccount, type GoogleAccount } from './googleAccount';
 import { clearSyncWatermarkState } from './syncWatermark';
+import { recordDiagEvent } from '../domain/diagnostics';
+import { SyncPayloadError } from '../domain/syncPayload';
+import { isPwaUpdateWaiting } from '../pwa/updateState';
 import { readLocalStorage, removeLocalStorage, writeLocalStorage } from '../domain/storage';
 
 const LAST_SYNC_KEY = 'tempo_last_synced_at';
@@ -48,11 +52,23 @@ export interface SyncStatusSnapshot {
 
 let syncAuthPrompt: SyncAuthPromptState | null = null;
 const syncListeners = new Set<() => void>();
+const syncCompletedListeners = new Set<(result: DriveSyncResult) => void>();
 
 function notifySyncListeners(): void {
   for (const listener of syncListeners) {
     listener();
   }
+}
+
+export function subscribeSyncCompleted(listener: (result: DriveSyncResult) => void): () => void {
+  syncCompletedListeners.add(listener);
+  return () => {
+    syncCompletedListeners.delete(listener);
+  };
+}
+
+export function isBackupMissingError(err: unknown): boolean {
+  return err instanceof DriveBackupMissingError;
 }
 
 export function getSyncAuthPrompt(): SyncAuthPromptState | null {
@@ -143,7 +159,7 @@ async function refreshGoogleAccount(
 }
 
 let inflight: Promise<DriveSyncResult | null> | null = null;
-let queuedOpts: { allowInteractive?: boolean; force?: boolean } | null = null;
+let queuedOpts: { allowInteractive?: boolean; force?: boolean; allowCreateIfMissing?: boolean } | null = null;
 let syncDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 let accountRefreshedThisSession = false;
 
@@ -204,11 +220,16 @@ export function triggerDebouncedSync(delayMs = 2000): void {
 export async function runDriveSync(opts: {
   allowInteractive?: boolean;
   force?: boolean;
+  allowCreateIfMissing?: boolean;
 } = {}): Promise<DriveSyncResult | null> {
   const clientId = getStoredClientId();
   if (!clientId) return null;
   if (!opts.allowInteractive && !getGoogleAccount()) return null;
   if (!opts.allowInteractive && !getCachedAccessToken() && syncAuthPrompt) return null;
+  if (!opts.allowInteractive && isPwaUpdateWaiting()) {
+    recordDiagEvent('drive_sync_deferred_update', 'waiting_sw');
+    return null;
+  }
 
   const startGen = getAuthGeneration();
   if (inflight) {
@@ -221,6 +242,9 @@ export async function runDriveSync(opts: {
     queuedOpts = {
       allowInteractive: Boolean(queuedOpts?.allowInteractive || opts.allowInteractive),
       force: Boolean(queuedOpts?.force || opts.force),
+      allowCreateIfMissing: Boolean(
+        queuedOpts?.allowCreateIfMissing || opts.allowCreateIfMissing
+      ),
     };
     return inflight;
   }
@@ -228,17 +252,29 @@ export async function runDriveSync(opts: {
   inflight = (async () => {
     const generation = getAuthGeneration();
     const signedOut = () => generation !== getAuthGeneration();
+    let abortQueuedSilent = false;
 
     const syncOnce = async (token: string): Promise<DriveSyncResult | null> => {
       if (!getGoogleAccount()) {
         await refreshGoogleAccount(token, signedOut);
         if (signedOut()) return null;
       }
-      const result = await syncWithGoogleDrive(token, { isCancelled: signedOut });
+      const result = await syncWithGoogleDrive(token, {
+        isCancelled: signedOut,
+        ...(opts.allowCreateIfMissing !== undefined
+          ? { allowCreateIfMissing: opts.allowCreateIfMissing }
+          : {}),
+      });
       if (signedOut()) return null;
       if (result.success) {
         syncAuthPrompt = null;
         recordSyncSuccess(result.syncedAt);
+        for (const listener of syncCompletedListeners) {
+          listener(result);
+        }
+        if (result.needsFollowUpSync) {
+          triggerDebouncedSync(1000);
+        }
         if (!accountRefreshedThisSession) {
           accountRefreshedThisSession = true;
           void refreshGoogleAccount(token, signedOut);
@@ -270,7 +306,17 @@ export async function runDriveSync(opts: {
       }
     } catch (err) {
       if (err instanceof SyncCancelledError || signedOut()) return null;
+      if (err instanceof SyncPayloadError && err.code === 'unsupported_version') {
+        abortQueuedSilent = true;
+      }
       const message = err instanceof Error ? err.message : String(err);
+      if (err instanceof DriveBackupMissingError) {
+        if (opts.allowInteractive) {
+          throw err;
+        }
+        recordSyncError(message);
+        return null;
+      }
       if (!opts.allowInteractive) {
         if (isPopupBlockedError(err)) {
           clearStalePopupError();
@@ -319,7 +365,9 @@ export async function runDriveSync(opts: {
       const nextQueued = queuedOpts;
       queuedOpts = null;
       notifySyncListeners();
-      if (nextQueued && !signedOut()) {
+      if (abortQueuedSilent && nextQueued && !nextQueued.allowInteractive) {
+        // Avoid auto-retrying a silent sync against a newer backup schema.
+      } else if (nextQueued && !signedOut()) {
         if (nextQueued.force || nextQueued.allowInteractive) {
           void runDriveSync(nextQueued);
         } else if (!syncAuthPrompt) {

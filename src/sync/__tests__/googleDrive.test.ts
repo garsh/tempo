@@ -24,12 +24,15 @@ import {
   uploadDriveBackup,
   deleteGoogleDriveBackup,
   DriveAuthError,
+  DriveBackupMissingError,
+  DriveClockSkewError,
   DriveConflictError,
   SIMPLE_UPLOAD_MAX_BYTES,
   SYNC_VERSION,
   syncWithGoogleDrive,
 } from '../googleDrive';
-import { compactSyncData, SyncPayloadError, utf8ByteLength } from '../../domain/syncPayload';
+import { CLOCK_SKEW_MS, compactSyncData, SyncPayloadError, utf8ByteLength } from '../../domain/syncPayload';
+import { clearSignedInSyncDisplayState, recordSyncedFile } from '../syncWatermark';
 import {
   DEFAULT_PREFS,
   getSyncedPrefs,
@@ -1664,6 +1667,443 @@ describe('googleDrive', () => {
       await syncWithGoogleDrive('token-123');
       expect(getSyncedPrefs().values.theme).toBe('light');
       expect(getSyncedPrefs().values.weekStart).toBe(1);
+    });
+
+    it('rejects remote backups with version > SYNC_VERSION without uploading or modifying local DB', async () => {
+      vi.stubGlobal('localStorage', createMockStorage());
+      const stores = wireMockDbTables({ tasks: [] });
+      const mockFetch = vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ files: [{ id: 'drive-file-123' }] }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          headers: new Headers({ ETag: '"v1"' }),
+          text: async () =>
+            JSON.stringify({
+              version: SYNC_VERSION + 1,
+              exportedAt: 1000,
+              tasks: [
+                {
+                  id: 'r1',
+                  title: 'Remote',
+                  completionHistory: [],
+                  createdAt: 10,
+                  updatedAt: 10,
+                },
+              ],
+            }),
+        });
+      vi.stubGlobal('fetch', mockFetch);
+
+      await expect(syncWithGoogleDrive('token-123')).rejects.toMatchObject({
+        name: 'SyncPayloadError',
+        code: 'unsupported_version',
+      });
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+      expect(db.tasks.bulkPut).not.toHaveBeenCalled();
+      expect(stores.tasks.size).toBe(0);
+    });
+
+    it('preserves stale-replace protection after plain sign-out when re-signing into the same Drive file', async () => {
+      const now = 1_795_461_688_588;
+      vi.useFakeTimers();
+      vi.setSystemTime(now);
+      const lastSyncAt = now - TOMBSTONE_TTL_MS - 5000;
+      const storage = createMockStorage();
+      vi.stubGlobal('localStorage', storage);
+
+      recordSyncedFile('drive-file-123', lastSyncAt);
+      storage.setItem('tempo_last_synced_at', String(lastSyncAt));
+      storage.setItem('tempo_drive_backup_file_id', 'drive-file-123');
+      clearSignedInSyncDisplayState();
+
+      expect(storage.getItem('tempo_last_synced_at')).toBeNull();
+      expect(storage.getItem('tempo_last_synced_file_id')).toBe('drive-file-123');
+      expect(storage.getItem('tempo_last_synced_file_at')).toBe(String(lastSyncAt));
+
+      const stores = wireMockDbTables({
+        tasks: [
+          {
+            id: 'deleted-long-ago',
+            title: 'Deleted remotely',
+            completionHistory: [],
+            createdAt: 10,
+            updatedAt: 20,
+          },
+        ],
+      });
+
+      const mockFetch = vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ files: [{ id: 'drive-file-123' }] }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          headers: new Headers({ ETag: '"v1"' }),
+          text: async () =>
+            JSON.stringify({
+              version: SYNC_VERSION,
+              exportedAt: now - 1000,
+              tasks: [],
+            }),
+        });
+      vi.stubGlobal('fetch', mockFetch);
+
+      const res = await syncWithGoogleDrive('token-123');
+      expect(res.staleReplaced).toBe(true);
+      expect(stores.tasks.has('deleted-long-ago')).toBe(false);
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+    });
+
+    it('preserves newly created local tasks and does not upload stale localPrefs during 30-day stale replacement', async () => {
+      const now = 1_795_461_688_588;
+      vi.useFakeTimers();
+      vi.setSystemTime(now);
+      const lastSyncAt = now - TOMBSTONE_TTL_MS - 1000;
+      const storage = createMockStorage({
+        tempo_last_synced_at: String(lastSyncAt),
+        tempo_last_synced_file_id: 'drive-file-123',
+        tempo_drive_backup_file_id: 'drive-file-123',
+      });
+      vi.stubGlobal('localStorage', storage);
+      resetPrefsCache();
+      saveSyncedPrefs(
+        {
+          values: { ...DEFAULT_PREFS, theme: 'dark' },
+          updatedAt: { theme: now - 5000 },
+        },
+        storage
+      );
+
+      const stores = wireMockDbTables({
+        tasks: [
+          {
+            id: 'new-task',
+            title: 'Added before sync',
+            completionHistory: [],
+            createdAt: lastSyncAt + 500,
+            updatedAt: now - 100,
+          },
+          {
+            id: 'old-edited',
+            title: 'Edited stale deleted task',
+            completionHistory: [],
+            createdAt: 10,
+            updatedAt: now - 200,
+          },
+          {
+            id: 'shared',
+            title: 'Local stale edit',
+            completionHistory: [],
+            createdAt: 10,
+            updatedAt: now - 200,
+          },
+        ],
+      });
+
+      const mockFetch = vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ files: [{ id: 'drive-file-123' }] }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          headers: new Headers({ ETag: '"v1"' }),
+          text: async () =>
+            JSON.stringify({
+              version: SYNC_VERSION,
+              exportedAt: lastSyncAt,
+              tasks: [
+                {
+                  id: 'shared',
+                  title: 'From Drive',
+                  completionHistory: [],
+                  createdAt: 10,
+                  updatedAt: 50,
+                },
+              ],
+            }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          headers: new Headers({ ETag: '"v2"' }),
+        });
+      vi.stubGlobal('fetch', mockFetch);
+
+      const result = await syncWithGoogleDrive('token-123');
+      expect(result).toMatchObject({
+        success: true,
+        staleReplaced: true,
+        preservedNewTasksCount: 1,
+        discardedStaleEditsCount: 2,
+      });
+      expect(stores.tasks.get('shared')?.title).toBe('From Drive');
+      expect(stores.tasks.get('new-task')?.title).toBe('Added before sync');
+      expect(stores.tasks.has('old-edited')).toBe(false);
+
+      const uploadedBody = JSON.parse(String((mockFetch.mock.calls[2][1] as RequestInit).body));
+      expect(uploadedBody.tasks.map((t: Task) => t.id).sort()).toEqual(['new-task', 'shared']);
+      expect(uploadedBody.prefs).toBeUndefined();
+    });
+
+    it('does not upload localPrefs during 30-day stale replacement when remote omits prefs and there are no new tasks', async () => {
+      const now = 1_795_461_688_588;
+      vi.useFakeTimers();
+      vi.setSystemTime(now);
+      const lastSyncAt = now - TOMBSTONE_TTL_MS - 1000;
+      const storage = createMockStorage({
+        tempo_last_synced_at: String(lastSyncAt),
+        tempo_last_synced_file_id: 'drive-file-123',
+        tempo_drive_backup_file_id: 'drive-file-123',
+      });
+      vi.stubGlobal('localStorage', storage);
+      resetPrefsCache();
+      saveSyncedPrefs(
+        {
+          values: { ...DEFAULT_PREFS, theme: 'dark' },
+          updatedAt: { theme: now - 5000 },
+        },
+        storage
+      );
+
+      wireMockDbTables({
+        tasks: [
+          {
+            id: 'shared',
+            title: 'Local stale',
+            completionHistory: [],
+            createdAt: 10,
+            updatedAt: 10,
+          },
+        ],
+      });
+
+      const mockFetch = vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ files: [{ id: 'drive-file-123' }] }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          headers: new Headers({ ETag: '"v1"' }),
+          text: async () =>
+            JSON.stringify({
+              version: SYNC_VERSION,
+              exportedAt: lastSyncAt,
+              tasks: [
+                {
+                  id: 'shared',
+                  title: 'From Drive',
+                  completionHistory: [],
+                  createdAt: 10,
+                  updatedAt: 50,
+                },
+              ],
+            }),
+        });
+      vi.stubGlobal('fetch', mockFetch);
+
+      const result = await syncWithGoogleDrive('token-123');
+      expect(result.success).toBe(true);
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+    });
+
+    it('preserves concurrent local edits made while stale sync is in flight and sets needsFollowUpSync', async () => {
+      const now = 1_795_461_688_588;
+      vi.useFakeTimers();
+      vi.setSystemTime(now);
+      const lastSyncAt = now - TOMBSTONE_TTL_MS - 1000;
+      vi.stubGlobal(
+        'localStorage',
+        createMockStorage({
+          tempo_last_synced_at: String(lastSyncAt),
+          tempo_last_synced_file_id: 'drive-file-123',
+        })
+      );
+
+      const stores = wireMockDbTables({
+        tasks: [
+          {
+            id: 'shared',
+            title: 'Stale',
+            completionHistory: [],
+            createdAt: 10,
+            updatedAt: 10,
+          },
+        ],
+      });
+
+      const mockFetch = vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ files: [{ id: 'drive-file-123' }] }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          headers: new Headers({ ETag: '"v1"' }),
+          text: async () =>
+            JSON.stringify({
+              version: SYNC_VERSION,
+              exportedAt: lastSyncAt,
+              tasks: [
+                {
+                  id: 'shared',
+                  title: 'From Drive',
+                  completionHistory: [],
+                  createdAt: 10,
+                  updatedAt: 50,
+                },
+              ],
+            }),
+        });
+      vi.stubGlobal('fetch', mockFetch);
+
+      // Simulate an in-flight local edit happening after snapshotStartedAt (`now`)
+      const originalBulkGet = db.tasks.bulkGet;
+      vi.spyOn(db.tasks, 'bulkGet').mockImplementationOnce(((ids: readonly string[]) => {
+        stores.tasks.set('shared', {
+          id: 'shared',
+          title: 'Edited mid-sync',
+          completionHistory: [],
+          createdAt: 10,
+          updatedAt: now + 5000,
+        });
+        return originalBulkGet([...ids]);
+      }) as typeof db.tasks.bulkGet);
+
+      const result = await syncWithGoogleDrive('token-123');
+      expect(result.needsFollowUpSync).toBe(true);
+      expect(stores.tasks.get('shared')?.title).toBe('Edited mid-sync');
+    });
+
+    it('throws DriveClockSkewError when device clock is behind last sync beyond CLOCK_SKEW_MS and allows minor skew', async () => {
+      const now = 1_795_461_688_588;
+      vi.useFakeTimers();
+      vi.setSystemTime(now);
+      vi.stubGlobal(
+        'localStorage',
+        createMockStorage({
+          tempo_last_synced_at: String(now + CLOCK_SKEW_MS + 60_000),
+          tempo_last_synced_file_at: String(now + CLOCK_SKEW_MS + 60_000),
+          tempo_last_synced_file_id: 'drive-file-123',
+        })
+      );
+
+      wireMockDbTables({ tasks: [] });
+      const mockFetch = vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ files: [{ id: 'drive-file-123' }] }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          headers: new Headers({ ETag: '"v1"' }),
+          text: async () => JSON.stringify({ version: SYNC_VERSION, exportedAt: now, tasks: [] }),
+        });
+      vi.stubGlobal('fetch', mockFetch);
+
+      await expect(syncWithGoogleDrive('token-123')).rejects.toBeInstanceOf(DriveClockSkewError);
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+      expect(db.tasks.bulkPut).not.toHaveBeenCalled();
+
+      // Minor skew within CLOCK_SKEW_MS succeeds
+      vi.stubGlobal(
+        'localStorage',
+        createMockStorage({
+          tempo_last_synced_at: String(now + 60_000),
+          tempo_last_synced_file_at: String(now + 60_000),
+          tempo_last_synced_file_id: 'drive-file-123',
+        })
+      );
+      const okFetch = vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ files: [{ id: 'drive-file-123' }] }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          headers: new Headers({ ETag: '"v1"' }),
+          text: async () => JSON.stringify({ version: SYNC_VERSION, exportedAt: now, tasks: [] }),
+        });
+      vi.stubGlobal('fetch', okFetch);
+
+      const res = await syncWithGoogleDrive('token-123');
+      expect(res.success).toBe(true);
+    });
+
+    it('throws DriveBackupMissingError when remembered file is missing unless allowCreateIfMissing is true', async () => {
+      vi.stubGlobal(
+        'localStorage',
+        createMockStorage({
+          tempo_drive_backup_file_id: 'old-file-id',
+        })
+      );
+      wireMockDbTables({ tasks: [] });
+
+      const missingFetch = vi.fn().mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ files: [] }),
+      });
+      vi.stubGlobal('fetch', missingFetch);
+
+      await expect(syncWithGoogleDrive('token-123')).rejects.toBeInstanceOf(DriveBackupMissingError);
+      expect(missingFetch).toHaveBeenCalledTimes(1);
+
+      const recreateFetch = vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ files: [] }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ id: 'recreated-id' }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({
+            files: [
+              {
+                id: 'recreated-id',
+                createdTime: '2026-12-18T12:00:00.000Z',
+                modifiedTime: '2026-12-18T12:00:00.000Z',
+              },
+            ],
+          }),
+        })
+        .mockResolvedValueOnce({
+          ok: false,
+          status: 404,
+          headers: new Headers(),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          headers: new Headers({ ETag: '"v1"' }),
+        });
+      vi.stubGlobal('fetch', recreateFetch);
+
+      const res = await syncWithGoogleDrive('token-123', { allowCreateIfMissing: true });
+      expect(res.success).toBe(true);
+      expect(recreateFetch).toHaveBeenCalledTimes(5);
     });
   });
 
