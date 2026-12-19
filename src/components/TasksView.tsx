@@ -2,6 +2,7 @@ import type { Task } from '../types/task';
 import { TaskCard } from './TaskCard';
 import { ReorderableTaskList } from './ReorderableTaskList';
 import { TaskGroupHeader } from './shell/TaskGroupHeader';
+import { TaskColumnLayout } from './shell/TaskColumnLayout';
 
 export interface TaskCardActionCallbacks {
   selectedTaskId?: string | null;
@@ -452,17 +453,21 @@ export function TasksOffCalendarView({
   if (useTwoColumns) {
     return (
       <div
-        className="flex-1 min-h-0 overflow-hidden grid grid-cols-2 divide-x divide-line max-w-6xl mx-auto w-full"
+        className="flex-1 min-h-0 overflow-hidden grid grid-rows-[minmax(0,1fr)] grid-cols-2 divide-x divide-line max-w-6xl mx-auto w-full"
         data-testid="tasks-off-calendar-view"
         data-layout="two-column"
       >
         <div
           data-task-scroll-container="true"
-          className="min-h-0 overflow-y-auto overscroll-y-contain scroll-stable px-3 sm:px-4 pt-2 pb-20 space-y-2"
+          className="min-h-0 overflow-y-auto overscroll-y-contain scroll-stable px-3 sm:px-4 pt-2 pb-20"
         >
-          {renderOverdueSection()}
-          {periodicSection}
-          {renderCompletedSection()}
+          <TaskColumnLayout
+            hasPrimaryContent={overdueTasks.length > 0 || periodicTasks.length > 0}
+            completed={renderCompletedSection()}
+          >
+            {renderOverdueSection()}
+            {periodicSection}
+          </TaskColumnLayout>
         </div>
 
         <div
@@ -478,19 +483,24 @@ export function TasksOffCalendarView({
   return (
     <div
       data-task-scroll-container="true"
-      className="flex-1 overflow-y-auto overscroll-y-contain scroll-stable min-h-0 px-3 sm:px-4 pt-2 pb-20 space-y-2"
+      className="flex-1 overflow-y-auto overscroll-y-contain scroll-stable min-h-0 px-3 sm:px-4 pt-2 pb-20"
       data-testid="tasks-off-calendar-view"
       data-layout="stacked"
     >
       {isEmpty ? (
         <p className="text-sm text-muted px-4 py-12 text-center">No tasks due</p>
       ) : (
-        <div className={layoutMode === 'two-column' ? 'max-w-3xl mx-auto w-full space-y-2' : 'space-y-2'}>
+        <TaskColumnLayout
+          className={layoutMode === 'two-column' ? 'max-w-3xl mx-auto w-full' : undefined}
+          hasPrimaryContent={
+            overdueTasks.length > 0 || periodicTasks.length > 0 || oneTimeTasks.length > 0
+          }
+          completed={renderCompletedSection()}
+        >
           {renderOverdueSection()}
           {periodicSection}
           {soonSection}
-          {renderCompletedSection()}
-        </div>
+        </TaskColumnLayout>
       )}
     </div>
   );

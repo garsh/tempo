@@ -112,6 +112,7 @@ import { SyncReconnectPrompt } from './components/SyncReconnectPrompt';
 import { ConfirmDialog } from './components/ui/Sheet';
 import { UndoToast } from './components/ui/UndoToast';
 import { TaskGroupHeader } from './components/shell/TaskGroupHeader';
+import { TaskColumnLayout } from './components/shell/TaskColumnLayout';
 import { DesktopSidebar, type DesktopNavItem } from './components/shell/DesktopSidebar';
 import { NavigationDrawer, NavMenuButton } from './components/shell/NavigationDrawer';
 import { getSyncAttention } from './components/shell/syncAttention';
@@ -1536,24 +1537,40 @@ export function App() {
   const renderSelectedDayListContent = (
     selectedDate: string,
     mode: 'tasks' | 'calendar' = activeView === 'tasks' ? 'tasks' : 'calendar',
+    className?: string,
   ) => {
     const overdueList = mode === 'tasks' ? tasksOverdueTasks : calOverdueTasks;
     const recurringList = mode === 'tasks' ? tasksRecurringTasks : [];
     const inlineSoonList = mode === 'tasks' && !isThreePaneDashboard ? tasksSoonTasks : [];
     const hasRecurring = recurringList.length > 0;
     const hasInlineSoon = inlineSoonList.length > 0;
+    const hasPrimaryContent =
+      displayedTasks.length > 0 || overdueList.length > 0 || hasRecurring || hasInlineSoon;
 
-    if (
-      displayedTasks.length === 0 &&
-      calCompletedTasks.length === 0 &&
-      overdueList.length === 0 &&
-      !hasRecurring &&
-      !hasInlineSoon
-    ) {
+    if (!hasPrimaryContent && calCompletedTasks.length === 0) {
       return <p className="text-sm text-muted px-4 py-6 text-center">No tasks this day</p>;
     }
+
+    const completedSection =
+      calCompletedTasks.length > 0 ? (
+        <div className={hasInlineSoon || hasRecurring ? 'pt-2 border-t border-line/80' : undefined}>
+          <TaskGroupHeader
+            label="Completed"
+            collapsed={!!collapsedGroups['cal-completed']}
+            onToggle={() => toggleGroup('cal-completed')}
+            sticky={false}
+          />
+          {!collapsedGroups['cal-completed'] &&
+            renderTaskRows(calCompletedTasks, false, selectedDate)}
+        </div>
+      ) : null;
+
     return (
-      <>
+      <TaskColumnLayout
+        className={className}
+        hasPrimaryContent={hasPrimaryContent}
+        completed={completedSection}
+      >
         {overdueList.length > 0 && (
           <div>
             <TaskGroupHeader
@@ -1566,7 +1583,7 @@ export function App() {
             {!collapsedGroups['cal-overdue'] && renderTaskRows(overdueList)}
           </div>
         )}
-        {(displayedTasks.length > 0 || overdueList.length > 0 || hasRecurring || hasInlineSoon) && (
+        {hasPrimaryContent && (
           <div>
             <TaskGroupHeader
               label={formatCalendarDayHeading(selectedDate)}
@@ -1629,19 +1646,7 @@ export function App() {
             />
           </div>
         )}
-        {calCompletedTasks.length > 0 && (
-          <div className={hasInlineSoon || hasRecurring ? 'pt-2 mt-2 border-t border-line/80' : undefined}>
-            <TaskGroupHeader
-              label="Completed"
-              collapsed={!!collapsedGroups['cal-completed']}
-              onToggle={() => toggleGroup('cal-completed')}
-              sticky={false}
-            />
-            {!collapsedGroups['cal-completed'] &&
-              renderTaskRows(calCompletedTasks, false, selectedDate)}
-          </div>
-        )}
-      </>
+      </TaskColumnLayout>
     );
   };
 
@@ -1739,9 +1744,11 @@ export function App() {
           data-task-scroll-container="true"
           className="flex-1 overflow-y-auto overscroll-y-contain scroll-stable min-h-0 px-4 pt-2 pb-20"
         >
-          <div className={isThreePaneDashboard ? 'space-y-2' : 'max-w-3xl mx-auto w-full space-y-2'}>
-            {renderSelectedDayListContent(calSelectedDate)}
-          </div>
+          {renderSelectedDayListContent(
+            calSelectedDate,
+            undefined,
+            isThreePaneDashboard ? undefined : 'max-w-3xl mx-auto w-full',
+          )}
         </div>
       )}
     </section>
@@ -2048,7 +2055,7 @@ export function App() {
                     <div
                       ref={calAreaRef}
                       data-testid="calendar-split-pane"
-                      className="flex-1 min-h-0 overflow-hidden grid grid-cols-[minmax(252px,38%)_minmax(0,1fr)] desktop:grid-cols-[clamp(344px,42%,540px)_minmax(0,1fr)] wide-desktop:grid-cols-[clamp(360px,45%,600px)_minmax(0,1fr)]"
+                      className="flex-1 min-h-0 overflow-hidden grid grid-rows-[minmax(0,1fr)] grid-cols-[minmax(252px,38%)_minmax(0,1fr)] desktop:grid-cols-[clamp(344px,42%,540px)_minmax(0,1fr)] wide-desktop:grid-cols-[clamp(360px,45%,600px)_minmax(0,1fr)]"
                     >
                       {layout.isDesktop ? (
                         <>
@@ -2080,7 +2087,7 @@ export function App() {
                             <div
                               ref={calScrollRef}
                               data-task-scroll-container="true"
-                              className="min-h-0 overflow-y-auto overscroll-y-contain scroll-stable px-3 sm:px-4 pt-2 pb-20 space-y-2"
+                              className="min-h-0 overflow-y-auto overscroll-y-contain scroll-stable px-3 sm:px-4 pt-2 pb-20"
                             >
                               {renderSelectedDayListContent(calSelectedDate)}
                             </div>
@@ -2122,7 +2129,7 @@ export function App() {
                           <div
                             ref={calScrollRef}
                             data-task-scroll-container="true"
-                            className="flex-1 overflow-y-auto overscroll-y-contain min-h-0 border-t border-line px-3 sm:px-5 pt-2 pb-20 space-y-2"
+                            className="flex-1 overflow-y-auto overscroll-y-contain min-h-0 border-t border-line px-3 sm:px-5 pt-2 pb-20"
                           >
                             {renderSelectedDayListContent(calSelectedDate)}
                           </div>
