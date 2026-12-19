@@ -606,4 +606,65 @@ describe('Tasks and Calendar visibility toggles & inline sections', () => {
     expect(findMenuItem(view.container, 'Overdue')).not.toBeNull();
     expect(findMenuItem(view.container, 'Completed')).not.toBeNull();
   });
+
+  it('keeps Today section and "No tasks scheduled for today" visible after completing the only recurring task or when Today has no uncompleted tasks', async () => {
+    mockDbState.tasks = [makeTask('r-1', 'Water plants', { recurrence: WINDOW_RECURRENCE })];
+
+    const view = mount(<App />);
+    mounted.push(view.unmount);
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(findGroupHeader(view.container, 'Today')).not.toBeNull();
+    expect(view.container.textContent).toContain('No tasks scheduled for today');
+    expect(findGroupHeader(view.container, 'Recurring')).not.toBeNull();
+    expect(view.container.textContent).toContain('Water plants');
+
+    act(() => {
+      mockDbState.tasks = [
+        makeTask('r-1', 'Water plants', {
+          recurrence: WINDOW_RECURRENCE,
+          completionHistory: [Date.now()],
+        }),
+      ];
+      notifyDbListeners();
+    });
+
+    expect(findGroupHeader(view.container, 'Today')).not.toBeNull();
+    expect(view.container.textContent).toContain('No tasks scheduled for today');
+    expect(findGroupHeader(view.container, 'Recurring')).toBeNull();
+    expect(findGroupHeader(view.container, 'Completed')).not.toBeNull();
+    expect(view.container.textContent).toContain('Water plants');
+
+    act(() => {
+      mockDbState.tasks = [];
+      notifyDbListeners();
+    });
+
+    expect(findGroupHeader(view.container, 'Today')).not.toBeNull();
+    expect(view.container.textContent).toContain('No tasks scheduled for today');
+
+    const todayKey = formatDate(new Date());
+    act(() => {
+      mockDbState.tasks = [makeTask('d-1', 'Pay rent', { dueAt: todayKey })];
+      notifyDbListeners();
+    });
+
+    expect(findGroupHeader(view.container, 'Today')).not.toBeNull();
+    expect(view.container.textContent).toContain('Pay rent');
+    expect(view.container.textContent).not.toContain('No tasks scheduled for today');
+
+    act(() => {
+      mockDbState.tasks = [
+        makeTask('d-1', 'Pay rent', { dueAt: todayKey, completedAt: Date.now() }),
+      ];
+      notifyDbListeners();
+    });
+
+    expect(findGroupHeader(view.container, 'Today')).not.toBeNull();
+    expect(view.container.textContent).toContain('No tasks scheduled for today');
+    expect(findGroupHeader(view.container, 'Completed')).not.toBeNull();
+    expect(view.container.textContent).toContain('Pay rent');
+  });
 });

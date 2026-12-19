@@ -1544,8 +1544,13 @@ export function App() {
     const inlineSoonList = mode === 'tasks' && !isThreePaneDashboard ? tasksSoonTasks : [];
     const hasRecurring = recurringList.length > 0;
     const hasInlineSoon = inlineSoonList.length > 0;
+    const isToday = selectedDate === todayKey;
     const hasPrimaryContent =
-      displayedTasks.length > 0 || overdueList.length > 0 || hasRecurring || hasInlineSoon;
+      isToday ||
+      displayedTasks.length > 0 ||
+      overdueList.length > 0 ||
+      hasRecurring ||
+      hasInlineSoon;
 
     if (!hasPrimaryContent && calCompletedTasks.length === 0) {
       return <p className="text-sm text-muted px-4 py-6 text-center">No tasks this day</p>;
@@ -1598,7 +1603,7 @@ export function App() {
                 <p className="flex items-start gap-3 desktop:gap-2.5 px-3 sm:px-4 py-1.5 text-sm text-muted">
                   <span aria-hidden="true" className="shrink-0 w-[21px]" />
                   <span>
-                    {selectedDate === todayKey ? 'No tasks scheduled for today' : 'No tasks this day'}
+                    {isToday ? 'No tasks scheduled for today' : 'No tasks this day'}
                   </span>
                 </p>
               ))}

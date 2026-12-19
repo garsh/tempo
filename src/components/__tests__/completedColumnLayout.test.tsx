@@ -360,15 +360,24 @@ describe('App Calendar and Custom views completed column layout', () => {
     unmount();
   });
 
-  it('Calendar view uses aria-hidden 4.5rem spacer when only completed tasks exist', async () => {
+  it('Calendar view uses aria-hidden 4.5rem spacer when only completed tasks exist on a non-today date', async () => {
+    const yesterdayDate = addDays(new Date(), -1);
+    const yesterdayStr = formatDate(yesterdayDate);
     const completedTask = makeTask('2', 'Completed Task', {
-      completedAt: new Date(y, m, d, 10, 0, 0).getTime(),
-      dueAt: todayStr,
+      completedAt: new Date(
+        yesterdayDate.getFullYear(),
+        yesterdayDate.getMonth(),
+        yesterdayDate.getDate(),
+        10,
+        0,
+        0
+      ).getTime(),
+      dueAt: yesterdayStr,
     });
     mockDbState.tasks = [completedTask];
 
     saveStoredActiveView('calendar');
-    saveStoredCalendarSelectedDate(todayStr, todayStr);
+    saveStoredCalendarSelectedDate(yesterdayStr, todayStr);
     updatePrefs({ hideCompleted: false, showDated: true, showRecurring: true, showUndated: true });
 
     const { container, unmount } = mount(<App />);
@@ -425,6 +434,66 @@ describe('App Calendar and Custom views completed column layout', () => {
 
     const completedLower = scroller?.querySelector('[data-completed-lower="true"]');
     expect(completedLower?.textContent).toContain('Completed Task');
+    unmount();
+  });
+
+  it('Custom view keeps Today and "No tasks scheduled for today" above Completed when only a completed recurring task exists', async () => {
+    const periodicTask = makeTask('1', 'Periodic Chore', {
+      recurrence: { type: 'after_completion', intervalValue: 2, maxIntervalValue: 3, intervalUnit: 'weeks' },
+      completionHistory: [new Date(y, m, d, 10, 0, 0).getTime()],
+    });
+    mockDbState.tasks = [periodicTask];
+
+    saveStoredActiveView('tasks');
+    saveStoredCalendarSelectedDate(todayStr, todayStr);
+    updatePrefs({ hideCompleted: false, showDated: true, showRecurring: true, showUndated: true });
+
+    const { container, unmount } = mount(<App />);
+    await act(async () => { await Promise.resolve(); });
+
+    const scroller = container.querySelector('[data-task-scroll-container="true"]');
+    expect(scroller?.firstElementChild?.getAttribute('data-completed-split')).toBe('true');
+
+    const completedUpper = scroller?.querySelector('[data-completed-upper="true"]');
+    expect(completedUpper?.classList.contains('flex-[1_1_4rem]')).toBe(true);
+    expect(completedUpper?.hasAttribute('aria-hidden')).toBe(false);
+    expect(completedUpper?.textContent).toContain('Today');
+    expect(completedUpper?.textContent).toContain('No tasks scheduled for today');
+
+    const completedLower = scroller?.querySelector('[data-completed-lower="true"]');
+    expect(completedLower?.textContent).toContain('Completed');
+    expect(completedLower?.textContent).toContain('Periodic Chore');
+
+    unmount();
+  });
+
+  it('Calendar view keeps Today and "No tasks scheduled for today" above Completed when only completed tasks exist on today', async () => {
+    const completedTask = makeTask('2', 'Completed Task', {
+      completedAt: new Date(y, m, d, 10, 0, 0).getTime(),
+      dueAt: todayStr,
+    });
+    mockDbState.tasks = [completedTask];
+
+    saveStoredActiveView('calendar');
+    saveStoredCalendarSelectedDate(todayStr, todayStr);
+    updatePrefs({ hideCompleted: false, showDated: true, showRecurring: true, showUndated: true });
+
+    const { container, unmount } = mount(<App />);
+    await act(async () => { await Promise.resolve(); });
+
+    const scroller = container.querySelector('[data-task-scroll-container="true"]');
+    expect(scroller?.firstElementChild?.getAttribute('data-completed-split')).toBe('true');
+
+    const completedUpper = scroller?.querySelector('[data-completed-upper="true"]');
+    expect(completedUpper?.classList.contains('flex-[1_1_4rem]')).toBe(true);
+    expect(completedUpper?.hasAttribute('aria-hidden')).toBe(false);
+    expect(completedUpper?.textContent).toContain('Today');
+    expect(completedUpper?.textContent).toContain('No tasks scheduled for today');
+
+    const completedLower = scroller?.querySelector('[data-completed-lower="true"]');
+    expect(completedLower?.textContent).toContain('Completed');
+    expect(completedLower?.textContent).toContain('Completed Task');
+
     unmount();
   });
 });
