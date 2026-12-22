@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-export interface TaskColumnLayoutProps {
+interface TaskColumnLayoutProps {
   children?: ReactNode;
   hasPrimaryContent: boolean;
   completed: ReactNode;

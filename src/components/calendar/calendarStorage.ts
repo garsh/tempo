@@ -110,7 +110,7 @@ export function saveStoredCalendarCompletedCollapsed(
 
 export const CALENDAR_COLLAPSED_SECTIONS_STORAGE_KEY = 'tempo_calendar_collapsed_sections';
 
-export type PersistedCalendarSectionKey =
+type PersistedCalendarSectionKey =
   | 'cal-overdue'
   | 'cal-day'
   | 'cal-undated-periodic'

@@ -137,7 +137,7 @@ export type TaskInput = Omit<
   completionHistory?: number[];
 };
 
-export type WindowStage =
+type WindowStage =
   | 'before_min'
   | 'snoozed'
   | 'in_window'

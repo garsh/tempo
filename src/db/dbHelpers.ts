@@ -15,7 +15,7 @@ export function toTombstone(task: Task, now: number): Task {
   };
 }
 
-export function capDateKeyedMap<V>(
+function capDateKeyedMap<V>(
   map: Record<string, V>,
   predicate: (key: string, value: V) => boolean
 ): Record<string, V> | undefined {

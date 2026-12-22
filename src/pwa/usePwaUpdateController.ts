@@ -14,7 +14,7 @@ const STATUS_DISMISS_MS = 2_500;
 const ERROR_DISMISS_MS = 3_000;
 const DEV_RELOAD_DELAY_MS = 500;
 
-export interface UpdateStatus {
+interface UpdateStatus {
   type: 'checking' | 'downloading' | 'applying' | 'up-to-date' | 'error';
   message: string;
 }

@@ -29,7 +29,7 @@ import { SYNC_VERSION, SyncPayloadError, utf8ByteLength } from '../syncConstants
 import { compactSyncData } from '../syncPayload';
 import { resetPrefsCache } from '../../prefs/prefs';
 import { createMockStorage } from './driveTestHelpers';
-describe('googleDrive', () => {
+describe('driveApi', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     resetPrefsCache();

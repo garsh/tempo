@@ -7,7 +7,7 @@ export const MEDIA_DESKTOP = '(min-width: 1024px) and (min-height: 541px)';
 export const MEDIA_WIDE_DESKTOP = '(min-width: 1280px) and (min-height: 541px)';
 export const MEDIA_THREE_PANE = '(min-width: 1440px) and (min-height: 541px)';
 
-export type LayoutTier =
+type LayoutTier =
   | 'portrait'
   | 'compact-landscape'
   | 'medium-split'

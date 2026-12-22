@@ -17,7 +17,7 @@ export interface DiagEvent {
   detail: string;
 }
 
-export interface DiagnosticsSummary {
+interface DiagnosticsSummary {
   buildId: string;
   generatedAt: string;
   counts: {

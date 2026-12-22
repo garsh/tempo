@@ -54,7 +54,7 @@ export function pickerDefaultScrollYear(selectedYear: number, currentYear: numbe
   return currentYear + rowOffset;
 }
 
-export interface MonthYearPickerDialogProps {
+interface MonthYearPickerDialogProps {
   isOpen: boolean;
   year: number;
   monthIndex: number;

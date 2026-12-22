@@ -54,7 +54,7 @@ export class SwipeCoordinator {
   }
 }
 
-export const globalSwipeCoordinator = new SwipeCoordinator();
+const globalSwipeCoordinator = new SwipeCoordinator();
 
 interface UseTaskCardSwipeParams {
   cardInstanceId: string;

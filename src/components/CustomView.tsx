@@ -18,7 +18,7 @@ export interface TaskCardActionCallbacks {
   onRequestDelete?: (task: Task) => void;
 }
 
-export interface RecurringTasksSectionProps extends TaskCardActionCallbacks {
+interface RecurringTasksSectionProps extends TaskCardActionCallbacks {
   recurringTasks: Task[];
   showDetails: boolean;
   collapsed: boolean;
@@ -26,7 +26,7 @@ export interface RecurringTasksSectionProps extends TaskCardActionCallbacks {
   onToggle: () => void;
 }
 
-export interface SoonTasksSectionProps extends TaskCardActionCallbacks {
+interface SoonTasksSectionProps extends TaskCardActionCallbacks {
   soonTasks: Task[];
   showDetails: boolean;
   collapsed: boolean;
@@ -36,7 +36,7 @@ export interface SoonTasksSectionProps extends TaskCardActionCallbacks {
   onDragActiveChange?: (active: boolean) => void;
 }
 
-export interface SoonViewProps extends TaskCardActionCallbacks {
+interface SoonViewProps extends TaskCardActionCallbacks {
   soonTasks: Task[];
   showDetails: boolean;
   centered?: boolean;
@@ -44,7 +44,7 @@ export interface SoonViewProps extends TaskCardActionCallbacks {
   onDragActiveChange?: (active: boolean) => void;
 }
 
-export interface CustomOffCalendarViewProps extends TaskCardActionCallbacks {
+interface CustomOffCalendarViewProps extends TaskCardActionCallbacks {
   overdueTasks: Task[];
   recurringTasks: Task[];
   soonTasks: Task[];

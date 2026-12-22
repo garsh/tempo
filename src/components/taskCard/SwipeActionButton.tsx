@@ -1,7 +1,7 @@
 import React, { useId, useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 
-export interface SwipeActionButtonProps {
+interface SwipeActionButtonProps {
   icon: React.ReactNode;
   label: string;
   explanation: string;

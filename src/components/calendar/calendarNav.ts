@@ -15,7 +15,7 @@ export function calendarHeaderTitle(
   });
 }
 
-export interface JumpToTodayResult {
+interface JumpToTodayResult {
   year: number;
   monthIndex: number;
   dateStr: string;
@@ -42,7 +42,7 @@ export function dueAtForSelectedDay(
   return selectedDateStr;
 }
 
-export interface NewTaskDefaults {
+interface NewTaskDefaults {
   dueAt: string | null | undefined;
   someday: boolean;
 }
@@ -81,7 +81,7 @@ export function resolveNewTaskDefaults(params: {
   return { dueAt: params.selectedDateStr ?? undefined, someday: false };
 }
 
-export interface ShiftCalendarResult {
+interface ShiftCalendarResult {
   dateStr: string;
   year: number;
   monthIndex: number;

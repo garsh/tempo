@@ -9,7 +9,7 @@ import {
   isWindowPeriodic,
 } from './taskPredicates';
 import { getWindowProgress, isWindowStopped } from './windowProgress';
-export interface TextSegment {
+interface TextSegment {
   text: string;
   highlighted: boolean;
 }
@@ -24,14 +24,14 @@ export interface SearchResultItem {
   notesSnippet?: string;
 }
 
-export interface SearchTasksResult {
+interface SearchTasksResult {
   query: string;
   tokens: string[];
   active: SearchResultItem[];
   completed: SearchResultItem[];
 }
 
-export interface NextOccurrenceCache {
+interface NextOccurrenceCache {
   todayStr: string;
   map: Map<string, string | null>;
 }

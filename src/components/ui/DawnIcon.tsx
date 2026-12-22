@@ -1,6 +1,6 @@
 import type { SVGProps } from 'react';
 
-export interface DawnIconProps extends SVGProps<SVGSVGElement> {
+interface DawnIconProps extends SVGProps<SVGSVGElement> {
   size?: number | string;
 }
 

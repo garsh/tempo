@@ -15,8 +15,16 @@ import { AccountPage } from './AccountPage';
 import { AdvancedPage } from './AdvancedPage';
 import { BackupPage } from './BackupPage';
 import { AccountIcon, ExportIcon, GeneralIcon } from './settingsIcons';
-import { Card, NavRow, SectionLabel, SelectRow, SettingsHeader } from './settingsUi';
-import type { SettingsPageId, SettingsPageProps, Status } from './useBusyAction';
+import {
+  Card,
+  NavRow,
+  SectionLabel,
+  SelectRow,
+  SettingsHeader,
+  type SettingsPageId,
+  type SettingsPageProps,
+  type Status,
+} from './settingsUi';
 
 export type { SettingsPageId };
 

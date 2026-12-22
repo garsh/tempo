@@ -1,6 +1,6 @@
 export type ReadableStorage = Pick<Storage, 'getItem'>;
 export type WritableStorage = Pick<Storage, 'setItem'>;
-export type RemovableStorage = Pick<Storage, 'removeItem'>;
+type RemovableStorage = Pick<Storage, 'removeItem'>;
 
 /** Read a value from `localStorage` (or a custom storage), returning `null` when unavailable or throwing. */
 export function readLocalStorage(key: string, storage?: ReadableStorage): string | null {

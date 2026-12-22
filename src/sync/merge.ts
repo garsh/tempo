@@ -5,7 +5,7 @@ import { MAX_HISTORY } from './syncConstants';
 /** Default retention window for soft-delete tombstones before automatic pruning during Drive sync. */
 export const TOMBSTONE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
-export interface MergePruneOptions {
+interface MergePruneOptions {
   /** Drop tombstones (deletedAt != null) with deletedAt <= prunedBefore. */
   prunedBefore?: number;
   /**

@@ -9,7 +9,7 @@ import { db } from './schema';
 /**
  * Compute updated `snoozedUntil` / `snoozedFrom` fields when snoozing or unsnoozing an eligible recurring task.
  */
-export function buildSnoozePatchForTask(
+function buildSnoozePatchForTask(
   task: Task,
   snoozedUntil: string | null,
   todayStr: string

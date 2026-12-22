@@ -19,9 +19,8 @@ import {
 import { setGoogleAccount } from '../../sync/googleAccount';
 import { clearSignedInSyncDisplayState } from '../../sync/syncWatermark';
 import { ConfirmDialog } from '../ui/Sheet';
-import { Avatar, Card } from './settingsUi';
+import { Avatar, Card, type SettingsPageProps, type Status } from './settingsUi';
 import { GoogleGIcon } from './settingsIcons';
-import type { SettingsPageProps, Status } from './useBusyAction';
 
 const ACCOUNT_ACTION_BTN =
   'w-full h-12 desktop:h-11 rounded-xl text-[17px] desktop:text-[15px] flex items-center justify-center transition-colors cursor-pointer';

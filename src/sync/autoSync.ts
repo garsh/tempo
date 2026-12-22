@@ -32,7 +32,7 @@ export const AUTO_SYNC_INTERVAL_MS = 10 * 60 * 1000;
 
 export type SyncPhase = 'idle' | 'syncing' | 'ok' | 'error' | 'skipped';
 
-export type SyncAuthPromptReason =
+type SyncAuthPromptReason =
   | 'popup_blocked'
   | 'popup_blocked_interactive'
   | 'auth_required';

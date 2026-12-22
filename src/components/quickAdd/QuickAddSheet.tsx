@@ -75,7 +75,7 @@ function ToolButton({
   );
 }
 
-export interface QuickAddSheetProps {
+interface QuickAddSheetProps {
   isOpen: boolean;
   onClose: () => void;
   onSave: (

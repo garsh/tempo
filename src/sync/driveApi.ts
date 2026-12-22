@@ -22,7 +22,6 @@ const DRIVE_DATA_TIMEOUT_MS = 60_000;
 /** Use Google Drive's resumable upload protocol above 4 MB (simple media upload limit is 5 MB). */
 export const SIMPLE_UPLOAD_MAX_BYTES = 4 * 1024 * 1024;
 
-export { SYNC_VERSION };
 
 export interface DriveSyncResult {
   success: boolean;

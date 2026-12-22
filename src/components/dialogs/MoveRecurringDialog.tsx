@@ -12,7 +12,7 @@ import {
 } from '../../domain/moveRecurring';
 import { ModalDialog } from '../ui/ModalDialog';
 
-export interface MoveRecurringDialogProps {
+interface MoveRecurringDialogProps {
   isOpen: boolean;
   task: Task | null;
   fromDate: string | null;

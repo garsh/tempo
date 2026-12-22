@@ -33,7 +33,7 @@ function wireMockDbTables(seed: { tasks?: Task[] }) {
   return wireDbTables(db.tasks, seed);
 }
 
-describe('googleDrive', () => {
+describe('driveSync prefs and edge cases', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     resetPrefsCache();

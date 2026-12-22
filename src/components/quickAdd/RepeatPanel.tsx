@@ -15,7 +15,7 @@ import {
   type FixedRepeatState,
 } from './FixedRepeatFields';
 
-export interface RepeatPanelProps {
+interface RepeatPanelProps {
   recurrenceType: RecurrenceType;
   fixed: FixedRepeatState;
   approx: ApproxRepeatState;

@@ -13,9 +13,9 @@ import { isCompletedOnDate } from './taskPredicates';
 
 export { MONTH_SHORT as ANNUAL_MONTH_SHORT } from './dateUtils';
 
-export type SeasonId = 'spring' | 'summer' | 'autumn' | 'winter';
+type SeasonId = 'spring' | 'summer' | 'autumn' | 'winter';
 
-export interface SeasonPreset {
+interface SeasonPreset {
   id: SeasonId;
   label: string;
   window: AnnualWindow;

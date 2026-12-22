@@ -13,15 +13,17 @@ import { BUILD_ID, buildDiagnosticsSummary } from '../../domain/diagnostics';
 import { deleteDriveBackupAndSignOut } from '../../sync/autoSync';
 import { getStoredClientId } from '../../sync/googleAuth';
 import { ConfirmDialog } from '../ui/Sheet';
-import { BusyStatusBanner, Card, SectionLabel } from './settingsUi';
 import {
+  BusyStatusBanner,
+  Card,
+  SectionLabel,
   SETTINGS_DANGER_BTN,
   SETTINGS_MUTED_BTN,
   SETTINGS_NEUTRAL_BTN,
-  useBusyAction,
   type SettingsPageProps,
   type Status,
-} from './useBusyAction';
+} from './settingsUi';
+import { useBusyAction } from './useBusyAction';
 
 export function AdvancedPage({
   tasks,

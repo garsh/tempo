@@ -36,7 +36,7 @@ export interface Prefs {
   showUndated: boolean;
 }
 
-export type PrefKey = keyof Prefs;
+type PrefKey = keyof Prefs;
 
 export const PREF_KEYS: readonly PrefKey[] = [
   'theme',
@@ -58,7 +58,7 @@ export const PREF_KEYS: readonly PrefKey[] = [
  */
 export const LEGACY_PREF_TIMESTAMP = 1;
 
-export type PrefsUpdatedAt = Partial<Record<PrefKey, number>>;
+type PrefsUpdatedAt = Partial<Record<PrefKey, number>>;
 
 export interface SyncedPrefs {
   values: Prefs;

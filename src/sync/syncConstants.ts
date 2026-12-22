@@ -16,7 +16,7 @@ export const MAX_SCHEDULE_HISTORY = 10_000;
 /** Timestamps further ahead than this are hostile and are rewritten to `now`. */
 export const CLOCK_SKEW_MS = 5 * 60 * 1000;
 
-export type SyncPayloadErrorCode = 'too_large' | 'tasks_not_array' | 'invalid' | 'unsupported_version';
+type SyncPayloadErrorCode = 'too_large' | 'tasks_not_array' | 'invalid' | 'unsupported_version';
 
 export class SyncPayloadError extends Error {
   readonly code: SyncPayloadErrorCode;

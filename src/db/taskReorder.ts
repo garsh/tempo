@@ -16,7 +16,7 @@ function latestDateKey(map: Record<string, number> | undefined): string | null {
   return latest;
 }
 
-export function applyTaskSortOrder(
+function applyTaskSortOrder(
   task: Task,
   nextOrder: number,
   dateStr: string | undefined,

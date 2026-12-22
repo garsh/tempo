@@ -173,9 +173,9 @@ export function loadGoogleScript(): Promise<void> {
   return loadScriptPromise;
 }
 
-export type TokenRequestMode = 'interactive' | 'silent';
+type TokenRequestMode = 'interactive' | 'silent';
 
-export type AuthErrorCode =
+type AuthErrorCode =
   | 'popup_failed_to_open'
   | 'popup_closed'
   | 'interaction_required'

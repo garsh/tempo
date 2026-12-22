@@ -33,7 +33,7 @@ import {
 } from './dbHelpers';
 import { assignBottomSortOrder } from './taskSave';
 
-export interface MoveRecurringResult {
+interface MoveRecurringResult {
   task: Task;
   previousTask: Task;
 }

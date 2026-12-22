@@ -4,7 +4,7 @@ import { addDays, formatDate, parseDate } from '../../domain/dateUtils';
 import { openNativeDateInput } from '../ui/openNativeDateInput';
 import { handleMenuArrowKeyDown, useAnchoredMenu } from './useAnchoredMenu';
 
-export interface SnoozeChoiceMenuProps {
+interface SnoozeChoiceMenuProps {
   open: boolean;
   anchorRef?: RefObject<HTMLElement | null>;
   anchorRect?: Pick<DOMRect, 'top' | 'bottom' | 'left'> | null;

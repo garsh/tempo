@@ -25,7 +25,7 @@ import { TaskGroupHeader } from '../shell/TaskGroupHeader';
 
 const NOOP_COMPLETE = () => {};
 
-export interface TaskSearchViewProps {
+interface TaskSearchViewProps {
   tasks: Task[];
   query: string;
   onQueryChange: (nextQuery: string) => void;

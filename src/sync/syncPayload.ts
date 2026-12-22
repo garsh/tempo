@@ -49,7 +49,7 @@ const DATE_ONLY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const DATE_TIME_RE =
   /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})?$/;
 
-export interface ParsedSyncPayload {
+interface ParsedSyncPayload {
   tasks: Task[];
   /** Present when the backup named an exportedAt. Clamped the same way as record timestamps. */
   exportedAt?: number;
@@ -59,7 +59,7 @@ export interface ParsedSyncPayload {
   prefs?: SyncedPrefs;
 }
 
-export interface ParseSyncOptions {
+interface ParseSyncOptions {
   maxBytes?: number;
   maxRecords?: number;
   /** Clock used for the future-timestamp clamp. Defaults to Date.now(). */

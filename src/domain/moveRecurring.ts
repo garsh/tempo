@@ -183,7 +183,7 @@ export function getDefaultRecurringMoveTargetDate(fromDate: string, todayStr: st
   return formatDate(addDays(parseDate(fromDate), 1));
 }
 
-export interface RecurringMoveAnalysis {
+interface RecurringMoveAnalysis {
   origFromDate: string;
   nextRule: RecurrenceRule;
   currentScheduleLabel: string;

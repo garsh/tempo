@@ -10,7 +10,7 @@ export interface ChangeDatePickerHandle {
   ) => void;
 }
 
-export interface ChangeDatePickerProps {
+interface ChangeDatePickerProps {
   ref?: Ref<ChangeDatePickerHandle>;
   onSave?: (taskId: string, newDueAt: string | null) => Promise<void> | void;
   onSaveTask?: (task: Task, newDueAt: string | null) => Promise<void> | void;

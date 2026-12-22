@@ -9,7 +9,7 @@ export function stripDueTimeFromTaskRecord(task: { dueAt?: string | null }): voi
   }
 }
 
-export class TempoDatabase extends Dexie {
+class TempoDatabase extends Dexie {
   tasks!: Table<Task, string>;
 
   constructor() {

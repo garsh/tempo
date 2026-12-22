@@ -1,6 +1,6 @@
 import { useLayoutEffect, useSyncExternalStore } from 'react';
 
-export type BottomBannerId = 'undo' | 'pwa-update' | 'sync-reconnect' | 'install';
+type BottomBannerId = 'undo' | 'pwa-update' | 'sync-reconnect' | 'install';
 
 const PRIORITY_ORDER: readonly BottomBannerId[] = [
   'undo',

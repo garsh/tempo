@@ -5,7 +5,7 @@ import {
   type CalendarMonthHandle,
 } from '../components/calendar/CalendarMonthView';
 
-export type CalendarPullMode = 'pending' | 'drag' | 'scroll';
+type CalendarPullMode = 'pending' | 'drag' | 'scroll';
 
 /**
  * While the finger is still undecided, classify a move as a month pull, a scroll,
