@@ -106,7 +106,7 @@ vi.mock('../../db/db', () => ({
     return next;
   }),
   uncompleteTask: vi.fn(async () => null),
-  undoCompleteUndatedTask: vi.fn(async (id: string, opts?: { restoreSomeday?: boolean }) => {
+  undoCompleteSoonTask: vi.fn(async (id: string, opts?: { restoreSomeday?: boolean }) => {
     const idx = mockDbState.tasks.findIndex((t) => t.id === id);
     if (idx < 0) return null;
     const prev = mockDbState.tasks[idx];

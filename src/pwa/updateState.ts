@@ -15,7 +15,7 @@ export function setPwaUpdateWaiting(waiting: boolean): void {
   }
 }
 
-export function subscribePwaUpdateWaiting(listener: () => void): () => void {
+function subscribePwaUpdateWaiting(listener: () => void): () => void {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);

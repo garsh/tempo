@@ -1,46 +1,15 @@
 import { useRef, type RefObject } from 'react';
-import {
-  BellOff,
-  CloudSync,
-  Download,
-  LogIn,
-  Menu,
-  Search,
-  Settings,
-  X,
-} from 'lucide-react';
-import type { SyncStatusSnapshot } from '../../sync/autoSync';
+import { Menu, X } from 'lucide-react';
 import { ModalDialog } from '../ui/ModalDialog';
-import type { DesktopNavItem } from './DesktopSidebar';
-import { MAIN_NAV_DESTINATIONS } from './navDestinations';
+import { TempoBrandIcon } from './TempoBrandIcon';
 import {
-  getSyncAttention,
-  syncAttentionDotClass,
-  type NavSyncAttention,
-} from './syncAttention';
+  SharedFooterUtilityItems,
+  SharedMainNavItems,
+  type NavShellProps,
+} from './navShared';
+import { syncAttentionDotClass, type NavSyncAttention } from './syncAttention';
 
-/**
- * Shared Tempo app icon badge matching the PWA/favicon artwork.
- */
-export function TempoBrandIcon({
-  size = 32,
-  className = 'w-8 h-8 rounded-[7px]',
-}: {
-  size?: number;
-  className?: string;
-}) {
-  return (
-    <img
-      src="/tempo-icon.svg"
-      alt=""
-      aria-hidden="true"
-      width={size}
-      height={size}
-      draggable={false}
-      className={`shadow-xs ring-1 ring-black/5 dark:ring-white/15 shrink-0 ${className}`}
-    />
-  );
-}
+export { TempoBrandIcon } from './TempoBrandIcon';
 
 interface NavMenuButtonProps {
   buttonRef?: RefObject<HTMLButtonElement | null>;
@@ -83,72 +52,16 @@ export function NavMenuButton({
   );
 }
 
-interface NavigationDrawerProps {
+interface NavigationDrawerProps extends NavShellProps {
   open: boolean;
-  activeNav: DesktopNavItem;
-  syncPhase: SyncStatusSnapshot['phase'];
-  syncNeedsAuth?: boolean;
-  isSignedIn?: boolean;
-  snoozedCount?: number;
   onClose: () => void;
-  onSelectTasks?: () => void;
-  onSelectCalendar: () => void;
-  onSelectSoon: () => void;
-  onSelectSomeday: () => void;
-  onSelectRecurring: () => void;
-  onSelectSearch: () => void;
-  onSignIn?: () => void;
-  onUnsnoozeAll?: () => void;
-  onSyncNow?: () => void;
-  onUpdateApp: () => void;
-  onOpenSettings: () => void;
 }
 
 /**
- * Non-desktop slide-over navigation drawer mirroring DesktopSidebar 1:1.
+ * Non-desktop slide-over navigation drawer mirroring DesktopSidebar.
  */
-export function NavigationDrawer({
-  open,
-  activeNav,
-  syncPhase,
-  syncNeedsAuth = false,
-  isSignedIn = true,
-  snoozedCount = 0,
-  onClose,
-  onSelectTasks,
-  onSelectCalendar,
-  onSelectSoon,
-  onSelectSomeday,
-  onSelectRecurring,
-  onSelectSearch,
-  onSignIn,
-  onUnsnoozeAll,
-  onSyncNow,
-  onUpdateApp,
-  onOpenSettings,
-}: NavigationDrawerProps) {
+export function NavigationDrawer({ open, onClose, ...navProps }: NavigationDrawerProps) {
   const closeBtnRef = useRef<HTMLButtonElement>(null);
-  const syncAttention = getSyncAttention(syncPhase, syncNeedsAuth);
-  const showSyncNow = isSignedIn && Boolean(onSyncNow);
-  const isSyncing = syncAttention === 'syncing';
-  const showSyncNowDot = showSyncNow && isSyncing;
-  const settingsSyncAttention = showSyncNowDot ? null : syncAttention;
-
-  const navBtn = (active: boolean) =>
-    `w-full flex items-center px-3 gap-2.5 h-12 rounded-xl text-[18px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer ${
-      active
-        ? 'bg-accent-soft text-accent dark:text-blue-300 font-semibold'
-        : 'text-ink hover:bg-hover font-medium'
-    }`;
-
-  const onSelectDestination = {
-    tasks: () => onSelectTasks?.(),
-    calendar: onSelectCalendar,
-    soon: onSelectSoon,
-    someday: onSelectSomeday,
-    recurring: onSelectRecurring,
-  } as const;
-
   const handleAction = (fn: () => void) => () => {
     onClose();
     fn();
@@ -183,113 +96,24 @@ export function NavigationDrawer({
         </div>
 
         <nav aria-label="Main navigation" className="flex-1 overflow-y-auto py-2 px-2 space-y-0.5">
-          {MAIN_NAV_DESTINATIONS.map(({ id, label, Icon }) => (
-            <button
-              key={id}
-              type="button"
-              onClick={handleAction(onSelectDestination[id])}
-              aria-current={activeNav === id ? 'page' : undefined}
-              className={navBtn(activeNav === id)}
-            >
-              <Icon className="w-[22px] h-[22px] shrink-0" strokeWidth={2} />
-              <span className="flex-1 text-left truncate">{label}</span>
-            </button>
-          ))}
-
-          <div className="my-2 mx-1 h-px bg-line/60" role="separator" />
-
-          <button
-            type="button"
-            onClick={handleAction(onSelectSearch)}
-            aria-current={activeNav === 'search' ? 'page' : undefined}
-            className={navBtn(activeNav === 'search')}
-          >
-            <Search className="w-[22px] h-[22px] shrink-0" strokeWidth={2} />
-            <span className="flex-1 text-left truncate">Search</span>
-          </button>
+          <SharedMainNavItems
+            {...navProps}
+            variant="drawer"
+            wrapAction={handleAction}
+            unsnoozeTestId="drawer-unsnooze-all"
+          />
         </nav>
 
         <div
           className="mt-auto border-t border-line/60 py-2 px-2 space-y-0.5"
           style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}
         >
-          {!isSignedIn && onSignIn && (
-            <button
-              type="button"
-              onClick={handleAction(onSignIn)}
-              className={navBtn(false)}
-            >
-              <LogIn className="w-[22px] h-[22px] shrink-0 text-secondary" strokeWidth={1.9} />
-              <span className="flex-1 text-left truncate text-secondary">Sign in</span>
-            </button>
-          )}
-
-          {snoozedCount > 0 && onUnsnoozeAll && (
-            <button
-              type="button"
-              data-testid="drawer-unsnooze-all"
-              onClick={handleAction(onUnsnoozeAll)}
-              className={navBtn(false)}
-            >
-              <BellOff className="w-[22px] h-[22px] shrink-0 text-indigo-500" strokeWidth={1.9} />
-              <span className="flex-1 text-left truncate text-ink">
-                Unsnooze all ({snoozedCount})
-              </span>
-            </button>
-          )}
-
-          {isSignedIn && onSyncNow && (
-            <button
-              type="button"
-              disabled={isSyncing}
-              aria-busy={isSyncing || undefined}
-              onClick={handleAction(onSyncNow)}
-              className={`${navBtn(false)} disabled:cursor-default disabled:hover:bg-transparent`}
-            >
-              <span className="relative shrink-0">
-                <CloudSync className="w-[22px] h-[22px] text-secondary" strokeWidth={1.9} />
-                {showSyncNowDot && (
-                  <span
-                    data-testid="sync-now-dot"
-                    aria-hidden="true"
-                    className={`absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full ring-2 ring-sidebar ${syncAttentionDotClass(
-                      'syncing'
-                    )}`}
-                  />
-                )}
-              </span>
-              <span className="flex-1 text-left truncate text-secondary">Sync Now</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={handleAction(onUpdateApp)}
-            className={navBtn(false)}
-          >
-            <Download className="w-[22px] h-[22px] shrink-0 text-secondary" strokeWidth={1.9} />
-            <span className="flex-1 text-left truncate text-secondary">Update App</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleAction(onOpenSettings)}
-            className={navBtn(false)}
-          >
-            <span className="relative shrink-0">
-              <Settings className="w-[22px] h-[22px] text-secondary" strokeWidth={1.9} />
-              {settingsSyncAttention && (
-                <span
-                  data-testid="settings-sync-dot"
-                  aria-hidden="true"
-                  className={`absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full ring-2 ring-sidebar ${syncAttentionDotClass(
-                    settingsSyncAttention
-                  )}`}
-                />
-              )}
-            </span>
-            <span className="flex-1 text-left truncate text-secondary">Settings</span>
-          </button>
+          <SharedFooterUtilityItems
+            {...navProps}
+            variant="drawer"
+            wrapAction={handleAction}
+            unsnoozeTestId="drawer-unsnooze-all"
+          />
         </div>
       </div>
     </ModalDialog>

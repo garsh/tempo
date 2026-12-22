@@ -229,30 +229,30 @@ describe('calendar swiping (week and month shifting)', () => {
   });
 
   describe('active main view storage', () => {
-    it('defaults to tasks when unset or invalid and performs one-time migration from legacy calendar to tasks', () => {
+    it('defaults to custom when unset or invalid, aliases legacy tasks, and migrates legacy calendar once to custom', () => {
       const storage = createMockStorage();
-      expect(readStoredActiveView(storage)).toBe('tasks');
+      expect(readStoredActiveView(storage)).toBe('custom');
 
       storage.setItem(ACTIVE_VIEW_STORAGE_KEY, 'invalid-view');
-      expect(readStoredActiveView(storage)).toBe('tasks');
+      expect(readStoredActiveView(storage)).toBe('custom');
 
       storage.setItem(ACTIVE_VIEW_STORAGE_KEY, 'tasks');
-      expect(readStoredActiveView(storage)).toBe('tasks');
+      expect(readStoredActiveView(storage)).toBe('custom');
 
-      // Legacy 'calendar' before migration flag migrates once to 'tasks'
+      // Legacy 'calendar' before migration flag migrates once to 'custom'
       storage.setItem(ACTIVE_VIEW_STORAGE_KEY, 'calendar');
-      expect(readStoredActiveView(storage)).toBe('tasks');
+      expect(readStoredActiveView(storage)).toBe('custom');
       expect(storage.getItem(ACTIVE_VIEW_TASKS_MIGRATED_KEY)).toBe('1');
-      expect(storage.getItem(ACTIVE_VIEW_STORAGE_KEY)).toBe('tasks');
+      expect(storage.getItem(ACTIVE_VIEW_STORAGE_KEY)).toBe('custom');
 
       // Once migrated, explicitly choosing 'calendar' is preserved
       storage.setItem(ACTIVE_VIEW_STORAGE_KEY, 'calendar');
       expect(readStoredActiveView(storage)).toBe('calendar');
     });
 
-    it('persists and restores tasks, calendar, soon, someday, and recurring views', () => {
+    it('persists and restores custom, calendar, soon, someday, and recurring views', () => {
       const storage = createMockStorage();
-      for (const view of ['tasks', 'calendar', 'soon', 'someday', 'recurring'] as const) {
+      for (const view of ['custom', 'calendar', 'soon', 'someday', 'recurring'] as const) {
         saveStoredActiveView(view, storage);
         expect(storage.getItem(ACTIVE_VIEW_STORAGE_KEY)).toBe(view);
         expect(readStoredActiveView(storage)).toBe(view);
@@ -268,7 +268,7 @@ describe('calendar swiping (week and month shifting)', () => {
           throw new Error('Quota exceeded');
         },
       };
-      expect(readStoredActiveView(faultyStorage)).toBe('tasks');
+      expect(readStoredActiveView(faultyStorage)).toBe('custom');
       expect(() => saveStoredActiveView('recurring', faultyStorage)).not.toThrow();
     });
   });
@@ -679,7 +679,7 @@ describe('header arrow stepping and month/year picker helpers', () => {
     it('returns selectedDateStr in tasks view when preference is dated with Soon visible', () => {
       expect(
         resolveNewTaskDefaults({
-          activeView: 'tasks',
+          activeView: 'custom',
           showDated: true,
           showUndated: true,
           newTaskDefaultDate: 'dated',
@@ -691,7 +691,7 @@ describe('header arrow stepping and month/year picker helpers', () => {
     it('returns null (Soon) when preference is undated in tasks view with Soon visible', () => {
       expect(
         resolveNewTaskDefaults({
-          activeView: 'tasks',
+          activeView: 'custom',
           showDated: true,
           showUndated: true,
           newTaskDefaultDate: 'undated',
@@ -703,7 +703,7 @@ describe('header arrow stepping and month/year picker helpers', () => {
     it('forces null (Soon) in tasks view when Calendar is hidden and Soon is visible', () => {
       expect(
         resolveNewTaskDefaults({
-          activeView: 'tasks',
+          activeView: 'custom',
           showDated: false,
           showUndated: true,
           newTaskDefaultDate: 'dated',

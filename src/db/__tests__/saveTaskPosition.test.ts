@@ -8,7 +8,7 @@ import {
   saveTask,
   stripDueTimeFromTaskRecord,
 } from '../db';
-import { computeTopSortOrder, sortTasksForDailyView, sortUndatedOneTimeTasks } from '../../domain/sorting';
+import { computeTopSortOrder, sortTasksForDailyView, sortManuallyOrderedTasks } from '../../domain/sorting';
 import { tasksDueOnDate } from '../../domain/calendar';
 
 function makeStoredTask(id: string, overrides: Partial<Task> = {}): Task {
@@ -73,7 +73,7 @@ describe('saveTask newTaskPosition placement', () => {
     );
     expect(createdExplicitBottom.sortOrder).toBe(4000);
 
-    const sortedUndated = sortUndatedOneTimeTasks([
+    const sortedUndated = sortManuallyOrderedTasks([
       createdExplicitBottom,
       created,
       store.get(existing2.id)!,
@@ -114,7 +114,7 @@ describe('saveTask newTaskPosition placement', () => {
     );
     expect(thirdTopDated.sortOrder).toBe(-2000);
 
-    const undatedList = sortUndatedOneTimeTasks([oldUndated, firstTop, secondTop]);
+    const undatedList = sortManuallyOrderedTasks([oldUndated, firstTop, secondTop]);
     expect(undatedList.map((t) => t.title)).toEqual([
       'Second top',
       'First top',
@@ -136,7 +136,7 @@ describe('saveTask newTaskPosition placement', () => {
     const added = await saveTask({ title: 'Top above ordered' }, { newTaskPosition: 'top' });
     expect(added.sortOrder).toBe(0);
 
-    const sorted = sortUndatedOneTimeTasks([ordered2, ordered1, added]);
+    const sorted = sortManuallyOrderedTasks([ordered2, ordered1, added]);
     expect(sorted.map((t) => t.id)).toEqual([added.id, 'o1', 'o2']);
 
     // Dragging ordered2 between added (0) and ordered1 (1000) yields a midpoint of 500
@@ -232,7 +232,7 @@ describe('saveTask newTaskPosition placement', () => {
     expect(movedToNoDate.dueAt).toBeNull();
     expect(movedToNoDate.sortOrder).toBe(-2000);
 
-    const sortedUndated = sortUndatedOneTimeTasks([
+    const sortedUndated = sortManuallyOrderedTasks([
       existingUnorderedUndated,
       existingOrderedUndated,
       newerUndatedTask,
@@ -290,7 +290,7 @@ describe('saveTask newTaskPosition placement', () => {
     });
     expect(movedDefault.sortOrder).toBe(3000);
 
-    const sortedUndated = sortUndatedOneTimeTasks([
+    const sortedUndated = sortManuallyOrderedTasks([
       movedDefault,
       movedExplicitBottom,
       existingUndated,
@@ -326,7 +326,7 @@ describe('saveTask newTaskPosition placement', () => {
     expect(store.get(legacySoon.id)?.sortOrder).toBe(1000);
     expect(promoted.sortOrder).toBe(2000);
 
-    const sortedSoon = sortUndatedOneTimeTasks([promoted, store.get(legacySoon.id)!]);
+    const sortedSoon = sortManuallyOrderedTasks([promoted, store.get(legacySoon.id)!]);
     expect(sortedSoon.map((t) => t.id)).toEqual([legacySoon.id, olderSomeday.id]);
 
     // When Soon already has an ordered task (1000) and a legacy unordered task, promoting
@@ -450,7 +450,7 @@ describe('saveTask newTaskPosition placement', () => {
     );
     expect(converted.sortOrder).toBe(-1000);
 
-    const sortedUndated = sortUndatedOneTimeTasks([existingUndated, converted]);
+    const sortedUndated = sortManuallyOrderedTasks([existingUndated, converted]);
     expect(sortedUndated.map((t) => t.id)).toEqual([converted.id, existingUndated.id]);
   });
 

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RadialProgressRing, RadialProgressRingWithTooltip } from '../RadialProgressRing';
 import { ringColorForProgress } from '../radialProgressColor';
 import { CalendarMonthView } from '../CalendarMonthView';
-import { SoonView, TasksOffCalendarView } from '../TasksView';
+import { SoonView, CustomOffCalendarView } from '../CustomView';
 import { RecurringTasksView } from '../RecurringTasksView';
 import { DeleteConfirmDialog } from '../dialogs/DeleteConfirmDialog';
 import { QuickAddSheet } from '../QuickAddSheet';
@@ -309,13 +309,13 @@ describe('Tasks, Recurring, Progress Ring, Delete Dialog & QuickAddSheet History
     });
   });
 
-  describe('SoonView & TasksOffCalendarView', () => {
+  describe('SoonView & CustomOffCalendarView', () => {
     it('SoonView renders empty state when there are no undated one-time tasks', () => {
       const view = mount(
         <SoonView
-          oneTimeTasks={[]}
+          soonTasks={[]}
           showDetails={false}
-          onReorderOneTime={vi.fn()}
+          onReorderSoon={vi.fn()}
           onSelect={vi.fn()}
           onComplete={vi.fn()}
           onEdit={vi.fn()}
@@ -331,9 +331,9 @@ describe('Tasks, Recurring, Progress Ring, Delete Dialog & QuickAddSheet History
 
       const view = mount(
         <SoonView
-          oneTimeTasks={[oneTime]}
+          soonTasks={[oneTime]}
           showDetails={false}
-          onReorderOneTime={vi.fn()}
+          onReorderSoon={vi.fn()}
           onSelect={vi.fn()}
           onComplete={vi.fn()}
           onEdit={vi.fn()}
@@ -348,7 +348,7 @@ describe('Tasks, Recurring, Progress Ring, Delete Dialog & QuickAddSheet History
       view.unmount();
     });
 
-    it('TasksOffCalendarView renders Overdue, Recurring, Soon, and Completed sections', () => {
+    it('CustomOffCalendarView renders Overdue, Recurring, Soon, and Completed sections', () => {
       const overdue = makeTask('ov-1', 'Overdue bill', { dueAt: '2026-05-01' });
       const periodic = makeTask('p-1', 'Clean kettle', {
         recurrence: {
@@ -366,16 +366,16 @@ describe('Tasks, Recurring, Progress Ring, Delete Dialog & QuickAddSheet History
       });
 
       const view = mount(
-        <TasksOffCalendarView
+        <CustomOffCalendarView
           overdueTasks={[overdue]}
-          periodicTasks={[periodic]}
-          oneTimeTasks={[oneTime]}
+          recurringTasks={[periodic]}
+          soonTasks={[oneTime]}
           completedTasks={[completed]}
           todayDateStr="2026-05-20"
           showDetails={false}
           collapsedGroups={{}}
           onToggleGroup={vi.fn()}
-          onReorderOneTime={vi.fn()}
+          onReorderSoon={vi.fn()}
           onSelect={vi.fn()}
           onComplete={vi.fn()}
           onEdit={vi.fn()}

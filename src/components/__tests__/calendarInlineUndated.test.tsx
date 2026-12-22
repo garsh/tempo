@@ -46,7 +46,7 @@ vi.mock('../../db/db', () => ({
   reorderTasks: vi.fn(async () => undefined),
   completeTask: vi.fn(async () => null),
   uncompleteTask: vi.fn(async () => null),
-  undoCompleteUndatedTask: vi.fn(async () => null),
+  undoCompleteSoonTask: vi.fn(async () => null),
   logTaskCompletion: vi.fn(async () => undefined),
   removeTaskCompletion: vi.fn(async () => undefined),
   moveRecurringOccurrenceOnly: vi.fn(async () => null),
@@ -567,7 +567,7 @@ describe('Tasks and Calendar visibility toggles & inline sections', () => {
     expect(view.container.textContent).not.toContain('Open Approx Task');
     expect(view.container.textContent).toContain('Undated One-Time Task');
 
-    // Return to Today, then toggle Calendar OFF in Tasks -> TasksOffCalendarView shows Overdue (dated + approx), Recurring, Soon, Completed
+    // Return to Today, then toggle Calendar OFF in Tasks -> CustomOffCalendarView shows Overdue (dated + approx), Recurring, Soon, Completed
     const todayBtn = view.container.querySelector<HTMLButtonElement>('button[data-date="2026-11-18"]');
     act(() => todayBtn!.click());
     const moreBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="More options"]');

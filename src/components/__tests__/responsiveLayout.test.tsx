@@ -44,7 +44,7 @@ vi.mock('../../db/db', () => ({
   reorderTasks: vi.fn(async () => undefined),
   completeTask: vi.fn(async () => null),
   uncompleteTask: vi.fn(async () => null),
-  undoCompleteUndatedTask: vi.fn(async () => null),
+  undoCompleteSoonTask: vi.fn(async () => null),
   logTaskCompletion: vi.fn(async () => undefined),
   removeTaskCompletion: vi.fn(async () => undefined),
   moveRecurringOccurrenceOnly: vi.fn(async () => null),
@@ -106,7 +106,7 @@ vi.mock('../PwaUpdatePrompt', () => ({
 
 import { App } from '../../App';
 import { CalendarMonthView } from '../CalendarMonthView';
-import { TasksOffCalendarView } from '../TasksView';
+import { CustomOffCalendarView } from '../CustomView';
 import { QuickAddSheet } from '../QuickAddSheet';
 import { TaskCard } from '../TaskCard';
 import { SettingsPage } from '../settings/SettingsPage';
@@ -303,7 +303,7 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
     expect(dayButtons[0].style.height).toBe('42px');
   });
 
-  it('renders TasksOffCalendarView as two columns when both timed sections and Soon have tasks and falls back to stacked when one is empty', () => {
+  it('renders CustomOffCalendarView as two columns when both timed sections and Soon have tasks and falls back to stacked when one is empty', () => {
     const periodic = makeTask('p-1', 'Replace filter', {
       recurrence: {
         type: 'after_completion',
@@ -315,17 +315,17 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
     const oneTime = makeTask('o-1', 'Buy lightbulbs');
 
     const twoColView = mount(
-      <TasksOffCalendarView
+      <CustomOffCalendarView
         overdueTasks={[]}
-        periodicTasks={[periodic]}
-        oneTimeTasks={[oneTime]}
+        recurringTasks={[periodic]}
+        soonTasks={[oneTime]}
         completedTasks={[]}
         todayDateStr="2026-11-23"
         showDetails={false}
         collapsedGroups={{}}
         layoutMode="two-column"
         onToggleGroup={vi.fn()}
-        onReorderOneTime={vi.fn()}
+        onReorderSoon={vi.fn()}
         onSelect={vi.fn()}
         onComplete={vi.fn()}
         onEdit={vi.fn()}
@@ -339,17 +339,17 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
     expect(twoColRoot?.className).toContain('grid-cols-2');
 
     const singleColView = mount(
-      <TasksOffCalendarView
+      <CustomOffCalendarView
         overdueTasks={[]}
-        periodicTasks={[]}
-        oneTimeTasks={[oneTime]}
+        recurringTasks={[]}
+        soonTasks={[oneTime]}
         completedTasks={[]}
         todayDateStr="2026-11-23"
         showDetails={false}
         collapsedGroups={{}}
         layoutMode="two-column"
         onToggleGroup={vi.fn()}
-        onReorderOneTime={vi.fn()}
+        onReorderSoon={vi.fn()}
         onSelect={vi.fn()}
         onComplete={vi.fn()}
         onEdit={vi.fn()}

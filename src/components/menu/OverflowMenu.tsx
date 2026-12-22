@@ -69,7 +69,7 @@ interface OverflowMenuProps {
   showDated?: boolean;
   showRecurring?: boolean;
   showUndated: boolean;
-  toggleMode?: 'tasks' | 'calendar' | 'none';
+  toggleMode?: 'custom' | 'calendar' | 'none';
   onClose: () => void;
   onToggleDetails: () => void;
   onToggleHideCompleted: () => void;
@@ -195,7 +195,7 @@ export function OverflowMenu(props: OverflowMenuProps) {
           icon: <DetailsIcon />,
           onClick: props.onToggleDetails,
         })}
-        {toggleMode === 'tasks' && (
+        {toggleMode === 'custom' && (
           <>
             {renderCheckboxItem({
               label: 'Calendar',

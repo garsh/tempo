@@ -47,7 +47,7 @@ vi.mock('../../db/db', () => ({
   reorderTasks: vi.fn(async () => undefined),
   completeTask: dbMocks.completeTask,
   uncompleteTask: dbMocks.uncompleteTask,
-  undoCompleteUndatedTask: vi.fn(async () => null),
+  undoCompleteSoonTask: vi.fn(async () => null),
   logTaskCompletion: vi.fn(async () => undefined),
   removeTaskCompletion: vi.fn(async () => undefined),
   moveRecurringOccurrenceOnly: vi.fn(async () => null),
@@ -179,7 +179,7 @@ function stubDesktopMatchMedia() {
   );
 }
 
-describe('Batch 3 interactions (Items L, M, O, T)', () => {
+describe('UI interactions, keyboard accessibility, and banners', () => {
   const mounted: Array<() => void> = [];
 
   beforeEach(() => {
@@ -242,7 +242,7 @@ describe('Batch 3 interactions (Items L, M, O, T)', () => {
     document.body.replaceChildren();
   });
 
-  it('Item L: TaskCard Enter/Space triggers select only from the title/body button and not from checkbox or action buttons', () => {
+  it('TaskCard Enter/Space triggers select only from the title/body button and not from checkbox or action buttons', () => {
     const onSelect = vi.fn();
     const recurring = makeTask('r-1', 'Take trash out', {
       dueAt: '2026-11-23',
@@ -287,7 +287,7 @@ describe('Batch 3 interactions (Items L, M, O, T)', () => {
     expect(onSelect).toHaveBeenCalledTimes(2);
   });
 
-  it('Item L & O: isolates swipe exclusion by card instance, releases mouse drags on window, and disables Skip on completed occurrences', () => {
+  it('isolates swipe exclusion by card instance, releases mouse drags on window, and disables Skip on completed occurrences', () => {
     const shared = makeTask('dup-1', 'Duplicate row task', {
       dueAt: '2026-11-23',
       recurrence: {
@@ -413,7 +413,7 @@ describe('Batch 3 interactions (Items L, M, O, T)', () => {
     expect(card3.getAttribute('data-dragging')).toBeNull();
   });
 
-  it('Item L: useCalendarPullGesture ignores non-primary mouse buttons', () => {
+  it('useCalendarPullGesture ignores non-primary mouse buttons', () => {
     const setCalExpanded = vi.fn();
 
     function PullHarness() {
@@ -470,10 +470,10 @@ describe('Batch 3 interactions (Items L, M, O, T)', () => {
     expect(setCalExpanded).not.toHaveBeenCalled();
   });
 
-  it('Item M: RadialProgressRingWithTooltip consumes Escape in capture phase without infinite clamping loop', () => {
+  it('RadialProgressRingWithTooltip consumes Escape in capture phase without infinite clamping loop', () => {
     const progress: WindowProgress = {
       stage: 'in_window',
-      visibleInTasks: true,
+      visibleInCustom: true,
       sortScore: 0.5,
       ringFill: 0.6,
       overdueIntensity: 0,
@@ -511,7 +511,7 @@ describe('Batch 3 interactions (Items L, M, O, T)', () => {
     expect(docBubbleEscSpy).not.toHaveBeenCalled();
   });
 
-  it('Item M, O, T (App): gates shortcuts behind open modals, hides duplicate desktop date subtitles, and offers Undo on Skip/Delete/Overdue Complete', async () => {
+  it('App gates shortcuts behind open modals, hides duplicate desktop date subtitles, and offers Undo on Skip/Delete/Overdue Complete', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 11, 28, 12, 0, 0));
     stubDesktopMatchMedia();
@@ -650,7 +650,7 @@ describe('Batch 3 interactions (Items L, M, O, T)', () => {
     expect(dbMocks.restoreTaskSnapshot).toHaveBeenCalledTimes(2);
   });
 
-  it('Item O: OverflowMenu supports arrow keys, Home/End, maxHeight scroll clamping, and focus restoration on Escape', () => {
+  it('OverflowMenu supports arrow keys, Home/End, maxHeight scroll clamping, and focus restoration on Escape', () => {
     const anchorBtn = document.createElement('button');
     anchorBtn.textContent = 'More';
     document.body.appendChild(anchorBtn);
@@ -769,7 +769,7 @@ describe('Batch 3 interactions (Items L, M, O, T)', () => {
         showDated={true}
         showRecurring={true}
         showUndated={true}
-        toggleMode="tasks"
+        toggleMode="custom"
         onClose={onClose}
         onToggleDetails={onToggleDetails}
         onToggleHideCompleted={onToggleHideCompleted}
@@ -832,7 +832,7 @@ describe('Batch 3 interactions (Items L, M, O, T)', () => {
         showDated={false}
         showRecurring={false}
         showUndated={true}
-        toggleMode="tasks"
+        toggleMode="custom"
         onClose={onClose}
         onToggleDetails={onToggleDetails}
         onToggleHideCompleted={onToggleHideCompleted}
@@ -883,7 +883,7 @@ describe('Batch 3 interactions (Items L, M, O, T)', () => {
     ]);
   });
 
-  it('Item O: bottomBannerCoordinator yields lower-priority banners in strict order (undo > pwa-update > sync-reconnect > install)', () => {
+  it('bottomBannerCoordinator yields lower-priority banners in strict order (undo > pwa-update > sync-reconnect > install)', () => {
     function MockPwaBanner({ active }: { active: boolean }) {
       const allowed = useBottomBannerSlot('pwa-update', active);
       return allowed ? <div data-testid="mock-pwa-banner">Update ready</div> : null;
@@ -1014,7 +1014,7 @@ describe('Batch 3 interactions (Items L, M, O, T)', () => {
     expect(Array.from(info?.querySelectorAll('button') ?? []).some((b) => b.textContent?.trim() === 'Undo')).toBe(false);
   });
 
-  it('Item T: theme-init.js syncs theme-color metas early while preserving data-media so applyTheme("system") restores them', () => {
+  it('theme-init.js syncs theme-color metas early while preserving data-media so applyTheme("system") restores them', () => {
     const lightMeta = document.createElement('meta');
     lightMeta.name = 'theme-color';
     lightMeta.setAttribute('media', '(prefers-color-scheme: light)');

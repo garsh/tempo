@@ -9,8 +9,7 @@ import {
 import type { Task } from '../../types/task';
 
 /**
- * DiagnosticsBufferManager simulates the Phase 3 asynchronous batching architecture
- * for diagnostic events.
+ * DiagnosticsBufferManager models asynchronous debounced batching for diagnostic events.
  */
 export class DiagnosticsBufferManager {
   private inMemoryBuffer: DiagEvent[] = [];
@@ -251,7 +250,7 @@ describe('Diagnostics Logging & Event Buffering Architecture', () => {
     });
   });
 
-  describe('Asynchronous Diagnostics Buffer Manager (Phase 3 Specification)', () => {
+  describe('Asynchronous Diagnostics Buffer Manager', () => {
     it('appends events in memory immediately without synchronous blocking', () => {
       const setItem = vi.fn();
       const manager = new DiagnosticsBufferManager({ debounceMs: 50 }, { setItem });

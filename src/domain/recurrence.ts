@@ -400,8 +400,8 @@ export function isSomedayTask(task: Pick<Task, 'someday' | 'dueAt' | 'recurrence
   return Boolean(task.someday) && !task.dueAt && !task.recurrence;
 }
 
-/** Undated one-time task belonging in the Soon view (and the Tasks view's Soon section). */
-export function isUndatedOneTime(task: Pick<Task, 'dueAt' | 'recurrence' | 'someday'>): boolean {
+/** Undated one-time task belonging in the Soon view (and the Custom view's Soon section). */
+export function isSoonTask(task: Pick<Task, 'dueAt' | 'recurrence' | 'someday'>): boolean {
   return !task.dueAt && !task.recurrence && !task.someday;
 }
 
@@ -453,8 +453,8 @@ export type WindowStage =
 
 export interface WindowProgress {
   stage: WindowStage;
-  /** True while this routine is actionable in the Tasks view's Recurring (or Overdue) section. */
-  visibleInTasks: boolean;
+  /** True while this routine is actionable in the Custom view's Recurring (or Overdue) section. */
+  visibleInCustom: boolean;
   sortScore: number;
   /** 0..1 clockwise fill amount for the radial progress ring (steady, no pulsing). */
   ringFill: number;
@@ -599,7 +599,7 @@ function resolveAnnualProgress(
   if (endOnDate && (todayStr > endOnDate || (todayStr === endOnDate && doneToday))) {
     return {
       stage: 'stopped',
-      visibleInTasks: false,
+      visibleInCustom: false,
       sortScore: -2,
       ringFill: 0,
       overdueIntensity: 0,
@@ -653,7 +653,7 @@ function resolveAnnualProgress(
       const w = daysInto / Math.max(1, windowSpanDays);
       return {
         stage: 'in_window',
-        visibleInTasks: true,
+        visibleInCustom: true,
         sortScore: w,
         ringFill: Math.max(0.08, w),
         overdueIntensity: 0,
@@ -673,7 +673,7 @@ function resolveAnnualProgress(
     if (todayStr === curr.endStr) {
       return {
         stage: 'at_or_past_max',
-        visibleInTasks: true,
+        visibleInCustom: true,
         sortScore: 1.01,
         ringFill: 1.0,
         overdueIntensity: 0,
@@ -694,7 +694,7 @@ function resolveAnnualProgress(
     const extra = daysOverdue / Math.max(7, windowSpanDays);
     return {
       stage: 'at_or_past_max',
-      visibleInTasks: true,
+      visibleInCustom: true,
       sortScore: 1.01 + extra,
       ringFill: 1.0,
       overdueIntensity: Math.min(1, extra),
@@ -723,7 +723,7 @@ function resolveAnnualProgress(
   if (endOnDate && next.startStr > endOnDate) {
     return {
       stage: 'stopped',
-      visibleInTasks: false,
+      visibleInCustom: false,
       sortScore: -2,
       ringFill: 0,
       overdueIntensity: 0,
@@ -766,7 +766,7 @@ function resolveAnnualProgress(
 
   return {
     stage: 'before_min',
-    visibleInTasks: false,
+    visibleInCustom: false,
     sortScore: -1 + ratio,
     ringFill: ratio,
     overdueIntensity: 0,
@@ -810,7 +810,7 @@ function progressFromFirstOpen(
     const daysUntilMax = localDaysBetween(today, maxBoundary);
     return {
       stage: 'before_min',
-      visibleInTasks: false,
+      visibleInCustom: false,
       sortScore: -1,
       ringFill: 0,
       overdueIntensity: 0,
@@ -833,7 +833,7 @@ function progressFromFirstOpen(
     const daysLeft = windowDays - daysInto;
     return {
       stage: 'in_window',
-      visibleInTasks: true,
+      visibleInCustom: true,
       sortScore: w,
       ringFill: Math.max(0.08, w),
       overdueIntensity: 0,
@@ -855,7 +855,7 @@ function progressFromFirstOpen(
   const onDueDay = daysOver === 0;
   return {
     stage: 'at_or_past_max',
-    visibleInTasks: true,
+    visibleInCustom: true,
     sortScore: 1.01 + extra,
     ringFill: 1,
     overdueIntensity: Math.min(1, extra),
@@ -898,7 +898,7 @@ function applyWindowSnooze(
   return {
     ...base,
     stage: 'snoozed',
-    visibleInTasks: false,
+    visibleInCustom: false,
     sortScore: -1,
     ringFill: base.ringFill,
     overdueIntensity: 0,
@@ -935,7 +935,7 @@ export function getWindowProgress(
   if (isWindowStopped(task, now)) {
     return {
       stage: 'stopped',
-      visibleInTasks: false,
+      visibleInCustom: false,
       sortScore: -2,
       ringFill: 0,
       overdueIntensity: 0,
@@ -966,7 +966,7 @@ export function getWindowProgress(
     return applyWindowSnooze(
       {
         stage: 'not_done_yet',
-        visibleInTasks: true,
+        visibleInCustom: true,
         sortScore: 1.0,
         ringFill: 1.0,
         overdueIntensity: 0,
@@ -998,7 +998,7 @@ export function getWindowProgress(
     return applyWindowSnooze(
       {
         stage: 'before_min',
-        visibleInTasks: false,
+        visibleInCustom: false,
         sortScore: -1 + elapsedDays / minDays,
         ringFill: elapsedDays / minDays,
         overdueIntensity: 0,
@@ -1023,7 +1023,7 @@ export function getWindowProgress(
     return applyWindowSnooze(
       {
         stage: 'in_window',
-        visibleInTasks: true,
+        visibleInCustom: true,
         sortScore: w,
         ringFill: Math.max(0.08, w),
         overdueIntensity: 0,
@@ -1047,7 +1047,7 @@ export function getWindowProgress(
   return applyWindowSnooze(
     {
       stage: 'at_or_past_max',
-      visibleInTasks: true,
+      visibleInCustom: true,
       sortScore: 1.01 + extra,
       ringFill: 1.0,
       overdueIntensity: Math.min(1, extra),

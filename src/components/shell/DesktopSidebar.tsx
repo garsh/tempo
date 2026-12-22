@@ -1,86 +1,21 @@
+import { TempoBrandIcon } from './TempoBrandIcon';
 import {
-  BellOff,
-  CloudSync,
-  Download,
-  Keyboard,
-  LogIn,
-  Search,
-  Settings,
-} from 'lucide-react';
-import type { SyncStatusSnapshot } from '../../sync/autoSync';
-import { TempoBrandIcon } from './NavigationDrawer';
-import { getSyncAttention, syncAttentionDotClass } from './syncAttention';
-import { MAIN_NAV_DESTINATIONS } from './navDestinations';
+  SharedFooterUtilityItems,
+  SharedMainNavItems,
+  type NavShellProps,
+} from './navShared';
 
-export type DesktopNavItem = 'tasks' | 'calendar' | 'soon' | 'someday' | 'recurring' | 'search';
-
-interface DesktopSidebarProps {
+interface DesktopSidebarProps extends NavShellProps {
   wide: boolean;
-  activeNav: DesktopNavItem;
-  syncPhase: SyncStatusSnapshot['phase'];
-  syncNeedsAuth?: boolean;
-  isSignedIn?: boolean;
-  snoozedCount?: number;
-  onSelectTasks?: () => void;
-  onSelectCalendar: () => void;
-  onSelectSoon: () => void;
-  onSelectSomeday: () => void;
-  onSelectRecurring: () => void;
-  onSelectSearch: () => void;
-  onSignIn?: () => void;
   onOpenShortcuts: () => void;
-  onUnsnoozeAll?: () => void;
-  onSyncNow?: () => void;
-  onUpdateApp: () => void;
-  onOpenSettings: () => void;
 }
 
 /**
  * Persistent left navigation rail/sidebar for desktop viewports (>= 1024px & tall).
  * Collapses to an icon rail on 1024–1279px and expands with labels + shortcut hints at 1280px+.
  */
-export function DesktopSidebar({
-  wide,
-  activeNav,
-  syncPhase,
-  syncNeedsAuth = false,
-  isSignedIn = true,
-  snoozedCount = 0,
-  onSelectTasks,
-  onSelectCalendar,
-  onSelectSoon,
-  onSelectSomeday,
-  onSelectRecurring,
-  onSelectSearch,
-  onSignIn,
-  onOpenShortcuts,
-  onUnsnoozeAll,
-  onSyncNow,
-  onUpdateApp,
-  onOpenSettings,
-}: DesktopSidebarProps) {
-  const syncAttention = getSyncAttention(syncPhase, syncNeedsAuth);
-  const showSyncNow = isSignedIn && Boolean(onSyncNow);
-  const isSyncing = syncAttention === 'syncing';
-  const showSyncNowDot = showSyncNow && isSyncing;
-  const settingsSyncAttention = showSyncNowDot ? null : syncAttention;
-  const navBtn = (active: boolean) =>
-    `relative w-full flex items-center ${
-      wide ? 'justify-start px-2.5 gap-2.5 h-11' : 'justify-center px-0 h-11'
-    } rounded-xl text-[16px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer ${
-      active
-        ? 'bg-accent-soft text-accent dark:text-blue-300 font-semibold'
-        : 'text-ink hover:bg-hover font-medium'
-    }`;
-  const keycapClass = (active: boolean) =>
-    `kbd-key ${active ? 'kbd-key-active ' : ''}min-w-[26px] h-[25px] px-2 text-[13px]`;
-  const onSelectDestination = {
-    tasks: () => onSelectTasks?.(),
-    calendar: onSelectCalendar,
-    soon: onSelectSoon,
-    someday: onSelectSomeday,
-    recurring: onSelectRecurring,
-  } as const;
+export function DesktopSidebar({ wide, onOpenShortcuts, ...navProps }: DesktopSidebarProps) {
+  const variant = wide ? 'sidebar' : 'rail';
 
   return (
     <aside
@@ -105,177 +40,22 @@ export function DesktopSidebar({
       </div>
 
       {/* Main Navigation */}
-      <nav
-        aria-label="Main navigation"
-        className="flex-1 overflow-y-auto py-2 space-y-0.5 px-2"
-      >
-        {MAIN_NAV_DESTINATIONS.map(({ id, label, shortcut, Icon }) => {
-          const active = activeNav === id;
-          return (
-            <button
-              key={id}
-              type="button"
-              onClick={onSelectDestination[id]}
-              aria-label={wide ? undefined : label}
-              aria-current={active ? 'page' : undefined}
-              aria-keyshortcuts={shortcut}
-              title={wide ? undefined : `${label} (${shortcut})`}
-              className={navBtn(active)}
-            >
-              <Icon className="w-5 h-5 shrink-0" strokeWidth={2} />
-              {wide && (
-                <>
-                  <span className="flex-1 text-left truncate">{label}</span>
-                  <kbd aria-hidden="true" className={keycapClass(active)}>
-                    {shortcut}
-                  </kbd>
-                </>
-              )}
-            </button>
-          );
-        })}
-
-        <div className="my-2 mx-1 h-px bg-line/60" role="separator" />
-
-        <button
-          type="button"
-          onClick={onSelectSearch}
-          aria-label={wide ? undefined : 'Search'}
-          aria-current={activeNav === 'search' ? 'page' : undefined}
-          aria-keyshortcuts="/"
-          title={wide ? undefined : 'Search (/)'}
-          className={navBtn(activeNav === 'search')}
-        >
-          <Search className="w-5 h-5 shrink-0" strokeWidth={2} />
-          {wide && (
-            <>
-              <span className="flex-1 text-left truncate">Search</span>
-              <kbd aria-hidden="true" className={keycapClass(activeNav === 'search')}>
-                /
-              </kbd>
-            </>
-          )}
-        </button>
+      <nav aria-label="Main navigation" className="flex-1 overflow-y-auto py-2 space-y-0.5 px-2">
+        <SharedMainNavItems
+          {...navProps}
+          variant={variant}
+          unsnoozeTestId="sidebar-unsnooze-all"
+        />
       </nav>
 
       {/* Footer Utilities */}
       <div className="mt-auto border-t border-line/60 py-2 space-y-0.5 px-2">
-        {!isSignedIn && onSignIn && (
-          <button
-            type="button"
-            onClick={onSignIn}
-            aria-label={wide ? undefined : 'Sign in'}
-            title={wide ? undefined : 'Sign in'}
-            className={navBtn(false)}
-          >
-            <LogIn className="w-5 h-5 shrink-0 text-secondary" strokeWidth={1.9} />
-            {wide && <span className="flex-1 text-left truncate text-secondary">Sign in</span>}
-          </button>
-        )}
-
-        <button
-          type="button"
-          onClick={onOpenShortcuts}
-          aria-label={wide ? undefined : 'Shortcuts'}
-          aria-keyshortcuts="?"
-          title={wide ? undefined : 'Keyboard shortcuts (?)'}
-          className={navBtn(false)}
-        >
-          <Keyboard className="w-5 h-5 shrink-0 text-secondary" strokeWidth={1.9} />
-          {wide && (
-            <>
-              <span className="flex-1 text-left truncate text-secondary">Shortcuts</span>
-              <kbd aria-hidden="true" className={keycapClass(false)}>
-                ?
-              </kbd>
-            </>
-          )}
-        </button>
-
-        {snoozedCount > 0 && onUnsnoozeAll && (
-          <button
-            type="button"
-            data-testid="sidebar-unsnooze-all"
-            onClick={onUnsnoozeAll}
-            aria-label={wide ? undefined : `Unsnooze all (${snoozedCount})`}
-            title={wide ? undefined : `Unsnooze all (${snoozedCount})`}
-            className={navBtn(false)}
-          >
-            <span className="relative shrink-0">
-              <BellOff className="w-5 h-5 text-indigo-500" strokeWidth={1.9} />
-              {!wide && (
-                <span
-                  aria-hidden="true"
-                  className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full ring-2 ring-sidebar bg-indigo-500"
-                />
-              )}
-            </span>
-            {wide && (
-              <span className="flex-1 text-left truncate text-ink">
-                Unsnooze all ({snoozedCount})
-              </span>
-            )}
-          </button>
-        )}
-
-        {isSignedIn && onSyncNow && (
-          <button
-            type="button"
-            disabled={isSyncing}
-            aria-busy={isSyncing || undefined}
-            onClick={onSyncNow}
-            aria-label={wide ? undefined : 'Sync Now'}
-            title={wide ? undefined : isSyncing ? 'Syncing…' : 'Sync Now'}
-            className={`${navBtn(false)} disabled:cursor-default disabled:hover:bg-transparent`}
-          >
-            <span className="relative shrink-0">
-              <CloudSync className="w-5 h-5 text-secondary" strokeWidth={1.9} />
-              {showSyncNowDot && (
-                <span
-                  data-testid="sync-now-dot"
-                  aria-hidden="true"
-                  className={`absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full ring-2 ring-sidebar ${syncAttentionDotClass(
-                    'syncing'
-                  )}`}
-                />
-              )}
-            </span>
-            {wide && <span className="flex-1 text-left truncate text-secondary">Sync Now</span>}
-          </button>
-        )}
-
-        <button
-          type="button"
-          onClick={onUpdateApp}
-          aria-label={wide ? undefined : 'Update App'}
-          title={wide ? undefined : 'Update App'}
-          className={navBtn(false)}
-        >
-          <Download className="w-5 h-5 shrink-0 text-secondary" strokeWidth={1.9} />
-          {wide && <span className="flex-1 text-left truncate text-secondary">Update App</span>}
-        </button>
-
-        <button
-          type="button"
-          onClick={onOpenSettings}
-          aria-label={wide ? undefined : 'Settings'}
-          title={wide ? undefined : 'Settings'}
-          className={navBtn(false)}
-        >
-          <span className="relative shrink-0">
-            <Settings className="w-5 h-5 text-secondary" strokeWidth={1.9} />
-            {settingsSyncAttention && (
-              <span
-                data-testid="settings-sync-dot"
-                aria-hidden="true"
-                className={`absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full ring-2 ring-sidebar ${syncAttentionDotClass(
-                  settingsSyncAttention
-                )}`}
-              />
-            )}
-          </span>
-          {wide && <span className="flex-1 text-left truncate text-secondary">Settings</span>}
-        </button>
+        <SharedFooterUtilityItems
+          {...navProps}
+          variant={variant}
+          onOpenShortcuts={onOpenShortcuts}
+          unsnoozeTestId="sidebar-unsnooze-all"
+        />
       </div>
     </aside>
   );

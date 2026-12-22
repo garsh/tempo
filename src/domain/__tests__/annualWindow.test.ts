@@ -131,7 +131,7 @@ describe('Annual time-of-year recurring tasks (domain)', () => {
     );
     const pBefore = getWindowProgress(beforeTask, localDay(2026, 6, 1))!;
     expect(pBefore.stage).toBe('before_min');
-    expect(pBefore.visibleInTasks).toBe(false);
+    expect(pBefore.visibleInCustom).toBe(false);
     expect(pBefore.overdueIntensity).toBe(0);
     expect(pBefore.detailLabel).toContain('Starts Oct 15');
 
@@ -145,7 +145,7 @@ describe('Annual time-of-year recurring tasks (domain)', () => {
     );
     const pAfter = getWindowProgress(afterTask, localDay(2026, 11, 22))!;
     expect(pAfter.stage).toBe('before_min');
-    expect(pAfter.visibleInTasks).toBe(false);
+    expect(pAfter.visibleInCustom).toBe(false);
     expect(pAfter.detailLabel).toContain('Starts Oct 1, 2027');
 
     // Created Oct 15 inside Oct 15 - Nov 15 -> immediately in_window with >= 0.08 ring floor
@@ -158,7 +158,7 @@ describe('Annual time-of-year recurring tasks (domain)', () => {
     );
     const pInsideStart = getWindowProgress(insideTask, localDay(2026, 10, 15))!;
     expect(pInsideStart.stage).toBe('in_window');
-    expect(pInsideStart.visibleInTasks).toBe(true);
+    expect(pInsideStart.visibleInCustom).toBe(true);
     expect(pInsideStart.ringFill).toBeCloseTo(0.08, 4);
     expect(pInsideStart.detailLabel).toContain('31 days left');
   });
@@ -181,7 +181,7 @@ describe('Annual time-of-year recurring tasks (domain)', () => {
     // Final day (Nov 15) -> amber, full ring, overdueIntensity = 0
     const pLastDay = getWindowProgress(task, localDay(2026, 11, 15))!;
     expect(pLastDay.stage).toBe('at_or_past_max');
-    expect(pLastDay.visibleInTasks).toBe(true);
+    expect(pLastDay.visibleInCustom).toBe(true);
     expect(pLastDay.ringFill).toBe(1);
     expect(pLastDay.overdueIntensity).toBe(0);
     expect(pLastDay.detailLabel).toContain('Last day of window');
@@ -189,7 +189,7 @@ describe('Annual time-of-year recurring tasks (domain)', () => {
     // 7 days overdue (Nov 22) -> 7 / 31 overdueIntensity
     const pOverdue = getWindowProgress(task, localDay(2026, 11, 22))!;
     expect(pOverdue.stage).toBe('at_or_past_max');
-    expect(pOverdue.visibleInTasks).toBe(true);
+    expect(pOverdue.visibleInCustom).toBe(true);
     expect(pOverdue.overdueIntensity).toBeCloseTo(7 / 31, 4);
     expect(pOverdue.detailLabel).toContain('7 days overdue');
 
@@ -211,7 +211,7 @@ describe('Annual time-of-year recurring tasks (domain)', () => {
     };
     const pDoneToday = getWindowProgress(completedOnOct20, localDay(2026, 10, 20))!;
     expect(pDoneToday.stage).toBe('before_min');
-    expect(pDoneToday.visibleInTasks).toBe(false);
+    expect(pDoneToday.visibleInCustom).toBe(false);
     expect(pDoneToday.doneToday).toBe(true);
     expect(pDoneToday.ringFill).toBe(0);
     expect(pDoneToday.detailLabel).toContain('Done today · next Oct 15, 2027');
@@ -238,7 +238,7 @@ describe('Annual time-of-year recurring tasks (domain)', () => {
     );
     expect(getWindowProgress(doneEarly, localDay(2026, 9, 25))!.detailLabel).toContain('next Oct 1, 2027');
     expect(getWindowProgress(doneEarly, localDay(2026, 10, 5))!.stage).toBe('before_min');
-    expect(getWindowProgress(doneEarly, localDay(2026, 10, 5))!.visibleInTasks).toBe(false);
+    expect(getWindowProgress(doneEarly, localDay(2026, 10, 5))!.visibleInCustom).toBe(false);
 
     // 3. Accidental double-log on Nov 2, 2025 (before Apr 18 midpoint) does NOT eat 2026!
     const doubleLogged = makeAnnualTask(

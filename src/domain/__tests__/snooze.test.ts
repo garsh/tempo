@@ -55,7 +55,7 @@ describe('Snooze domain logic', () => {
       const may16 = new Date(2026, 4, 16, 12, 0); // 6 days elapsed (in_window: (6-5)/(7-5)=0.5)
       const snoozed = getWindowProgress(task, may16)!;
       expect(snoozed.stage).toBe('snoozed');
-      expect(snoozed.visibleInTasks).toBe(false);
+      expect(snoozed.visibleInCustom).toBe(false);
       expect(snoozed.ringFill).toBeCloseTo(0.5, 4);
       expect(snoozed.overdueIntensity).toBe(0);
       expect(snoozed.daysUntilOpen).toBe(9);
@@ -70,7 +70,7 @@ describe('Snooze domain logic', () => {
       const may25 = new Date(2026, 4, 25, 12, 0);
       const expired = getWindowProgress(task, may25)!;
       expect(expired.stage).toBe('at_or_past_max');
-      expect(expired.visibleInTasks).toBe(true);
+      expect(expired.visibleInCustom).toBe(true);
       expect(expired.snoozedUntil).toBeNull();
       expect(expired.overdueIntensity).toBeGreaterThan(0);
     });
@@ -86,7 +86,7 @@ describe('Snooze domain logic', () => {
       const may20 = new Date(2026, 4, 20, 12, 0);
 
       expect(getWindowProgress(notDoneTask, may20)!.stage).toBe('snoozed');
-      expect(getWindowProgress(notDoneTask, may20)!.visibleInTasks).toBe(false);
+      expect(getWindowProgress(notDoneTask, may20)!.visibleInCustom).toBe(false);
       expect(getWindowProgress(firstOpenTask, may20)!.stage).toBe('snoozed');
       expect(firstOpenTask.firstOpenDate).toBe('2026-05-15');
     });
@@ -132,13 +132,13 @@ describe('Snooze domain logic', () => {
       const may20 = new Date(2026, 4, 20, 12, 0);
       const snoozed = getWindowProgress(task, may20)!;
       expect(snoozed.stage).toBe('snoozed');
-      expect(snoozed.visibleInTasks).toBe(false);
+      expect(snoozed.visibleInCustom).toBe(false);
       expect(formatRecurringDueSubtitle(task, snoozed, may20)).toContain('Snoozed until Jun 1');
 
       const june1 = new Date(2026, 5, 1, 12, 0);
       const resumed = getWindowProgress(task, june1)!;
       expect(resumed.stage).toBe('in_window');
-      expect(resumed.visibleInTasks).toBe(true);
+      expect(resumed.visibleInCustom).toBe(true);
     });
   });
 

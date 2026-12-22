@@ -1,5 +1,5 @@
 import type { Task } from '../types/task';
-import { isAnnualWindow, isCompleted, isRecurring, isSomedayTask, isUndatedOneTime, isWindowPeriodic } from './recurrence';
+import { isAnnualWindow, isCompleted, isRecurring, isSomedayTask, isSoonTask, isWindowPeriodic } from './recurrence';
 
 export const BUILD_ID = typeof __APP_BUILD_ID__ === 'string' ? __APP_BUILD_ID__ : 'dev';
 const DIAG_STORAGE_KEY = 'tempo_diag_log_v1';
@@ -216,7 +216,7 @@ export function buildDiagnosticsSummary(
       }
     } else if (isSomedayTask(t)) {
       somedayTasks += 1;
-    } else if (isUndatedOneTime(t)) {
+    } else if (isSoonTask(t)) {
       undatedOneTimeTasks += 1;
     } else {
       datedOneTimeTasks += 1;

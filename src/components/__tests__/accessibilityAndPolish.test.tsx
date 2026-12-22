@@ -54,7 +54,7 @@ function makeTask(id: string, title: string, overrides: Partial<Task> = {}): Tas
   };
 }
 
-describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () => {
+describe('Accessibility, performance, and diagnostics', () => {
   const mounted: Array<() => void> = [];
 
   beforeEach(() => {
@@ -76,7 +76,7 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
     expect(indexHtml).toContain('width=device-width, initial-scale=1.0');
   });
 
-  it('Item P: native <dialog> shells set initial focus, close on synthetic Escape and outside-bounds click, and set alertdialog role on ConfirmDialog', () => {
+  it('native <dialog> shells set initial focus, close on synthetic Escape and outside-bounds click, and set alertdialog role on ConfirmDialog', () => {
     const mockBounds = { left: 100, top: 100, right: 400, bottom: 300, width: 300, height: 200 };
 
     // 1. DeleteConfirmDialog
@@ -161,7 +161,7 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
     expect(document.activeElement?.textContent).toBe('Cancel');
   });
 
-  it('Item P: CalendarMonthView hides collapsed off-week day buttons from tab order and adds full-date ARIA labels', () => {
+  it('CalendarMonthView hides collapsed off-week day buttons from tab order and adds full-date ARIA labels', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 10, 18, 12, 0, 0));
     const view = mount(
@@ -206,7 +206,7 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
     expect(futureBtn.getAttribute('aria-label')).toContain('tasks scheduled');
   });
 
-  it('Item P: DesktopSidebar collapsed rail, TaskCard checkbox, TaskGroupHeader, SwipeActionButton keyboard tooltip, and ChangeDatePicker expose proper ARIA', () => {
+  it('DesktopSidebar collapsed rail, TaskCard checkbox, TaskGroupHeader, SwipeActionButton keyboard tooltip, and ChangeDatePicker expose proper ARIA', () => {
     const sidebarView = mount(
       <DesktopSidebar
         wide={false}
@@ -476,7 +476,7 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
     expect(drawerSettingsBtn?.className).toContain('text-[18px]');
   });
 
-  it('Item R: ReorderableTaskList updates dragged row DOM transform imperatively without re-rendering siblings and keeps callback identities stable', () => {
+  it('ReorderableTaskList updates dragged row DOM transform imperatively without re-rendering siblings and keeps callback identities stable', () => {
     vi.useFakeTimers();
     const renderCounts: Record<string, number> = { a: 0, b: 0, c: 0 };
     const capturedCallbacks = new Map<string, { attachRow: RowDragProps['attachRow']; onDown: RowDragProps['onRowPointerDown'] }>();
@@ -578,7 +578,7 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
     });
   });
 
-  it('Item S: ErrorBoundary catches render errors, records diagnostics, and copies diagnostics payload', async () => {
+  it('ErrorBoundary catches render errors, records diagnostics, and copies diagnostics payload', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal('navigator', { clipboard: { writeText } });
@@ -613,7 +613,7 @@ describe('Batch 4 accessibility, performance & cleanup (Items P, Q, R, S)', () =
     vi.unstubAllGlobals();
   });
 
-  it('Item S: diagnostics flushes buffered events on pagehide and visibilitychange (hidden)', async () => {
+  it('diagnostics flushes buffered events on pagehide and visibilitychange (hidden)', async () => {
     vi.resetModules();
     const diag = await import('../../domain/diagnostics');
     diag.initDiagnostics();

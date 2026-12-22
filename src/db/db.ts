@@ -24,7 +24,7 @@ import {
   isSkippedOnDate,
   isSomedayTask,
   isTaskActivelySnoozed,
-  isUndatedOneTime,
+  isSoonTask,
   isWindowPeriodic,
   isWindowStopped,
   normalizeFirstOpenDate,
@@ -42,7 +42,7 @@ import {
   computeBottomSortOrder,
   computeTopSortOrder,
   sortTasksForDailyView,
-  sortUndatedOneTimeTasks,
+  sortManuallyOrderedTasks,
 } from '../domain/sorting';
 import { recordDiagEvent } from '../domain/diagnostics';
 import { MAX_HISTORY } from '../domain/syncPayload';
@@ -354,7 +354,7 @@ async function assignBottomSortOrder(
     );
   } else if (dest.kind === 'soon') {
     peers = existingTasks.filter(
-      (t) => !t.deletedAt && !isCompleted(t) && isUndatedOneTime(t)
+      (t) => !t.deletedAt && !isCompleted(t) && isSoonTask(t)
     );
   } else if (dest.kind === 'dated' && dest.dateStr) {
     const targetDate = dest.dateStr;
@@ -372,7 +372,7 @@ async function assignBottomSortOrder(
     const orderedPeers =
       dest.kind === 'dated'
         ? sortTasksForDailyView(peers)
-        : sortUndatedOneTimeTasks(peers);
+        : sortManuallyOrderedTasks(peers);
     const legacyUpdates: Task[] = [];
     for (const peer of orderedPeers) {
       if (peer.sortOrder == null) {
@@ -1751,7 +1751,7 @@ export async function restoreTaskSnapshots(
   });
 }
 
-export async function undoCompleteUndatedTask(
+export async function undoCompleteSoonTask(
   id: string,
   options?: { restoreSomeday?: boolean }
 ): Promise<Task | null> {

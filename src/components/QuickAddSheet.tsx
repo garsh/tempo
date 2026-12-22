@@ -1196,6 +1196,97 @@ export function QuickAddSheet({
     </>
   );
 
+  const renderTitleAndDescriptionFields = ({
+    titleTextClass,
+    notesWrapperClass,
+    notesMinLines,
+    notesRows,
+  }: {
+    titleTextClass: string;
+    notesWrapperClass: string;
+    notesMinLines: string;
+    notesRows: number;
+  }) => {
+    const titlePlaceholder = isEditMode ? 'Routine title' : 'What would you like to do?';
+    return (
+      <>
+        <div
+          className={`autogrow-field w-full py-1.5 ${titleTextClass} font-semibold leading-snug text-ink`}
+          data-replicated-value={title || titlePlaceholder}
+          style={{ '--autogrow-min': '1lh', '--autogrow-max': '8lh' } as React.CSSProperties}
+        >
+          <textarea
+            ref={titleRef}
+            name="routine_title"
+            id="routine_title"
+            rows={1}
+            value={title}
+            onChange={(e) => setTitle(e.target.value.replace(/[\r\n]+/g, ' '))}
+            onKeyDown={onTitleKeyDown}
+            enterKeyHint="done"
+            autoComplete="off"
+            placeholder={titlePlaceholder}
+            aria-label="Routine title"
+            className="w-full bg-transparent text-ink placeholder:text-muted outline-none resize-none wrap-break-word"
+          />
+        </div>
+        <div
+          className={`autogrow-field w-full ${notesWrapperClass} leading-relaxed text-ink`}
+          data-replicated-value={notes || 'Description (optional)'}
+          style={{ '--autogrow-min': notesMinLines } as React.CSSProperties}
+        >
+          <textarea
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            onKeyDown={onNotesKeyDown}
+            autoComplete="off"
+            placeholder="Description (optional)"
+            aria-label="Description"
+            rows={notesRows}
+            className="w-full bg-transparent text-ink placeholder:text-muted/70 outline-none resize-none wrap-break-word"
+          />
+        </div>
+      </>
+    );
+  };
+
+  const renderSubmitButton = (variant: 'drawer' | 'sheet') => (
+    <button
+      type="button"
+      aria-label={isEditMode ? 'Save routine' : 'Create routine'}
+      disabled={!canSubmit || isSubmitting}
+      onClick={() => void handleSubmit()}
+      className={`${variant === 'sheet' ? 'shrink-0 ' : ''}inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl ${
+        variant === 'sheet' ? 'text-[14px] sm:text-[15px]' : 'text-[14px]'
+      } font-bold tracking-wide transition-all ${
+        canSubmit && !isSubmitting
+          ? `bg-accent hover:bg-accent-hover active:scale-95 text-white ${
+              variant === 'sheet' ? 'shadow-md' : 'shadow-sm'
+            } shadow-accent/25 cursor-pointer`
+          : 'bg-zinc-200 dark:bg-zinc-700 text-zinc-400 dark:text-zinc-500 cursor-not-allowed'
+      }`}
+    >
+      {isEditMode ? (
+        <Check className="w-4 h-4 stroke-[3]" />
+      ) : (
+        <Plus className="w-4 h-4 stroke-[3]" />
+      )}
+      <span>{isEditMode ? 'Save' : 'Create'}</span>
+    </button>
+  );
+
+  const renderSheetDeleteButton = (sizeClass: string) =>
+    isEditMode && initialTask && onRequestDelete ? (
+      <button
+        type="button"
+        onClick={() => onRequestDelete(initialTask)}
+        aria-label="Delete routine"
+        className={`${sizeClass} flex items-center justify-center rounded-lg text-overdue hover:bg-red-500/10 transition-colors cursor-pointer`}
+      >
+        <Trash2 className="w-4 h-4" />
+      </button>
+    ) : null;
+
   if (presentation === 'drawer') {
     return (
       <>
@@ -1227,42 +1318,12 @@ export function QuickAddSheet({
 
           <div className="flex-1 min-h-0 overflow-y-auto scroll-stable">
             <div className="px-5 pt-4">
-              <div
-                className="autogrow-field w-full py-1.5 text-[20px] font-semibold leading-snug text-ink"
-                data-replicated-value={title || (isEditMode ? 'Routine title' : 'What would you like to do?')}
-                style={{ '--autogrow-min': '1lh', '--autogrow-max': '8lh' } as React.CSSProperties}
-              >
-                <textarea
-                  ref={titleRef}
-                  name="routine_title"
-                  id="routine_title"
-                  rows={1}
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value.replace(/[\r\n]+/g, ' '))}
-                  onKeyDown={onTitleKeyDown}
-                  enterKeyHint="done"
-                  autoComplete="off"
-                  placeholder={isEditMode ? 'Routine title' : 'What would you like to do?'}
-                  aria-label="Routine title"
-                  className="w-full bg-transparent text-ink placeholder:text-muted outline-none resize-none wrap-break-word"
-                />
-              </div>
-              <div
-                className="autogrow-field w-full py-1.5 text-[15px] leading-relaxed text-ink"
-                data-replicated-value={notes || 'Description (optional)'}
-                style={{ '--autogrow-min': '4lh' } as React.CSSProperties}
-              >
-                <textarea
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  onKeyDown={onNotesKeyDown}
-                  autoComplete="off"
-                  placeholder="Description (optional)"
-                  aria-label="Description"
-                  rows={4}
-                  className="w-full bg-transparent text-ink placeholder:text-muted/70 outline-none resize-none wrap-break-word"
-                />
-              </div>
+              {renderTitleAndDescriptionFields({
+                titleTextClass: 'text-[20px]',
+                notesWrapperClass: 'py-1.5 text-[15px]',
+                notesMinLines: '4lh',
+                notesRows: 4,
+              })}
             </div>
 
             {snoozeBannerEl}
@@ -1297,24 +1358,7 @@ export function QuickAddSheet({
               >
                 Cancel
               </button>
-              <button
-                type="button"
-                aria-label={isEditMode ? 'Save routine' : 'Create routine'}
-                disabled={!canSubmit || isSubmitting}
-                onClick={() => void handleSubmit()}
-                className={`inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-[14px] font-bold tracking-wide transition-all ${
-                  canSubmit && !isSubmitting
-                    ? 'bg-accent hover:bg-accent-hover active:scale-95 text-white shadow-sm shadow-accent/25 cursor-pointer'
-                    : 'bg-zinc-200 dark:bg-zinc-700 text-zinc-400 dark:text-zinc-500 cursor-not-allowed'
-                }`}
-              >
-                {isEditMode ? (
-                  <Check className="w-4 h-4 stroke-[3]" />
-                ) : (
-                  <Plus className="w-4 h-4 stroke-[3]" />
-                )}
-                <span>{isEditMode ? 'Save' : 'Create'}</span>
-              </button>
+              {renderSubmitButton('drawer')}
             </div>
           </div>
         </aside>
@@ -1367,7 +1411,7 @@ export function QuickAddSheet({
         onClick={(e) => e.stopPropagation()}
       >
 
-        {expanded && (
+        {expanded ? (
           <div className="flex items-center h-14 px-3 border-b border-line">
             <button
               type="button"
@@ -1380,35 +1424,15 @@ export function QuickAddSheet({
             <span className="flex-1 text-[17px] font-bold text-ink">
               {isEditMode ? 'Edit Routine' : 'New Routine'}
             </span>
-            {isEditMode && initialTask && onRequestDelete && (
-              <button
-                type="button"
-                onClick={() => onRequestDelete(initialTask)}
-                aria-label="Delete routine"
-                className="w-10 h-10 flex items-center justify-center rounded-lg text-overdue hover:bg-red-500/10 transition-colors cursor-pointer"
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
-            )}
+            {renderSheetDeleteButton('w-10 h-10')}
           </div>
-        )}
-
-        {!expanded && (
+        ) : (
           <div className="flex items-center justify-between px-4 sm:px-5 pt-1.5 pb-0.5">
             <span className="text-xs font-bold uppercase tracking-wider text-secondary">
               {isEditMode ? 'Edit Routine' : 'New Routine'}
             </span>
             <div className="flex items-center gap-0.5">
-              {isEditMode && initialTask && onRequestDelete && (
-                <button
-                  type="button"
-                  onClick={() => onRequestDelete(initialTask)}
-                  aria-label="Delete routine"
-                  className="w-9 h-9 flex items-center justify-center text-overdue hover:bg-red-500/10 rounded-lg transition-colors cursor-pointer"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              )}
+              {renderSheetDeleteButton('w-9 h-9')}
               <button
                 type="button"
                 onClick={onClose}
@@ -1422,42 +1446,12 @@ export function QuickAddSheet({
         )}
 
         <div className={`px-4 sm:px-5 ${expanded ? 'pt-4 flex-1' : 'pt-2'}`}>
-          <div
-            className="autogrow-field w-full py-1.5 text-[20px] sm:text-[22px] font-semibold leading-snug text-ink"
-            data-replicated-value={title || (isEditMode ? 'Routine title' : 'What would you like to do?')}
-            style={{ '--autogrow-min': '1lh', '--autogrow-max': '8lh' } as React.CSSProperties}
-          >
-            <textarea
-              ref={titleRef}
-              name="routine_title"
-              id="routine_title"
-              rows={1}
-              value={title}
-              onChange={(e) => setTitle(e.target.value.replace(/[\r\n]+/g, ' '))}
-              onKeyDown={onTitleKeyDown}
-              enterKeyHint="done"
-              autoComplete="off"
-              placeholder={isEditMode ? 'Routine title' : 'What would you like to do?'}
-              aria-label="Routine title"
-              className="w-full bg-transparent text-ink placeholder:text-muted outline-none resize-none wrap-break-word"
-            />
-          </div>
-          <div
-            className="autogrow-field w-full py-1 text-[15px] sm:text-[16px] leading-relaxed text-ink"
-            data-replicated-value={notes || 'Description (optional)'}
-            style={{ '--autogrow-min': expanded ? '6lh' : '1lh' } as React.CSSProperties}
-          >
-            <textarea
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              onKeyDown={onNotesKeyDown}
-              autoComplete="off"
-              placeholder="Description (optional)"
-              aria-label="Description"
-              rows={expanded ? 6 : 1}
-              className="w-full bg-transparent text-ink placeholder:text-muted/70 outline-none resize-none wrap-break-word"
-            />
-          </div>
+          {renderTitleAndDescriptionFields({
+            titleTextClass: 'text-[20px] sm:text-[22px]',
+            notesWrapperClass: 'py-1 text-[15px] sm:text-[16px]',
+            notesMinLines: expanded ? '6lh' : '1lh',
+            notesRows: expanded ? 6 : 1,
+          })}
         </div>
 
         {snoozeBannerEl}
@@ -1469,24 +1463,7 @@ export function QuickAddSheet({
           {repeatChipControl}
 
           <div className="flex-1 min-w-1" />
-          <button
-            type="button"
-            aria-label={isEditMode ? 'Save routine' : 'Create routine'}
-            disabled={!canSubmit || isSubmitting}
-            onClick={() => void handleSubmit()}
-            className={`shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-[14px] sm:text-[15px] font-bold tracking-wide transition-all ${
-              canSubmit && !isSubmitting
-                ? 'bg-accent hover:bg-accent-hover active:scale-95 text-white shadow-md shadow-accent/25 cursor-pointer'
-                : 'bg-zinc-200 dark:bg-zinc-700 text-zinc-400 dark:text-zinc-500 cursor-not-allowed'
-            }`}
-          >
-            {isEditMode ? (
-              <Check className="w-4 h-4 stroke-[3]" />
-            ) : (
-              <Plus className="w-4 h-4 stroke-[3]" />
-            )}
-            <span>{isEditMode ? 'Save' : 'Create'}</span>
-          </button>
+          {renderSubmitButton('sheet')}
         </div>
 
         {/* Repeat Panel */}

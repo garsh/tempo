@@ -7,7 +7,7 @@ import {
   restoreTaskSnapshot,
   saveTask,
   softDeleteTask,
-  undoCompleteUndatedTask,
+  undoCompleteSoonTask,
 } from '../db';
 import { formatDate } from '../../domain/recurrence';
 
@@ -117,7 +117,7 @@ describe('Someday db operations', () => {
     expect(completed!.completedAt).toEqual(expect.any(Number));
     expect(completed!.completionHistory).toHaveLength(1);
 
-    const undone = await undoCompleteUndatedTask(someday.id, { restoreSomeday: true });
+    const undone = await undoCompleteSoonTask(someday.id, { restoreSomeday: true });
     expect(undone).not.toBeNull();
     expect(undone!.someday).toBe(true);
     expect(undone!.dueAt).toBeNull();

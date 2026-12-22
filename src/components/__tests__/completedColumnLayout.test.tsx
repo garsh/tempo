@@ -7,7 +7,7 @@ import { saveStoredActiveView, saveStoredCalendarSelectedDate } from '../../doma
 import type { Task } from '../../types/task';
 import { App } from '../../App';
 import { TaskColumnLayout } from '../../components/shell/TaskColumnLayout';
-import { TasksOffCalendarView } from '../../components/TasksView';
+import { CustomOffCalendarView } from '../../components/CustomView';
 import { resetPrefsCache, updatePrefs } from '../../prefs/prefs';
 
 const mockDbState = vi.hoisted(() => ({
@@ -37,7 +37,7 @@ vi.mock('../../db/db', () => ({
   reorderTasks: vi.fn(async () => undefined),
   completeTask: vi.fn(async () => null),
   uncompleteTask: vi.fn(async () => null),
-  undoCompleteUndatedTask: vi.fn(async () => null),
+  undoCompleteSoonTask: vi.fn(async () => null),
   logTaskCompletion: vi.fn(async () => undefined),
   removeTaskCompletion: vi.fn(async () => undefined),
   moveRecurringOccurrenceOnly: vi.fn(async () => null),
@@ -202,7 +202,7 @@ describe('TaskColumnLayout', () => {
   });
 });
 
-describe('TasksOffCalendarView completed column layout', () => {
+describe('CustomOffCalendarView completed column layout', () => {
   const todayStr = formatDate(new Date());
   const overdueTask = makeTask('1', 'Overdue Task', { dueAt: formatDate(addDays(new Date(), -1)) });
   const soonTask = makeTask('2', 'Soon Task', { dueAt: null });
@@ -213,7 +213,7 @@ describe('TasksOffCalendarView completed column layout', () => {
     showDetails: false,
     collapsedGroups: {},
     onToggleGroup: vi.fn(),
-    onReorderOneTime: vi.fn(),
+    onReorderSoon: vi.fn(),
     onSelect: vi.fn(),
     onComplete: vi.fn(),
     onUncomplete: vi.fn(),
@@ -230,12 +230,12 @@ describe('TasksOffCalendarView completed column layout', () => {
 
   it('two-column mode puts completed split in the left column only and sets grid-rows-[minmax(0,1fr)]', () => {
     const { container, unmount } = mount(
-      <TasksOffCalendarView
+      <CustomOffCalendarView
         {...baseProps}
         layoutMode="two-column"
         overdueTasks={[overdueTask]}
-        periodicTasks={[]}
-        oneTimeTasks={[soonTask]}
+        recurringTasks={[]}
+        soonTasks={[soonTask]}
         completedTasks={[doneTask]}
       />
     );
@@ -259,12 +259,12 @@ describe('TasksOffCalendarView completed column layout', () => {
 
   it('two-column mode omits completed split when there are no completed tasks', () => {
     const { container, unmount } = mount(
-      <TasksOffCalendarView
+      <CustomOffCalendarView
         {...baseProps}
         layoutMode="two-column"
         overdueTasks={[overdueTask]}
-        periodicTasks={[]}
-        oneTimeTasks={[soonTask]}
+        recurringTasks={[]}
+        soonTasks={[soonTask]}
         completedTasks={[]}
       />
     );
@@ -274,12 +274,12 @@ describe('TasksOffCalendarView completed column layout', () => {
 
   it('stacked mode splits primary tasks and completed tasks', () => {
     const { container, unmount } = mount(
-      <TasksOffCalendarView
+      <CustomOffCalendarView
         {...baseProps}
         layoutMode="stacked"
         overdueTasks={[overdueTask]}
-        periodicTasks={[]}
-        oneTimeTasks={[soonTask]}
+        recurringTasks={[]}
+        soonTasks={[soonTask]}
         completedTasks={[doneTask]}
       />
     );
@@ -298,12 +298,12 @@ describe('TasksOffCalendarView completed column layout', () => {
 
   it('stacked mode uses aria-hidden 4.5rem spacer when only completed tasks exist', () => {
     const { container, unmount } = mount(
-      <TasksOffCalendarView
+      <CustomOffCalendarView
         {...baseProps}
         layoutMode="stacked"
         overdueTasks={[]}
-        periodicTasks={[]}
-        oneTimeTasks={[]}
+        recurringTasks={[]}
+        soonTasks={[]}
         completedTasks={[doneTask]}
       />
     );
@@ -418,7 +418,7 @@ describe('App Calendar and Custom views completed column layout', () => {
     });
     mockDbState.tasks = [activeTask, completedTask];
 
-    saveStoredActiveView('tasks');
+    saveStoredActiveView('custom');
     saveStoredCalendarSelectedDate(todayStr, todayStr);
     updatePrefs({ hideCompleted: false, showDated: true, showRecurring: true, showUndated: true });
 
@@ -444,7 +444,7 @@ describe('App Calendar and Custom views completed column layout', () => {
     });
     mockDbState.tasks = [periodicTask];
 
-    saveStoredActiveView('tasks');
+    saveStoredActiveView('custom');
     saveStoredCalendarSelectedDate(todayStr, todayStr);
     updatePrefs({ hideCompleted: false, showDated: true, showRecurring: true, showUndated: true });
 

@@ -286,7 +286,7 @@ export function createAuthHandler(
 }
 
 /** Load and validate required OAuth proxy settings from environment variables. */
-export function loadConfigFromEnv(env: NodeJS.ProcessEnv = process.env): AuthServerConfig {
+function loadConfigFromEnv(env: NodeJS.ProcessEnv = process.env): AuthServerConfig {
   const clientId = (env.TEMPO_GOOGLE_CLIENT_ID || env.VITE_GOOGLE_CLIENT_ID || '').trim();
   if (!clientId) {
     throw new Error('TEMPO_GOOGLE_CLIENT_ID (or VITE_GOOGLE_CLIENT_ID) is required');

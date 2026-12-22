@@ -86,7 +86,7 @@ export function RepeatChoiceMenu({
           <div className="flex flex-col min-w-0">
             <span className="text-[16px] font-semibold leading-tight">Approximately</span>
             <span className="text-[12px] text-secondary leading-tight mt-0.5">
-              Tasks · min–max window
+              Recurring · min–max window
             </span>
           </div>
           {active === 'after_completion' && (
@@ -103,7 +103,7 @@ export function RepeatChoiceMenu({
           <div className="flex flex-col min-w-0">
             <span className="text-[16px] font-semibold leading-tight">Time of year</span>
             <span className="text-[12px] text-secondary leading-tight mt-0.5">
-              Tasks · dates or season
+              Recurring · dates or season
             </span>
           </div>
           {active === 'annual_window' && (

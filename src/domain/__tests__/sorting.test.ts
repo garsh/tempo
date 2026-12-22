@@ -4,7 +4,7 @@ import {
   computeTopSortOrder,
   sortRecurringByDueProximity,
   sortTasksForDailyView,
-  sortUndatedOneTimeTasks,
+  sortManuallyOrderedTasks,
   type RecurringSortEntry,
 } from '../sorting';
 import {
@@ -136,7 +136,7 @@ describe('computeTopSortOrder', () => {
       'old-ordered',
       'old-unordered',
     ]);
-    expect(sortUndatedOneTimeTasks(all).map((t) => t.id)).toEqual([
+    expect(sortManuallyOrderedTasks(all).map((t) => t.id)).toEqual([
       'new-2',
       'new-1',
       'old-ordered',

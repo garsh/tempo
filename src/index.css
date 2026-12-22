@@ -143,15 +143,8 @@
   --color-menu: var(--menu);
   --color-menu-divider: var(--menu-divider);
   --color-chevron: var(--chevron);
-  --color-icon-green: var(--icon-green);
   --color-icon-amber: var(--icon-amber);
   --color-scrim: var(--scrim);
-  --color-progress-track: var(--progress-track);
-  --color-progress-muted: var(--progress-muted);
-  --color-progress-green: var(--progress-green);
-  --color-progress-amber: var(--progress-amber);
-  --color-progress-orange: var(--progress-orange);
-  --color-progress-overdue: var(--progress-overdue);
 }
 
 @layer base {
@@ -394,27 +387,6 @@ dialog::backdrop {
   .kbd-key-active::after {
     border-color: var(--kbd-active-top-border);
     background: linear-gradient(to bottom, var(--kbd-active-bg-top), var(--kbd-active-bg-bottom));
-  }
-
-  .kbd-key-accent {
-    color: #ffffff;
-  }
-
-  .kbd-key-accent::before {
-    border-color: rgb(255 255 255 / 0.34);
-    background: linear-gradient(
-      to bottom,
-      rgb(255 255 255 / 0.14) 0%,
-      rgb(25 45 120 / 0.28) 60%,
-      rgb(18 35 100 / 0.46) 100%
-    );
-    box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
-  }
-
-  .kbd-key-accent::after {
-    border-color: rgb(255 255 255 / 0.4);
-    background: linear-gradient(to bottom, rgb(255 255 255 / 0.3), rgb(255 255 255 / 0.16));
-    box-shadow: 0 1px 0 rgb(15 28 85 / 0.35);
   }
 }
 

@@ -156,7 +156,7 @@ export function RecurringTasksView({
       if (effectiveFilter === 'snoozed') return snoozedIds.has(entry.raw.id);
       if (effectiveFilter === 'due') {
         if (entry.kind === 'window') {
-          return entry.progress.visibleInTasks;
+          return entry.progress.visibleInCustom;
         }
         return !snoozedIds.has(entry.raw.id) && entry.nextDate != null && entry.nextDate <= todayKey;
       }

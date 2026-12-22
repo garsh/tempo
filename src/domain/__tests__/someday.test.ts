@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { Task } from '../../types/task';
-import { isSomedayTask, isUndatedOneTime } from '../recurrence';
+import { isSomedayTask, isSoonTask } from '../recurrence';
 import { buildDiagnosticsSummary } from '../diagnostics';
 import { compactSyncData, parseSyncPayload } from '../syncPayload';
 import { mergeTasks } from '../merge';
@@ -28,7 +28,7 @@ function makeTask(overrides: Partial<Task> = {}): Task {
 }
 
 describe('Someday domain logic', () => {
-  describe('isSomedayTask & isUndatedOneTime', () => {
+  describe('isSomedayTask & isSoonTask', () => {
     it('classifies Someday, Soon, Dated, and Recurring mutually exclusively', () => {
       const someday = makeTask({ someday: true, dueAt: null, recurrence: null });
       const soon = makeTask({ someday: false, dueAt: null, recurrence: null });
@@ -50,14 +50,14 @@ describe('Someday domain logic', () => {
       });
 
       expect(isSomedayTask(someday)).toBe(true);
-      expect(isUndatedOneTime(someday)).toBe(false);
+      expect(isSoonTask(someday)).toBe(false);
 
       expect(isSomedayTask(soon)).toBe(false);
-      expect(isUndatedOneTime(soon)).toBe(true);
+      expect(isSoonTask(soon)).toBe(true);
 
       for (const nonSomeday of [dated, fixed, approx, annual]) {
         expect(isSomedayTask(nonSomeday)).toBe(false);
-        expect(isUndatedOneTime(nonSomeday)).toBe(false);
+        expect(isSoonTask(nonSomeday)).toBe(false);
       }
     });
 
@@ -284,11 +284,11 @@ describe('Someday domain logic', () => {
         },
       };
 
-      expect(readStoredActiveView(storage)).toBe('tasks');
+      expect(readStoredActiveView(storage)).toBe('custom');
       storage.setItem(ACTIVE_VIEW_STORAGE_KEY, 'calendar');
-      expect(readStoredActiveView(storage)).toBe('tasks');
+      expect(readStoredActiveView(storage)).toBe('custom');
 
-      for (const view of ['tasks', 'calendar', 'soon', 'someday', 'recurring'] as const) {
+      for (const view of ['custom', 'calendar', 'soon', 'someday', 'recurring'] as const) {
         saveStoredActiveView(view, storage);
         expect(readStoredActiveView(storage)).toBe(view);
       }
@@ -324,7 +324,7 @@ describe('Someday domain logic', () => {
 
       expect(
         resolveNewTaskDefaults({
-          activeView: 'tasks',
+          activeView: 'custom',
           showDated: true,
           showUndated: false,
           newTaskDefaultDate: 'undated',
@@ -334,7 +334,7 @@ describe('Someday domain logic', () => {
 
       expect(
         resolveNewTaskDefaults({
-          activeView: 'tasks',
+          activeView: 'custom',
           showDated: true,
           showUndated: true,
           newTaskDefaultDate: 'undated',

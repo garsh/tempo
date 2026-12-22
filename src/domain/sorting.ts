@@ -128,7 +128,7 @@ export function computeBottomSortOrder(
  * Sort undated one-time tasks by user-defined `sortOrder` (ordered precede unordered),
  * then creation order (oldest first), then title A–Z.
  */
-export function sortUndatedOneTimeTasks(tasks: Task[]): Task[] {
+export function sortManuallyOrderedTasks(tasks: Task[]): Task[] {
   return [...tasks].sort((a, b) => {
     const orderDiff = compareManualOrder(a, b);
     if (orderDiff !== 0) return orderDiff;

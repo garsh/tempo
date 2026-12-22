@@ -46,7 +46,6 @@ function computeDueDatesBruteForce(tasks: Task[], gridDateStrs: string[]): Set<s
 
 /**
  * Projected occurrence generator caching occurrence sets per task.
- * Models the Phase 4 optimization.
  */
 function computeDueDatesCached(tasks: Task[], gridDateStrs: string[]): Set<string> {
   const result = new Set<string>();

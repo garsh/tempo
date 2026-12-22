@@ -10,7 +10,7 @@ import {
   taskOccursOnDate,
 } from '../recurrence';
 import { completedTasksOnDate, tasksDueOnDate } from '../calendar';
-import { sortUndatedOneTimeTasks, sortWindowTasks } from '../sorting';
+import { sortManuallyOrderedTasks, sortWindowTasks } from '../sorting';
 import { searchTasks } from '../search';
 import { parseSyncPayload } from '../syncPayload';
 import { findMidpointReorderUpdate } from '../../db/db';
@@ -63,7 +63,7 @@ describe('Approximate Window Periodic & Undated One-Time Domain Logic', () => {
       const progress = getWindowProgress(task, new Date(2026, 4, 20, 12, 0));
       expect(progress).not.toBeNull();
       expect(progress!.stage).toBe('not_done_yet');
-      expect(progress!.visibleInTasks).toBe(true);
+      expect(progress!.visibleInCustom).toBe(true);
       expect(progress!.ringFill).toBe(1);
       expect(progress!.lastDoneMs).toBeNull();
       expect(progress!.detailLabel).toBe('Not done yet · every 3–5 days');
@@ -74,13 +74,13 @@ describe('Approximate Window Periodic & Undated One-Time Domain Logic', () => {
       const task = makeWindowTask('w-2', 'Wash sheets', rule, [lastDone]);
       const day0 = getWindowProgress(task, new Date(2026, 4, 18, 20, 0))!;
       expect(day0.stage).toBe('before_min');
-      expect(day0.visibleInTasks).toBe(false);
+      expect(day0.visibleInCustom).toBe(false);
       expect(day0.doneToday).toBe(true);
       expect(day0.ringFill).toBe(0);
 
       const day2 = getWindowProgress(task, new Date(2026, 4, 20, 10, 0))!;
       expect(day2.stage).toBe('before_min');
-      expect(day2.visibleInTasks).toBe(false);
+      expect(day2.visibleInCustom).toBe(false);
       expect(day2.ringFill).toBeCloseTo(2 / 3, 4);
     });
 
@@ -90,7 +90,7 @@ describe('Approximate Window Periodic & Undated One-Time Domain Logic', () => {
 
       const onMin = getWindowProgress(task, new Date(2026, 4, 13, 12, 0))!;
       expect(onMin.stage).toBe('in_window');
-      expect(onMin.visibleInTasks).toBe(true);
+      expect(onMin.visibleInCustom).toBe(true);
       expect(onMin.ringFill).toBe(0.08);
       expect(onMin.sortScore).toBe(0);
 
@@ -106,7 +106,7 @@ describe('Approximate Window Periodic & Undated One-Time Domain Logic', () => {
 
       const atMax = getWindowProgress(task, new Date(2026, 4, 15, 12, 0))!;
       expect(atMax.stage).toBe('at_or_past_max');
-      expect(atMax.visibleInTasks).toBe(true);
+      expect(atMax.visibleInCustom).toBe(true);
       expect(atMax.ringFill).toBe(1);
       expect(atMax.overdueIntensity).toBe(0);
 
@@ -127,11 +127,11 @@ describe('Approximate Window Periodic & Undated One-Time Domain Logic', () => {
       );
       const day13 = getWindowProgress(tight, new Date(2026, 4, 14, 12, 0))!;
       expect(day13.stage).toBe('before_min');
-      expect(day13.visibleInTasks).toBe(false);
+      expect(day13.visibleInCustom).toBe(false);
 
       const day14 = getWindowProgress(tight, new Date(2026, 4, 15, 12, 0))!;
       expect(day14.stage).toBe('at_or_past_max');
-      expect(day14.visibleInTasks).toBe(true);
+      expect(day14.visibleInCustom).toBe(true);
       expect(day14.ringFill).toBe(1);
 
       const legacy = makeWindowTask(
@@ -402,13 +402,13 @@ describe('Approximate Window Periodic & Undated One-Time Domain Logic', () => {
       expect(sorted.map((t) => t.id)).toEqual(['t-over', 't-never', 't-win', 't-before']);
     });
 
-    it('sortUndatedOneTimeTasks respects sortOrder ascending and falls back to createdAt with nulls last', () => {
+    it('sortManuallyOrderedTasks respects sortOrder ascending and falls back to createdAt with nulls last', () => {
       const u1 = makeUndatedOneTime('u1', 'Third unordered', { createdAt: 300 });
       const u2 = makeUndatedOneTime('u2', 'Second ordered', { sortOrder: 2000, createdAt: 50 });
       const u3 = makeUndatedOneTime('u3', 'First ordered', { sortOrder: 1000, createdAt: 500 });
       const u4 = makeUndatedOneTime('u4', 'First unordered', { createdAt: 100 });
 
-      const sorted = sortUndatedOneTimeTasks([u1, u2, u3, u4]);
+      const sorted = sortManuallyOrderedTasks([u1, u2, u3, u4]);
       expect(sorted.map((t) => t.id)).toEqual(['u3', 'u2', 'u4', 'u1']);
     });
 
@@ -583,7 +583,7 @@ describe('first open date for approximate tasks', () => {
     const may20 = new Date(2026, 4, 20, 12, 0);
     const before = getWindowProgress(task, may20)!;
     expect(before.stage).toBe('before_min');
-    expect(before.visibleInTasks).toBe(false);
+    expect(before.visibleInCustom).toBe(false);
     expect(before.ringFill).toBe(0);
     expect(before.daysUntilOpen).toBe(12);
     expect(before.nextOpenDateStr).toBe('2026-06-01');
@@ -595,7 +595,7 @@ describe('first open date for approximate tasks', () => {
     const june1 = new Date(2026, 5, 1, 12, 0);
     const opened = getWindowProgress(task, june1)!;
     expect(opened.stage).toBe('in_window');
-    expect(opened.visibleInTasks).toBe(true);
+    expect(opened.visibleInCustom).toBe(true);
     expect(opened.daysUntilOpen).toBe(0);
     expect(opened.daysUntilMax).toBe(92);
     expect(opened.ringFill).toBe(0.08);
@@ -651,7 +651,7 @@ describe('first open date for approximate tasks', () => {
     expect(progress.stage).toBe('before_min');
     expect(progress.lastDoneMs).toBe(doneOnJune20);
     expect(progress.nextOpenDateStr).toBeNull();
-    expect(progress.visibleInTasks).toBe(false);
+    expect(progress.visibleInCustom).toBe(false);
   });
 
   it('stops when the end date has passed, even if the first open day is later', () => {

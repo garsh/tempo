@@ -1,4 +1,4 @@
-export const TASK_SCROLL_CONTAINER_ATTR = 'data-task-scroll-container';
+const TASK_SCROLL_CONTAINER_ATTR = 'data-task-scroll-container';
 
 /**
  * Locate the rendered task row element matching `taskId`.
@@ -24,7 +24,7 @@ export function findTaskElementById(
  * Find the nearest scrollable task list container for `taskEl`, preferring
  * explicitly marked task scroll containers and falling back to overflow-y ancestors.
  */
-export function findTaskScrollContainer(el: HTMLElement): HTMLElement | null {
+function findTaskScrollContainer(el: HTMLElement): HTMLElement | null {
   const marked = el.closest<HTMLElement>(`[${TASK_SCROLL_CONTAINER_ATTR}="true"]`);
   if (marked) return marked;
 
@@ -42,7 +42,7 @@ export function findTaskScrollContainer(el: HTMLElement): HTMLElement | null {
 /**
  * Check whether the user has requested reduced motion.
  */
-export function prefersReducedMotion(): boolean {
+function prefersReducedMotion(): boolean {
   return (
     typeof window !== 'undefined' &&
     typeof window.matchMedia === 'function' &&

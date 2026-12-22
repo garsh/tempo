@@ -19,9 +19,9 @@ export const SYNC_VERSION = 6;
 /** Refuse backup bodies larger than this before they are parsed. */
 export const MAX_SYNC_BYTES = 50 * 1024 * 1024;
 export const MAX_SYNC_RECORDS = 100_000;
-export const MAX_ID_LENGTH = 128;
-export const MAX_TITLE_LENGTH = 2_000;
-export const MAX_NOTES_LENGTH = 10_000;
+const MAX_ID_LENGTH = 128;
+const MAX_TITLE_LENGTH = 2_000;
+const MAX_NOTES_LENGTH = 10_000;
 export const MAX_HISTORY = 36_500;
 /**
  * Entries inspected in one oversized completionHistory (the two ends of the array).
@@ -30,10 +30,10 @@ export const MAX_HISTORY = 36_500;
 const MAX_HISTORY_SCAN = 50_000;
 const MAX_SCHEDULE_SCAN = 20_000;
 export const MAX_SCHEDULE_HISTORY = 10_000;
-export const MIN_VALID_YEAR = 1900;
-export const MAX_VALID_YEAR = 2199;
-export const MIN_EPOCH_MS = Date.UTC(MIN_VALID_YEAR, 0, 1);
-export const MAX_EPOCH_MS = Date.UTC(MAX_VALID_YEAR + 1, 0, 1) - 1;
+const MIN_VALID_YEAR = 1900;
+const MAX_VALID_YEAR = 2199;
+const MIN_EPOCH_MS = Date.UTC(MIN_VALID_YEAR, 0, 1);
+const MAX_EPOCH_MS = Date.UTC(MAX_VALID_YEAR + 1, 0, 1) - 1;
 const DATE_ONLY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const DATE_TIME_RE =
   /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})?$/;

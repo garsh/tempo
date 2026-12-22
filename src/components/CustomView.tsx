@@ -18,8 +18,8 @@ export interface TaskCardActionCallbacks {
   onRequestDelete?: (task: Task) => void;
 }
 
-export interface PeriodicTasksSectionProps extends TaskCardActionCallbacks {
-  periodicTasks: Task[];
+export interface RecurringTasksSectionProps extends TaskCardActionCallbacks {
+  recurringTasks: Task[];
   showDetails: boolean;
   collapsed: boolean;
   surfaceClassName?: string;
@@ -27,27 +27,27 @@ export interface PeriodicTasksSectionProps extends TaskCardActionCallbacks {
 }
 
 export interface SoonTasksSectionProps extends TaskCardActionCallbacks {
-  oneTimeTasks: Task[];
+  soonTasks: Task[];
   showDetails: boolean;
   collapsed: boolean;
   surfaceClassName?: string;
   onToggle: () => void;
-  onReorderOneTime: (orderedIds: string[]) => void;
+  onReorderSoon: (orderedIds: string[]) => void;
   onDragActiveChange?: (active: boolean) => void;
 }
 
 export interface SoonViewProps extends TaskCardActionCallbacks {
-  oneTimeTasks: Task[];
+  soonTasks: Task[];
   showDetails: boolean;
   centered?: boolean;
-  onReorderOneTime: (orderedIds: string[]) => void;
+  onReorderSoon: (orderedIds: string[]) => void;
   onDragActiveChange?: (active: boolean) => void;
 }
 
-export interface TasksOffCalendarViewProps extends TaskCardActionCallbacks {
+export interface CustomOffCalendarViewProps extends TaskCardActionCallbacks {
   overdueTasks: Task[];
-  periodicTasks: Task[];
-  oneTimeTasks: Task[];
+  recurringTasks: Task[];
+  soonTasks: Task[];
   completedTasks: Task[];
   todayDateStr: string;
   showDetails: boolean;
@@ -55,12 +55,12 @@ export interface TasksOffCalendarViewProps extends TaskCardActionCallbacks {
   layoutMode?: 'stacked' | 'two-column';
   surfaceClassName?: string;
   onToggleGroup: (id: string) => void;
-  onReorderOneTime: (orderedIds: string[]) => void;
+  onReorderSoon: (orderedIds: string[]) => void;
   onDragActiveChange?: (active: boolean) => void;
 }
 
-function renderPeriodicTasks({
-  periodicTasks,
+function renderRecurringTasks({
+  recurringTasks,
   selectedTaskId = null,
   showDetails,
   onSelect,
@@ -72,8 +72,8 @@ function renderPeriodicTasks({
   onRequestSnooze,
   onRequestDelete,
 }: Pick<
-  PeriodicTasksSectionProps,
-  | 'periodicTasks'
+  RecurringTasksSectionProps,
+  | 'recurringTasks'
   | 'selectedTaskId'
   | 'showDetails'
   | 'onSelect'
@@ -85,7 +85,7 @@ function renderPeriodicTasks({
   | 'onRequestSnooze'
   | 'onRequestDelete'
 >) {
-  return periodicTasks.map((t) => (
+  return recurringTasks.map((t) => (
     <TaskCard
       key={t.id}
       task={t}
@@ -103,12 +103,12 @@ function renderPeriodicTasks({
   ));
 }
 
-function renderOneTimeTasks({
-  oneTimeTasks,
+function renderSoonTasks({
+  soonTasks,
   selectedTaskId = null,
   showDetails,
   onDragActiveChange,
-  onReorderOneTime,
+  onReorderSoon,
   onSelect,
   onComplete,
   onUncomplete,
@@ -118,11 +118,11 @@ function renderOneTimeTasks({
   onRequestDelete,
 }: Pick<
   SoonTasksSectionProps,
-  | 'oneTimeTasks'
+  | 'soonTasks'
   | 'selectedTaskId'
   | 'showDetails'
   | 'onDragActiveChange'
-  | 'onReorderOneTime'
+  | 'onReorderSoon'
   | 'onSelect'
   | 'onComplete'
   | 'onUncomplete'
@@ -133,10 +133,10 @@ function renderOneTimeTasks({
 >) {
   return (
     <ReorderableTaskList
-      tasks={oneTimeTasks}
+      tasks={soonTasks}
       enabled={true}
       onDragActiveChange={onDragActiveChange}
-      onReorder={onReorderOneTime}
+      onReorder={onReorderSoon}
       renderRow={(t, dragProps) => (
         <TaskCard
           key={t.id}
@@ -198,9 +198,9 @@ function renderDateAnchoredRows({
   ));
 }
 
-/** Collapsible Recurring (open due-window) section used inside the Tasks view. */
-export function PeriodicTasksSection({
-  periodicTasks,
+/** Collapsible Recurring (open due-window) section used inside the Custom view. */
+export function RecurringTasksSection({
+  recurringTasks,
   showDetails,
   collapsed,
   selectedTaskId = null,
@@ -214,8 +214,8 @@ export function PeriodicTasksSection({
   onRequestLogDate,
   onRequestSnooze,
   onRequestDelete,
-}: PeriodicTasksSectionProps) {
-  if (periodicTasks.length === 0) return null;
+}: RecurringTasksSectionProps) {
+  if (recurringTasks.length === 0) return null;
   return (
     <section aria-label="Recurring">
       <TaskGroupHeader
@@ -226,8 +226,8 @@ export function PeriodicTasksSection({
         bgClassName={surfaceClassName}
       />
       {!collapsed &&
-        renderPeriodicTasks({
-          periodicTasks,
+        renderRecurringTasks({
+          recurringTasks,
           selectedTaskId,
           showDetails,
           onSelect,
@@ -243,15 +243,15 @@ export function PeriodicTasksSection({
   );
 }
 
-/** Collapsible Soon (undated one-time) section used inside the Tasks view. */
+/** Collapsible Soon (undated one-time) section used inside the Custom view. */
 export function SoonTasksSection({
-  oneTimeTasks,
+  soonTasks,
   showDetails,
   collapsed,
   selectedTaskId = null,
   surfaceClassName,
   onToggle,
-  onReorderOneTime,
+  onReorderSoon,
   onDragActiveChange,
   onSelect,
   onComplete,
@@ -261,7 +261,7 @@ export function SoonTasksSection({
   onRequestChangeDate,
   onRequestDelete,
 }: SoonTasksSectionProps) {
-  if (oneTimeTasks.length === 0) return null;
+  if (soonTasks.length === 0) return null;
   return (
     <section aria-label="Soon">
       <TaskGroupHeader
@@ -272,12 +272,12 @@ export function SoonTasksSection({
         bgClassName={surfaceClassName}
       />
       {!collapsed &&
-        renderOneTimeTasks({
-          oneTimeTasks,
+        renderSoonTasks({
+          soonTasks,
           selectedTaskId,
           showDetails,
           onDragActiveChange,
-          onReorderOneTime,
+          onReorderSoon,
           onSelect,
           onComplete,
           onUncomplete,
@@ -294,11 +294,11 @@ export function SoonTasksSection({
  * Pure Soon list: flat, drag-reorderable undated one-time tasks with no section sub-headers.
  */
 export function SoonView({
-  oneTimeTasks,
+  soonTasks,
   showDetails,
   centered = true,
   selectedTaskId = null,
-  onReorderOneTime,
+  onReorderSoon,
   onDragActiveChange,
   onSelect,
   onComplete,
@@ -314,16 +314,16 @@ export function SoonView({
       className="flex-1 overflow-y-auto overscroll-y-contain scroll-stable min-h-0 px-3 sm:px-5 pt-2 pb-20"
       data-testid="soon-view"
     >
-      {oneTimeTasks.length === 0 ? (
+      {soonTasks.length === 0 ? (
         <p className="text-sm text-muted px-4 py-12 text-center">No soon tasks</p>
       ) : (
         <div className={centered ? 'max-w-3xl mx-auto w-full' : undefined}>
-          {renderOneTimeTasks({
-            oneTimeTasks,
+          {renderSoonTasks({
+            soonTasks,
             selectedTaskId,
             showDetails,
             onDragActiveChange,
-            onReorderOneTime,
+            onReorderSoon,
             onSelect,
             onComplete,
             onUncomplete,
@@ -339,13 +339,13 @@ export function SoonView({
 }
 
 /**
- * Tasks view layout when Calendar (showDated) is toggled OFF.
+ * Custom view layout when Calendar (showDated) is toggled OFF.
  * Displays enabled sections among Overdue, Recurring, Soon, and Completed (today).
  */
-export function TasksOffCalendarView({
+export function CustomOffCalendarView({
   overdueTasks,
-  periodicTasks,
-  oneTimeTasks,
+  recurringTasks,
+  soonTasks,
   completedTasks,
   todayDateStr,
   showDetails,
@@ -354,7 +354,7 @@ export function TasksOffCalendarView({
   selectedTaskId = null,
   surfaceClassName,
   onToggleGroup,
-  onReorderOneTime,
+  onReorderSoon,
   onDragActiveChange,
   onSelect,
   onComplete,
@@ -366,11 +366,11 @@ export function TasksOffCalendarView({
   onRequestSnooze,
   onRequestSkipOccurrence,
   onRequestDelete,
-}: TasksOffCalendarViewProps) {
+}: CustomOffCalendarViewProps) {
   const hasTimedSections =
-    overdueTasks.length > 0 || periodicTasks.length > 0 || completedTasks.length > 0;
-  const isEmpty = !hasTimedSections && oneTimeTasks.length === 0;
-  const useTwoColumns = layoutMode === 'two-column' && hasTimedSections && oneTimeTasks.length > 0;
+    overdueTasks.length > 0 || recurringTasks.length > 0 || completedTasks.length > 0;
+  const isEmpty = !hasTimedSections && soonTasks.length === 0;
+  const useTwoColumns = layoutMode === 'two-column' && hasTimedSections && soonTasks.length > 0;
 
   const cardCallbacks: TaskCardActionCallbacks = {
     selectedTaskId,
@@ -426,9 +426,9 @@ export function TasksOffCalendarView({
       </section>
     ) : null;
 
-  const periodicSection = (
-    <PeriodicTasksSection
-      periodicTasks={periodicTasks}
+  const recurringSection = (
+    <RecurringTasksSection
+      recurringTasks={recurringTasks}
       showDetails={showDetails}
       collapsed={!!collapsedGroups['cal-undated-periodic']}
       surfaceClassName={surfaceClassName}
@@ -439,12 +439,12 @@ export function TasksOffCalendarView({
 
   const soonSection = (
     <SoonTasksSection
-      oneTimeTasks={oneTimeTasks}
+      soonTasks={soonTasks}
       showDetails={showDetails}
       collapsed={!!collapsedGroups['cal-undated-onetime']}
       surfaceClassName={surfaceClassName}
       onToggle={() => onToggleGroup('cal-undated-onetime')}
-      onReorderOneTime={onReorderOneTime}
+      onReorderSoon={onReorderSoon}
       onDragActiveChange={onDragActiveChange}
       {...cardCallbacks}
     />
@@ -462,11 +462,11 @@ export function TasksOffCalendarView({
           className="min-h-0 overflow-y-auto overscroll-y-contain scroll-stable px-3 sm:px-4 pt-2 pb-20"
         >
           <TaskColumnLayout
-            hasPrimaryContent={overdueTasks.length > 0 || periodicTasks.length > 0}
+            hasPrimaryContent={overdueTasks.length > 0 || recurringTasks.length > 0}
             completed={renderCompletedSection()}
           >
             {renderOverdueSection()}
-            {periodicSection}
+            {recurringSection}
           </TaskColumnLayout>
         </div>
 
@@ -493,12 +493,12 @@ export function TasksOffCalendarView({
         <TaskColumnLayout
           className={layoutMode === 'two-column' ? 'max-w-3xl mx-auto w-full' : undefined}
           hasPrimaryContent={
-            overdueTasks.length > 0 || periodicTasks.length > 0 || oneTimeTasks.length > 0
+            overdueTasks.length > 0 || recurringTasks.length > 0 || soonTasks.length > 0
           }
           completed={renderCompletedSection()}
         >
           {renderOverdueSection()}
-          {periodicSection}
+          {recurringSection}
           {soonSection}
         </TaskColumnLayout>
       )}

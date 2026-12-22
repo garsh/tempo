@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react';
-import { ArrowLeft, ChevronDown, ChevronRight } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronRight, RefreshCw } from 'lucide-react';
 import { sanitizePhotoUrl, type GoogleAccount } from '../../sync/googleAccount';
 
 export function Avatar({ account, size }: { account: GoogleAccount | null; size: number }) {
@@ -149,6 +149,19 @@ export function SelectRow<T extends string>({
           aria-hidden="true"
         />
       </div>
+    </div>
+  );
+}
+
+export function BusyStatusBanner({ busyLabel }: { busyLabel: string | null }) {
+  if (!busyLabel) return null;
+  return (
+    <div
+      role="status"
+      className="mx-4 mb-4 p-3 rounded-xl flex items-center gap-2.5 text-[13px] bg-accent/10 text-accent"
+    >
+      <RefreshCw className="w-4 h-4 shrink-0 animate-spin" />
+      <span className="flex-1">{busyLabel}</span>
     </div>
   );
 }

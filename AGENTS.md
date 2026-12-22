@@ -1,16 +1,17 @@
 # Tempo: Agent Guidelines & Instructions
 
 ## Project Overview
-Tempo is a personal, local-first, zero-backend Progressive Web App (PWA) for managing dated tasks, undated tasks, and recurring/periodic routines (chores, habits, maintenance).
+Tempo is a personal, local-first, zero-backend Progressive Web App (PWA) for managing dated tasks, Soon (undated one-time) tasks, Someday (uncommitted) tasks, and recurring routines (chores, habits, maintenance).
 It syncs data to the user's private Google Drive hidden application folder (`drive.appdata`).
 
 ## Expected Usage Patterns & UX Principles
 Keep these real-world usage patterns in mind when proposing UI, navigation, or feature changes:
-- **Daily primary workspace (`Tasks` — Calendar + Undated)**: Used almost exclusively every day. Prioritize vertical space and low header clutter (especially on mobile portrait and compact landscape), and avoid dedicating permanent chrome (such as a bottom tab bar) to infrequently visited views.
-- **Flexible `Tasks` visibility**: Users want independent view options to show or hide dated calendar tasks and undated tasks (both visible by default).
+- **Primary workspace views (`Calendar`, `Soon`, `Someday`, `Recurring`, `Custom`)**:
+  - `Calendar` and `Custom` are daily workspaces; prioritize vertical space and low header clutter (especially on mobile portrait and compact landscape), and avoid dedicating permanent chrome (such as a bottom tab bar) to infrequently visited views.
+  - `Custom` combines calendar tasks, recurring routines, and `Soon` tasks with independent view toggles (all visible by default).
+  - `Soon` holds committed undated one-time tasks; `Someday` holds uncommitted / far-future tasks.
 - **Infrequent secondary destinations**:
-  - `Recurring` is a real destination for reviewing active recurring schedules (e.g., checking whether a routine is already configured), but is only visited occasionally (~once per month).
-  - **Future extensibility**: A separate "Long-Term Planning" view (for uncommitted / someday-maybe tasks, distinct from committed undated tasks) is under consideration for later. Navigation and screen organization should accommodate additional occasional views cleanly without redesign.
+  - `Recurring` (for reviewing active recurring schedules) and `Someday` (for parking far-off ideas) are visited less frequently than daily planning. Keep navigation and screen organization uncluttered and extensible for additional occasional views.
 - **Rare, transitory utilities (`Search`)**: Search is seldom used and purely transitory (find a task, act on it or jump to its date, then return). Avoid giving it dedicated mobile header space; keep it tucked in a menu/drawer (with `/` shortcut on desktop).
 - **Personal scope**: Single-user personal task manager (no collaboration/backend); organizational lists and folders are intentionally out of scope.
 

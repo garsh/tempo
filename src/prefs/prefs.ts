@@ -20,19 +20,19 @@ export interface Prefs {
   hemisphere: Hemisphere;
   /** Where newly created tasks are inserted in manually orderable lists. */
   newTaskPosition: NewTaskPosition;
-  /** Default date for newly created tasks when both dated and undated tasks are visible. */
+  /** Default date for newly created tasks when both Calendar and Soon tasks are visible. */
   newTaskDefaultDate: NewTaskDefaultDate;
   /** Task rows show a notes preview line. */
   showDetails: boolean;
-  /** Tasks and Calendar views hide the trailing Completed group. */
+  /** Custom and Calendar views hide the trailing Completed group. */
   hideCompleted: boolean;
-  /** Tasks and Calendar views show overdue tasks. */
+  /** Custom and Calendar views show overdue tasks. */
   showOverdue: boolean;
-  /** Tasks view shows the dated calendar grid and dated task sections. */
+  /** Custom view shows the dated calendar grid and dated task sections. */
   showDated: boolean;
-  /** Tasks view shows due-window recurring routines. */
+  /** Custom view shows due-window recurring routines. */
   showRecurring: boolean;
-  /** Tasks view shows undated one-time (Soon) tasks. */
+  /** Custom view shows Soon (undated one-time) tasks. */
   showUndated: boolean;
 }
 
