@@ -348,8 +348,10 @@ describe('Tasks and Calendar visibility toggles & inline sections', () => {
       const btn = findGroupHeader(view.container, headerLabel);
       expect(btn).not.toBeNull();
       expect(btn!.getAttribute('aria-expanded')).toBe('true');
+      expect(btn!.querySelector('[data-testid="task-group-count"]')).toBeNull();
       act(() => btn!.click());
       expect(btn!.getAttribute('aria-expanded')).toBe('false');
+      expect(btn!.querySelector('[data-testid="task-group-count"]')?.textContent).toBe('1');
       expect(view.container.textContent).not.toContain(taskTitle);
     }
 

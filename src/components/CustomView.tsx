@@ -220,6 +220,7 @@ export function RecurringTasksSection({
     <section aria-label="Recurring">
       <TaskGroupHeader
         label="Recurring"
+        count={recurringTasks.length}
         collapsed={collapsed}
         onToggle={onToggle}
         sticky={false}
@@ -266,6 +267,7 @@ export function SoonTasksSection({
     <section aria-label="Soon">
       <TaskGroupHeader
         label="Soon"
+        count={soonTasks.length}
         collapsed={collapsed}
         onToggle={onToggle}
         sticky={false}
@@ -391,6 +393,7 @@ export function CustomOffCalendarView({
       <section aria-label="Overdue">
         <TaskGroupHeader
           label="Overdue"
+          count={overdueTasks.length}
           tone="overdue"
           collapsed={!!collapsedGroups['cal-overdue']}
           onToggle={() => onToggleGroup('cal-overdue')}
@@ -411,6 +414,7 @@ export function CustomOffCalendarView({
       <section aria-label="Completed">
         <TaskGroupHeader
           label="Completed"
+          count={completedTasks.length}
           collapsed={!!collapsedGroups['cal-completed']}
           onToggle={() => onToggleGroup('cal-completed')}
           sticky={false}

@@ -839,6 +839,7 @@ export function App() {
         <div className={hasInlineSoon || hasRecurring ? 'pt-2 border-t border-line/80' : undefined}>
           <TaskGroupHeader
             label="Completed"
+            count={calCompletedTasks.length}
             collapsed={!!collapsedGroups['cal-completed']}
             onToggle={() => toggleGroup('cal-completed')}
             sticky={false}
@@ -858,6 +859,7 @@ export function App() {
           <div>
             <TaskGroupHeader
               label="Overdue"
+              count={overdueList.length}
               tone="overdue"
               collapsed={!!collapsedGroups['cal-overdue']}
               onToggle={() => toggleGroup('cal-overdue')}
@@ -870,6 +872,7 @@ export function App() {
           <div>
             <TaskGroupHeader
               label={formatCalendarDayHeading(selectedDate)}
+              count={displayedTasks.length}
               collapsed={!!collapsedGroups['cal-day']}
               onToggle={() => toggleGroup('cal-day')}
               sticky={false}

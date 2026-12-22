@@ -353,6 +353,7 @@ export function TaskSearchView({
                     <div>
                       <TaskGroupHeader
                         label="Completed"
+                        count={results.completed.length}
                         collapsed={completedCollapsed}
                         onToggle={() => setCompletedCollapsed((prev) => !prev)}
                         sticky={false}
