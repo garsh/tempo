@@ -2,8 +2,8 @@
 import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CalendarMonthView } from '../CalendarMonthView';
-import { formatDate } from '../../domain/recurrence';
+import { CalendarMonthView } from '../calendar/CalendarMonthView';
+import { formatDate } from '../../domain/dateUtils';
 import { type Task } from '../../types/task';
 
 function mount(ui: ReactElement) {

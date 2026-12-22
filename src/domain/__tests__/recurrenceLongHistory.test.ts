@@ -1,11 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { completedTasksOnDate, tasksDueOnDate } from '../calendar';
-import {
-  completionTimestampForDate,
-  getCompletedDateSet,
-  getNextUncompletedOccurrenceDate,
-  taskOccursOnDate,
-} from '../recurrence';
+import { completionTimestampForDate } from '../dateUtils';
+import { getNextUncompletedOccurrenceDate, taskOccursOnDate } from '../fixedRecurrence';
+import { getCompletedDateSet } from '../taskPredicates';
 import type { Task } from '../../types/task';
 
 /** Local calendar dates every `step` days, independent of the recurrence engine. */

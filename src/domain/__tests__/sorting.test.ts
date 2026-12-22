@@ -7,12 +7,8 @@ import {
   sortManuallyOrderedTasks,
   type RecurringSortEntry,
 } from '../sorting';
-import {
-  formatRecurrenceLabel,
-  formatRecurringDueSubtitle,
-  getNextUncompletedOccurrenceDate,
-  getWindowProgress,
-} from '../recurrence';
+import { getNextUncompletedOccurrenceDate } from '../fixedRecurrence';
+import { formatRecurrenceLabel, formatRecurringDueSubtitle, getWindowProgress } from '../windowProgress';
 import type { Task } from '../../types/task';
 
 function task(partial: Partial<Task> & Pick<Task, 'id' | 'title'>): Task {

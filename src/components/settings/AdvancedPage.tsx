@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Copy, Sparkles, Trash2 } from 'lucide-react';
 import {
+  type ClearAllDataPreview,
   clearAllData,
   clearSampleTasks,
-  db,
   getClearAllDataPreview,
-  isSampleId,
   loadSampleTasks,
-  type ClearAllDataPreview,
-} from '../../db/db';
+} from '../../db/maintenance';
+import { isSampleId } from '../../db/sampleData';
+import { db } from '../../db/schema';
 import { BUILD_ID, buildDiagnosticsSummary } from '../../domain/diagnostics';
 import { deleteDriveBackupAndSignOut } from '../../sync/autoSync';
 import { getStoredClientId } from '../../sync/googleAuth';

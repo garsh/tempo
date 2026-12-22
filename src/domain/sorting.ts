@@ -1,16 +1,8 @@
 import type { Task } from '../types/task';
-import {
-  formatDate,
-  getDaysDifference,
-  getDueDatePart,
-  getFixedIntervalCycleDays,
-  getWindowProgress,
-  isFixedTaskActivelySnoozed,
-  parseDate,
-  startOfDay,
-  type WindowProgress,
-} from './recurrence';
-
+import { formatDate, getDaysDifference, getDueDatePart, parseDate, startOfDay } from './dateUtils';
+import { getFixedIntervalCycleDays, isFixedTaskActivelySnoozed } from './taskPredicates';
+import { getWindowProgress } from './windowProgress';
+import type { WindowProgress } from '../types/task';
 function compareManualOrder(a: Task, b: Task): number {
   const hasOrderA = a.sortOrder != null;
   const hasOrderB = b.sortOrder != null;

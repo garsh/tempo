@@ -1,12 +1,9 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Task } from '../../types/task';
-import {
-  db,
-  clearSampleTasks,
-  clearAllData,
-  softDeleteTask,
-} from '../db';
+import { clearAllData, clearSampleTasks } from '../maintenance';
+import { db } from '../schema';
+import { softDeleteTask } from '../taskSave';
 import { getTombstonesPrunedBefore, setTombstonesPrunedBefore } from '../../sync/syncWatermark';
 
 function makeTask(id: string, overrides: Partial<Task> = {}): Task {

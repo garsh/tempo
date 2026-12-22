@@ -1,22 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import type { RecurrenceRule, Task } from '../../types/task';
+import { completionTimestampForDate, formatDate } from '../dateUtils';
+import { getNextUncompletedOccurrenceDate, isTaskActivelySnoozed } from '../fixedRecurrence';
+import { isFixedOccurrenceSnoozed, isFixedTaskActivelySnoozed } from '../taskPredicates';
 import {
-  completionTimestampForDate,
-  formatDate,
   formatFixedSnoozedSubtitle,
   formatRecurringDueSubtitle,
   getMinimumSnoozeDate,
-  getNextUncompletedOccurrenceDate,
   getWindowProgress,
-  isFixedOccurrenceSnoozed,
-  isFixedTaskActivelySnoozed,
-  isTaskActivelySnoozed,
-} from '../recurrence';
+} from '../windowProgress';
+import { compactSyncData, parseSyncPayload } from '../../sync/syncPayload';
 import { tasksDueOnDate } from '../calendar';
 import { sortRecurringByDueProximity, type RecurringSortEntry } from '../sorting';
 import { searchTasks } from '../search';
-import { compactSyncData, parseSyncPayload } from '../syncPayload';
-
 function makeTask(
   id: string,
   title: string,

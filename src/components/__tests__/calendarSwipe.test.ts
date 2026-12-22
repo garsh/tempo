@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { shiftMonthView, shiftWeek } from '../../domain/calendarUi';
-
+import { shiftMonthView, shiftWeek } from '../calendar/calendarNav';
 describe('Calendar Swipe Gestures (Month & Week Navigation)', () => {
   const mockToday = new Date(2026, 10, 16); // November 16, 2026
 

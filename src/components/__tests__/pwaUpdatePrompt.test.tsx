@@ -10,8 +10,8 @@ import {
 } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PwaUpdatePrompt } from '../PwaUpdatePrompt';
-import { triggerAppUpdate } from '../triggerAppUpdate';
+import { PwaUpdatePrompt } from '../../pwa/PwaUpdatePrompt';
+import { triggerAppUpdate } from '../../pwa/updateState';
 import { isPwaUpdateWaiting, setPwaUpdateWaiting } from '../../pwa/updateState';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

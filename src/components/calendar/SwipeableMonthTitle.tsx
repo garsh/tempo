@@ -1,11 +1,10 @@
 import { useCallback, useImperativeHandle, useLayoutEffect, useRef, type Ref } from 'react';
 import { useLatest } from '../../hooks/useLatest';
 import {
-  computeMonthTitleSwipeState,
   type CalendarSwipeEvent,
   type MonthTitleSwipeState,
-} from '../../domain/calendarUi';
-
+  computeMonthTitleSwipeState,
+} from './calendarNav';
 export type SwipeableMonthTitleHandle = {
   applySwipe: (event: CalendarSwipeEvent) => void;
 };

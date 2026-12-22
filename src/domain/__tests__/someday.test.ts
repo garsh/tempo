@@ -1,15 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import type { Task } from '../../types/task';
-import { isSomedayTask, isSoonTask } from '../recurrence';
+import { isSomedayTask, isSoonTask } from '../taskPredicates';
+import { mergeTasks } from '../../sync/merge';
+import { compactSyncData, parseSyncPayload } from '../../sync/syncPayload';
 import { buildDiagnosticsSummary } from '../diagnostics';
-import { compactSyncData, parseSyncPayload } from '../syncPayload';
-import { mergeTasks } from '../merge';
-import {
-  ACTIVE_VIEW_STORAGE_KEY,
-  readStoredActiveView,
-  resolveNewTaskDefaults,
-  saveStoredActiveView,
-} from '../calendarUi';
+import { resolveNewTaskDefaults } from '../../components/calendar/calendarNav';
+import { ACTIVE_VIEW_STORAGE_KEY, readStoredActiveView, saveStoredActiveView } from '../../components/calendar/calendarStorage';
 import { searchTasks } from '../search';
 
 function makeTask(overrides: Partial<Task> = {}): Task {

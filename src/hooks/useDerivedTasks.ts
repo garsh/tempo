@@ -1,18 +1,20 @@
 import { useMemo } from 'react';
 import { completedTasksOnDate, tasksDueOnDate } from '../domain/calendar';
+import { getDueDatePart } from '../domain/dateUtils';
 import {
   getNextUncompletedOccurrenceDate,
-  getWindowProgress,
+  isTaskActivelySnoozed,
+  projectTaskForDate,
+} from '../domain/fixedRecurrence';
+import {
   isCompleted,
   isFixedRecurring,
   isSomedayTask,
   isSoonTask,
-  isTaskActivelySnoozed,
   isWindowPeriodic,
-  projectTaskForDate,
-  getDueDatePart,
-  type WindowProgress,
-} from '../domain/recurrence';
+} from '../domain/taskPredicates';
+import { getWindowProgress } from '../domain/windowProgress';
+import type { WindowProgress } from '../types/task';
 import {
   sortManuallyOrderedTasks,
   sortTasksForDailyView,

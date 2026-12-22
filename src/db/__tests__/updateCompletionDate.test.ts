@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Task } from '../../types/task';
-import { db, completeTask, updateTaskCompletionDate } from '../db';
-import { mergeTasks } from '../../domain/merge';
-import { completionTimestampForDate, formatDate } from '../../domain/recurrence';
-
+import { db } from '../schema';
+import { completeTask, updateTaskCompletionDate } from '../taskCompletion';
+import { completionTimestampForDate, formatDate } from '../../domain/dateUtils';
+import { mergeTasks } from '../../sync/merge';
 function makeStoredTask(id: string, overrides: Partial<Task> = {}): Task {
   return {
     id,

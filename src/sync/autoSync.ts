@@ -10,17 +10,17 @@ import {
   signOutGoogleSession,
 } from './googleAuth';
 import {
-  deleteGoogleDriveBackup,
   DriveAuthError,
   DriveBackupMissingError,
-  SyncCancelledError,
-  syncWithGoogleDrive,
   type DriveSyncResult,
-} from './googleDrive';
+  SyncCancelledError,
+  deleteGoogleDriveBackup,
+} from './driveApi';
+import { syncWithGoogleDrive } from './driveSync';
+import { SyncPayloadError } from './syncConstants';
 import { fetchDriveAccount, getGoogleAccount, setGoogleAccount, type GoogleAccount } from './googleAccount';
 import { clearSyncWatermarkState } from './syncWatermark';
 import { recordDiagEvent } from '../domain/diagnostics';
-import { SyncPayloadError } from '../domain/syncPayload';
 import { isPwaUpdateWaiting } from '../pwa/updateState';
 import { readLocalStorage, removeLocalStorage, writeLocalStorage } from '../domain/storage';
 

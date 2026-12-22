@@ -1,24 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Task } from '../../types/task';
-import {
-  completeTask,
-  db,
-  moveRecurringOccurrenceOnly,
-  moveRecurringSeries,
-  restoreTaskSnapshot,
-  saveTask,
-  skipTaskOccurrence,
-  uncompleteTask,
-  unskipTaskOccurrence,
-} from '../../db/db';
-import { mergeTasks } from '../merge';
-import {
-  completionTimestampForDate,
-  isCompletedOnDate,
-  parseDate,
-  taskOccursOnDate,
-} from '../recurrence';
-
+import { db } from '../../db/schema';
+import { completeTask, skipTaskOccurrence, uncompleteTask, unskipTaskOccurrence } from '../../db/taskCompletion';
+import { moveRecurringOccurrenceOnly, moveRecurringSeries } from '../../db/taskMoveRecurring';
+import { saveTask } from '../../db/taskSave';
+import { restoreTaskSnapshot } from '../../db/taskSnapshot';
+import { completionTimestampForDate, parseDate } from '../dateUtils';
+import { taskOccursOnDate } from '../fixedRecurrence';
+import { isCompletedOnDate } from '../taskPredicates';
+import { mergeTasks } from '../../sync/merge';
 function makeSeriesTask(overrides: Partial<Task> = {}): Task {
   return {
     id: 'rec-1',

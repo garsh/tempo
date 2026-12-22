@@ -6,17 +6,15 @@ import {
   buildSeriesMoveRule,
   recurrenceRulesEqual,
 } from '../moveRecurring';
+import { completionTimestampForDate, parseDate } from '../dateUtils';
 import {
-  completionTimestampForDate,
   getEarliestOccurrenceBound,
   getEffectiveEndOnDate,
   getNextUncompletedOccurrenceDate,
   getSkipOccurrenceDate,
   isRecurrenceFinished,
-  parseDate,
   taskOccursOnDate,
-} from '../recurrence';
-
+} from '../fixedRecurrence';
 function makeTask(overrides: Partial<Task> = {}): Task {
   return {
     id: 't1',

@@ -1,9 +1,9 @@
-import { db } from '../../db/db';
-import { SYNC_VERSION } from '../../sync/googleDrive';
-import { mergeTasks } from '../../domain/merge';
-import { compactSyncData, parseSyncPayload, SyncPayloadError } from '../../domain/syncPayload';
+import { db } from '../../db/schema';
+import { isCompleted, isRecurring } from '../../domain/taskPredicates';
+import { mergeTasks } from '../../sync/merge';
+import { SYNC_VERSION, SyncPayloadError } from '../../sync/syncConstants';
+import { compactSyncData, parseSyncPayload } from '../../sync/syncPayload';
 import { getTombstonesPrunedBefore, markLocalRestorePending } from '../../sync/syncWatermark';
-import { isCompleted, isRecurring } from '../../domain/recurrence';
 import { recordDiagEvent } from '../../domain/diagnostics';
 import {
   applySyncedPrefs,

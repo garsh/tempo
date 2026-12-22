@@ -1,5 +1,5 @@
 import type { Task } from '../types/task';
-import { TaskCard } from './TaskCard';
+import { TaskCard } from './taskCard/TaskCard';
 import { ReorderableTaskList } from './ReorderableTaskList';
 import { TaskGroupHeader } from './shell/TaskGroupHeader';
 import { TaskColumnLayout } from './shell/TaskColumnLayout';

@@ -1,5 +1,25 @@
 import { describe, it, expect } from 'vitest';
 import {
+  PICKER_FUTURE_YEARS,
+  PICKER_PAST_YEARS,
+  PICKER_YEAR_COLUMNS,
+  buildPickerYears,
+  pickerDefaultScrollYear,
+  shortMonthNames,
+} from '../../components/calendar/MonthYearPickerDialog';
+import {
+  buildWeekCells,
+  calendarHeaderTitle,
+  computeMonthTitleSwipeState,
+  defaultDateForMonth,
+  dueAtForSelectedDay,
+  jumpToToday,
+  resolveNewTaskDefaults,
+  shiftMonthView,
+  shiftWeek,
+  stepCalendarView,
+} from '../../components/calendar/calendarNav';
+import {
   ACTIVE_VIEW_STORAGE_KEY,
   ACTIVE_VIEW_TASKS_MIGRATED_KEY,
   CALENDAR_COLLAPSED_SECTIONS_STORAGE_KEY,
@@ -7,37 +27,18 @@ import {
   CALENDAR_EXPANDED_STORAGE_KEY,
   CALENDAR_SELECTED_DATE_STORAGE_KEY,
   CALENDAR_SELECTED_TODAY_SENTINEL,
-  PICKER_FUTURE_YEARS,
-  PICKER_PAST_YEARS,
-  PICKER_YEAR_COLUMNS,
-  buildPickerYears,
-  buildWeekCells,
-  calendarExpandProgress,
-  calendarHeaderTitle,
-  classifyCalendarPull,
-  commitCalendarExpanded,
-  computeMonthTitleSwipeState,
-  defaultDateForMonth,
-  dueAtForSelectedDay,
-  jumpToToday,
-  pickerDefaultScrollYear,
   readStoredActiveView,
   readStoredCalendarCollapsedSections,
   readStoredCalendarCompletedCollapsed,
   readStoredCalendarExpanded,
   readStoredCalendarSelectedDate,
-  resolveNewTaskDefaults,
   saveStoredActiveView,
   saveStoredCalendarCollapsedSections,
   saveStoredCalendarCompletedCollapsed,
   saveStoredCalendarExpanded,
   saveStoredCalendarSelectedDate,
-  shiftMonthView,
-  shiftWeek,
-  shortMonthNames,
-  stepCalendarView,
-} from '../calendarUi';
-
+} from '../../components/calendar/calendarStorage';
+import { calendarExpandProgress, classifyCalendarPull, commitCalendarExpanded } from '../../hooks/useCalendarPullGesture';
 describe('jump to today', () => {
   it('returns today\'s year/month/dateStr', () => {
     const now = new Date(2026, 9, 6, 15, 30);

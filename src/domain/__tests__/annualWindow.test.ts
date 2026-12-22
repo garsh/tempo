@@ -1,22 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { db } from '../../db/schema';
+import { completeTask, uncompleteTask } from '../../db/taskCompletion';
+import { saveTask } from '../../db/taskSave';
+import { formatAnnualWindowRange, getSeasonPresets } from '../annualWindow';
+import { completionTimestampForDate } from '../dateUtils';
+import { taskOccursOnDate } from '../fixedRecurrence';
+import { isAnnualWindow, isFixedRecurring, isWindowPeriodic } from '../taskPredicates';
 import {
-  completionTimestampForDate,
-  formatAnnualWindowRange,
   formatRecurrenceLabel,
   formatRecurringDueSubtitle,
-  getSeasonPresets,
   getWindowProgress,
-  isAnnualWindow,
-  isFixedRecurring,
-  isWindowPeriodic,
   isWindowStopped,
-  taskOccursOnDate,
-} from '../recurrence';
+} from '../windowProgress';
+import { parseSyncPayload } from '../../sync/syncPayload';
 import { completedTasksOnDate, tasksDueOnDate } from '../calendar';
 import { sortWindowTasks } from '../sorting';
 import { searchTasks } from '../search';
-import { parseSyncPayload } from '../syncPayload';
-import { completeTask, db, saveTask, uncompleteTask } from '../../db/db';
 import type { AnnualWindow, RecurrenceRule, Task } from '../../types/task';
 
 function makeAnnualTask(

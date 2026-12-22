@@ -1,4 +1,4 @@
-import { TempoBrandIcon } from './TempoBrandIcon';
+import { TempoBrandIcon } from './navShared';
 import {
   SharedFooterUtilityItems,
   SharedMainNavItems,

@@ -1,6 +1,6 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type Ref } from 'react';
 import type { Task } from '../../types/task';
-import { formatDate, getDueDatePart } from '../../domain/recurrence';
+import { formatDate, getDueDatePart } from '../../domain/dateUtils';
 import { openNativeDateInput } from '../ui/openNativeDateInput';
 
 export interface ChangeDatePickerHandle {

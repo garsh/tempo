@@ -5,10 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Task } from '../../types/task';
 import { MoveRecurringDialog } from '../dialogs/MoveRecurringDialog';
 import { ChangeDatePicker, type ChangeDatePickerHandle } from '../dialogs/ChangeDatePicker';
-import { QuickAddSheet } from '../QuickAddSheet';
+import { QuickAddSheet } from '../quickAdd/QuickAddSheet';
 import { RecurringTasksView } from '../RecurringTasksView';
-import { addDays, completionTimestampForDate, formatDate, parseDate } from '../../domain/recurrence';
-
+import { addDays, completionTimestampForDate, formatDate, parseDate } from '../../domain/dateUtils';
 function setInputValue(input: HTMLInputElement, value: string) {
   const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
   setter.call(input, value);

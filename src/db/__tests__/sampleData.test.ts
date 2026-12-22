@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { buildSampleData, isSampleId, SAMPLE_ID_PREFIX } from '../sampleData';
-import { formatDate } from '../../domain/recurrence';
-
+import { formatDate } from '../../domain/dateUtils';
 describe('buildSampleData', () => {
   const now = new Date(2026, 9, 6, 9, 0);
   const tasks = buildSampleData(now);

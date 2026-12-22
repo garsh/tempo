@@ -1,13 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Task } from '../../types/task';
-import {
-  db,
-  findMidpointReorderUpdate,
-  moveRecurringSeries,
-  reorderTasks,
-  saveTask,
-  stripDueTimeFromTaskRecord,
-} from '../db';
+import { db, stripDueTimeFromTaskRecord } from '../schema';
+import { moveRecurringSeries } from '../taskMoveRecurring';
+import { findMidpointReorderUpdate, reorderTasks } from '../taskReorder';
+import { saveTask } from '../taskSave';
 import { computeTopSortOrder, sortTasksForDailyView, sortManuallyOrderedTasks } from '../../domain/sorting';
 import { tasksDueOnDate } from '../../domain/calendar';
 

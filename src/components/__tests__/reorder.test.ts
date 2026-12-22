@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { moveItemToSlot } from '../../domain/reorder';
-
+import { moveItemToSlot } from '../ReorderableTaskList';
 describe('moveItemToSlot', () => {
   const items = ['a', 'b', 'c', 'd'];
 

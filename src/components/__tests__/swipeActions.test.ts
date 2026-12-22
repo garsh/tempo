@@ -1,9 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import {
-  getSkipOccurrenceDate,
-  formatDate,
-  addDays,
-} from '../../domain/recurrence';
+import { addDays, formatDate } from '../../domain/dateUtils';
+import { getSkipOccurrenceDate } from '../../domain/fixedRecurrence';
 import type { Task } from '../../types/task';
 
 describe('Swipe Actions & Dialogs logic', () => {

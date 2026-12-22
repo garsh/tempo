@@ -3,8 +3,7 @@ import { ArrowLeft } from 'lucide-react';
 import { DawnIcon } from './ui/DawnIcon';
 import type { Task } from '../types/task';
 import { ReorderableTaskList } from './ReorderableTaskList';
-import { TaskCard } from './TaskCard';
-
+import { TaskCard } from './taskCard/TaskCard';
 export interface SomedayTasksViewProps {
   tasks: Task[];
   showDetails: boolean;

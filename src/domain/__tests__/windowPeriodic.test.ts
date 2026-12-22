@@ -1,19 +1,16 @@
 import { describe, expect, it } from 'vitest';
+import { findMidpointReorderUpdate } from '../../db/taskReorder';
+import { addInterval, formatDate } from '../dateUtils';
 import {
-  addInterval,
-  formatDate,
-  formatRecurringDueSubtitle,
   getNextUncompletedOccurrenceDate,
   getSkipOccurrenceDate,
-  getWindowProgress,
-  isWindowStopped,
   taskOccursOnDate,
-} from '../recurrence';
+} from '../fixedRecurrence';
+import { formatRecurringDueSubtitle, getWindowProgress, isWindowStopped } from '../windowProgress';
+import { parseSyncPayload } from '../../sync/syncPayload';
 import { completedTasksOnDate, tasksDueOnDate } from '../calendar';
 import { sortManuallyOrderedTasks, sortWindowTasks } from '../sorting';
 import { searchTasks } from '../search';
-import { parseSyncPayload } from '../syncPayload';
-import { findMidpointReorderUpdate } from '../../db/db';
 import type { RecurrenceRule, Task } from '../../types/task';
 
 function makeWindowTask(

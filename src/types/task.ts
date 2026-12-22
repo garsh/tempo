@@ -136,3 +136,36 @@ export type TaskInput = Omit<
   completedAt?: number | null;
   completionHistory?: number[];
 };
+
+export type WindowStage =
+  | 'before_min'
+  | 'snoozed'
+  | 'in_window'
+  | 'not_done_yet'
+  | 'at_or_past_max'
+  | 'stopped';
+
+export interface WindowProgress {
+  stage: WindowStage;
+  /** True while this routine is actionable in the Custom view's Recurring (or Overdue) section. */
+  visibleInCustom: boolean;
+  sortScore: number;
+  /** 0..1 clockwise fill amount for the radial progress ring (steady, no pulsing). */
+  ringFill: number;
+  /** 0..1 escalation past max for smooth orange -> red color blending. */
+  overdueIntensity: number;
+  elapsedDays: number | null;
+  minDays: number;
+  maxDays: number;
+  lastDoneMs: number | null;
+  doneToday: boolean;
+  detailLabel: string;
+  /** Days until the window opens (> 0 when before_min/snoozed, 0 when open/active/overdue, null when not_done_yet or stopped). */
+  daysUntilOpen: number | null;
+  /** Days remaining before overdue (> 0 while before_min/in_window, 0 on max/last day, < 0 when overdue, null when not_done_yet or stopped). */
+  daysUntilMax: number | null;
+  /** Local YYYY-MM-DD when a waiting window next opens (annual seasons, approximate first-open dates, and snooze dates). */
+  nextOpenDateStr: string | null;
+  /** Active snooze boundary (YYYY-MM-DD) when stage === 'snoozed', otherwise null. */
+  snoozedUntil: string | null;
+}

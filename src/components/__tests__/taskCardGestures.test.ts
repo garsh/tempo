@@ -1,7 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { Task } from '../../types/task';
-import { SwipeCoordinator } from '../../domain/swipeCoordinator';
-
+import { SwipeCoordinator } from '../taskCard/useTaskCardSwipe';
 /**
  * Constants matching TaskCard swipe and interaction specifications.
  */

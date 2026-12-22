@@ -29,3 +29,7 @@ export function usePwaUpdateWaiting(): boolean {
     isPwaUpdateWaiting
   );
 }
+
+export function triggerAppUpdate(): void {
+  window.dispatchEvent(new CustomEvent('tempo:force-update'));
+}

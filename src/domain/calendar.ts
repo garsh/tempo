@@ -1,17 +1,13 @@
 import { WEEKDAY_LABELS, type Task, type Weekday } from '../types/task';
+import { formatDate, getDayBoundsMs, startOfDay } from './dateUtils';
+import { projectTaskForDate, taskOccursOnDate } from './fixedRecurrence';
 import {
-  formatDate,
-  getDayBoundsMs,
   isCompletedOnDate,
   isFixedOccurrenceSnoozed,
   isFixedRecurring,
   isSkippedOnDate,
   isWindowPeriodic,
-  projectTaskForDate,
-  startOfDay,
-  taskOccursOnDate,
-} from './recurrence';
-
+} from './taskPredicates';
 export type CalendarDayCell = {
   date: Date;
   dateStr: string;

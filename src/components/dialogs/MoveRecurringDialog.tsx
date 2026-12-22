@@ -3,7 +3,8 @@ import { useLatest } from '../../hooks/useLatest';
 import { useTodayKey } from '../../hooks/useTodayKey';
 import { ArrowRight, Calendar, CalendarClock, RefreshCw, X } from 'lucide-react';
 import type { Task } from '../../types/task';
-import { addDays, formatDate, isFixedRecurring, parseDate, startOfDay } from '../../domain/recurrence';
+import { addDays, formatDate, parseDate, startOfDay } from '../../domain/dateUtils';
+import { isFixedRecurring } from '../../domain/taskPredicates';
 import {
   analyzeRecurringDateMove,
   getDefaultRecurringMoveTargetDate,

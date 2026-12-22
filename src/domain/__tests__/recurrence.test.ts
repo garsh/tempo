@@ -3,22 +3,21 @@ import {
   addDays,
   completionTimestampForDate,
   formatDate,
-  formatRecurrenceLabel,
   getDaysDifference,
+  getTaskUrgency,
+  nextMonthDayAfter,
+  parseDate,
+} from '../dateUtils';
+import {
   getNextUncompletedOccurrenceDate,
   getRecurrenceAnchor,
   getSkipOccurrenceDate,
-  getTaskUrgency,
-  isCompleted,
-  isCompletedOnDate,
   isRecurrenceFinished,
-  isRecurring,
-  isSkippedOnDate,
-  nextMonthDayAfter,
-  parseDate,
   projectTaskForDate,
   taskOccursOnDate,
-} from '../recurrence';
+} from '../fixedRecurrence';
+import { isCompleted, isCompletedOnDate, isRecurring, isSkippedOnDate } from '../taskPredicates';
+import { formatRecurrenceLabel } from '../windowProgress';
 import type { Task } from '../../types/task';
 
 describe('Recurrence Engine', () => {

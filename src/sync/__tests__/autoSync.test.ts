@@ -2,7 +2,8 @@ import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import * as autoSync from '../autoSync';
 import * as googleAuth from '../googleAuth';
 import * as googleAccount from '../googleAccount';
-import * as googleDrive from '../googleDrive';
+import * as driveApi from '../driveApi';
+import * as driveSync from '../driveSync';
 import * as syncWatermark from '../syncWatermark';
 import { setPwaUpdateWaiting } from '../../pwa/updateState';
 import { isQuietSyncError } from '../autoSync';
@@ -87,7 +88,7 @@ describe('autoSync', () => {
     vi.spyOn(googleAuth, 'loadGoogleScript').mockResolvedValue();
     vi.spyOn(googleAuth, 'ensureGoogleAccessToken').mockResolvedValue('test-token');
     vi.spyOn(googleAccount, 'fetchDriveAccount').mockResolvedValue(null);
-    vi.spyOn(googleDrive, 'syncWithGoogleDrive').mockResolvedValue({
+    vi.spyOn(driveSync, 'syncWithGoogleDrive').mockResolvedValue({
       success: true,
       tasksCount: 0,
       syncedAt: Date.now(),
@@ -176,7 +177,7 @@ describe('autoSync', () => {
 
     tokenSpy.mockResolvedValueOnce('fresh-token');
     vi.spyOn(googleAccount, 'fetchDriveAccount').mockResolvedValue(null);
-    vi.spyOn(googleDrive, 'syncWithGoogleDrive').mockResolvedValue({
+    vi.spyOn(driveSync, 'syncWithGoogleDrive').mockResolvedValue({
       success: true,
       tasksCount: 1,
       syncedAt: 555_000,
@@ -198,8 +199,8 @@ describe('autoSync', () => {
       .mockResolvedValueOnce('stale-token')
       .mockResolvedValueOnce('fresh-token');
     const syncSpy = vi
-      .spyOn(googleDrive, 'syncWithGoogleDrive')
-      .mockRejectedValueOnce(new googleDrive.DriveAuthError())
+      .spyOn(driveSync, 'syncWithGoogleDrive')
+      .mockRejectedValueOnce(new driveApi.DriveAuthError())
       .mockResolvedValueOnce({
         success: true,
         tasksCount: 2,
@@ -241,7 +242,7 @@ describe('autoSync', () => {
     vi.spyOn(googleAuth, 'ensureGoogleAccessToken')
       .mockReturnValueOnce(silentPromise)
       .mockResolvedValueOnce('interactive-token');
-    vi.spyOn(googleDrive, 'syncWithGoogleDrive').mockResolvedValueOnce({
+    vi.spyOn(driveSync, 'syncWithGoogleDrive').mockResolvedValueOnce({
       success: true,
       tasksCount: 1,
       syncedAt: 888_000,
@@ -264,7 +265,7 @@ describe('autoSync', () => {
     const clearWatermarkSpy = vi.spyOn(syncWatermark, 'clearSyncWatermarkState');
     vi.spyOn(googleAuth, 'ensureGoogleAccessToken').mockResolvedValue('interactive-token');
     const delSpy = vi
-      .spyOn(googleDrive, 'deleteGoogleDriveBackup')
+      .spyOn(driveApi, 'deleteGoogleDriveBackup')
       .mockResolvedValue({ deletedFiles: 1 });
 
     const res = await autoSync.deleteDriveBackupAndSignOut();
@@ -286,8 +287,8 @@ describe('autoSync', () => {
       .mockResolvedValueOnce('stale-token')
       .mockResolvedValueOnce('fresh-token');
     const delSpy = vi
-      .spyOn(googleDrive, 'deleteGoogleDriveBackup')
-      .mockRejectedValueOnce(new googleDrive.DriveAuthError())
+      .spyOn(driveApi, 'deleteGoogleDriveBackup')
+      .mockRejectedValueOnce(new driveApi.DriveAuthError())
       .mockResolvedValueOnce({ deletedFiles: 1 });
 
     const res = await autoSync.deleteDriveBackupAndSignOut();
@@ -305,7 +306,7 @@ describe('autoSync', () => {
     const setAccountSpy = vi.spyOn(googleAccount, 'setGoogleAccount');
     const signOutSpy = vi.spyOn(googleAuth, 'signOutGoogleSession').mockResolvedValue();
     vi.spyOn(googleAuth, 'ensureGoogleAccessToken').mockResolvedValue('interactive-token');
-    vi.spyOn(googleDrive, 'deleteGoogleDriveBackup').mockRejectedValue(new Error('Network down'));
+    vi.spyOn(driveApi, 'deleteGoogleDriveBackup').mockRejectedValue(new Error('Network down'));
 
     await expect(autoSync.deleteDriveBackupAndSignOut()).rejects.toThrow('Network down');
     expect(signOutSpy).not.toHaveBeenCalled();
@@ -320,7 +321,7 @@ describe('autoSync', () => {
     const tokenSpy = vi
       .spyOn(googleAuth, 'ensureGoogleAccessToken')
       .mockResolvedValue('interactive-token');
-    vi.spyOn(googleDrive, 'syncWithGoogleDrive').mockResolvedValue({
+    vi.spyOn(driveSync, 'syncWithGoogleDrive').mockResolvedValue({
       success: true,
       tasksCount: 1,
       syncedAt: 1000,
@@ -350,8 +351,8 @@ describe('autoSync', () => {
     vi.spyOn(googleAccount, 'getGoogleAccount').mockReturnValue({ email: 'test@example.com' });
     vi.spyOn(googleAccount, 'fetchDriveAccount').mockResolvedValue(null);
     vi.spyOn(googleAuth, 'ensureGoogleAccessToken').mockResolvedValue('token-123');
-    vi.spyOn(googleDrive, 'syncWithGoogleDrive').mockRejectedValue(
-      new googleDrive.DriveBackupMissingError()
+    vi.spyOn(driveSync, 'syncWithGoogleDrive').mockRejectedValue(
+      new driveApi.DriveBackupMissingError()
     );
 
     const silentResult = await autoSync.runDriveSync({ allowInteractive: false, force: true });
@@ -361,7 +362,7 @@ describe('autoSync', () => {
     autoSync.clearSyncError();
     await expect(
       autoSync.runDriveSync({ allowInteractive: true, force: true })
-    ).rejects.toBeInstanceOf(googleDrive.DriveBackupMissingError);
+    ).rejects.toBeInstanceOf(driveApi.DriveBackupMissingError);
     expect(autoSync.getLastSyncError()).toBeNull();
   });
 });

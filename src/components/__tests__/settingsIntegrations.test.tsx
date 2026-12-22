@@ -21,7 +21,16 @@ const dbMocks = vi.hoisted(() => ({
   },
 }));
 
-vi.mock('../../db/db', () => dbMocks);
+vi.mock('../../db/schema', () => ({ db: dbMocks.db }));
+vi.mock('../../db/maintenance', () => ({
+  clearAllData: dbMocks.clearAllData,
+  clearSampleTasks: dbMocks.clearSampleTasks,
+  getClearAllDataPreview: dbMocks.getClearAllDataPreview,
+  loadSampleTasks: dbMocks.loadSampleTasks,
+}));
+vi.mock('../../db/sampleData', () => ({
+  isSampleId: dbMocks.isSampleId,
+}));
 
 const dataTransferMocks = vi.hoisted(() => ({
   exportJsonBackup: vi.fn(async () => 'Exported 8 tasks.'),
@@ -58,7 +67,7 @@ vi.mock('../../sync/autoSync', async (importOriginal) => {
 });
 
 import * as googleAuth from '../../sync/googleAuth';
-import { DriveBackupMissingError, type DriveSyncResult } from '../../sync/googleDrive';
+import { DriveBackupMissingError, type DriveSyncResult } from '../../sync/driveApi';
 import { SettingsPage } from '../settings/SettingsPage';
 
 function mount(ui: ReactElement) {

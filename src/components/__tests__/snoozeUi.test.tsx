@@ -3,11 +3,12 @@ import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SnoozeChoiceMenu } from '../menu/SnoozeChoiceMenu';
-import { SWIPE_DRAWER_WIDTH_WITH_SNOOZE, TaskCard } from '../TaskCard';
+import { TaskCard } from '../taskCard/TaskCard';
+import { SWIPE_DRAWER_WIDTH_WITH_SNOOZE } from '../taskCard/useTaskCardSwipe';
 import { NavigationDrawer } from '../shell/NavigationDrawer';
 import { DesktopSidebar } from '../shell/DesktopSidebar';
 import { RecurringTasksView } from '../RecurringTasksView';
-import { QuickAddSheet } from '../QuickAddSheet';
+import { QuickAddSheet } from '../quickAdd/QuickAddSheet';
 import type { Task } from '../../types/task';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

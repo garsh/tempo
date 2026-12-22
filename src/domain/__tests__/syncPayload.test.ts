@@ -1,18 +1,20 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  clampTimestamp,
   CLOCK_SKEW_MS,
-  compactSyncData,
   MAX_HISTORY,
   MAX_SCHEDULE_HISTORY,
   MAX_SYNC_BYTES,
   MAX_SYNC_RECORDS,
-  parseSyncPayload,
-  readResponseTextCapped,
   SYNC_VERSION,
   SyncPayloadError,
   utf8ByteLength,
-} from '../syncPayload';
+} from '../../sync/syncConstants';
+import {
+  clampTimestamp,
+  compactSyncData,
+  parseSyncPayload,
+  readResponseTextCapped,
+} from '../../sync/syncPayload';
 import type { SyncData } from '../../types/task';
 
 const now = 1_700_000_000_000;

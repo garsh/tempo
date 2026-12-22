@@ -1,11 +1,9 @@
 import { useRef, useState, type FC } from 'react';
 import { SkipForward, X, ArrowRight, AlertCircle } from 'lucide-react';
 import type { Task } from '../../types/task';
-import {
-  getDueDatePart,
-  getSkipOccurrenceDate,
-  isFixedRecurring,
-} from '../../domain/recurrence';
+import { getDueDatePart } from '../../domain/dateUtils';
+import { getSkipOccurrenceDate } from '../../domain/fixedRecurrence';
+import { isFixedRecurring } from '../../domain/taskPredicates';
 import { useTodayKey } from '../../hooks/useTodayKey';
 import { ModalDialog } from '../ui/ModalDialog';
 

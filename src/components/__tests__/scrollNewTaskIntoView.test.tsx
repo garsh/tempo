@@ -3,7 +3,7 @@ import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Task, TaskInput } from '../../types/task';
-import { formatDate } from '../../domain/recurrence';
+import { formatDate } from '../../domain/dateUtils';
 import { scrollTaskElementIntoView } from '../../domain/scrollTaskIntoView';
 import { PREFS_STORAGE_KEY, resetPrefsCache, updatePrefs } from '../../prefs/prefs';
 
@@ -17,7 +17,7 @@ function notifyDbListeners() {
   for (const fn of mockDbState.listeners) fn();
 }
 
-vi.mock('../../db/db', () => ({
+vi.mock('../../db/schema', () => ({
   db: {
     tasks: {
       toArray: vi.fn(async () => [...mockDbState.tasks]),
@@ -31,6 +31,8 @@ vi.mock('../../db/db', () => ({
     },
   },
   initDatabase: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock('../../db/taskSave', () => ({
   saveTask: vi.fn(async (taskInput: TaskInput): Promise<Task> => {
     const existingIdx = taskInput.id
       ? mockDbState.tasks.findIndex((t) => t.id === taskInput.id)
@@ -68,11 +70,15 @@ vi.mock('../../db/db', () => ({
     notifyDbListeners();
     return created;
   }),
+  softDeleteTask: vi.fn(async () => undefined),
+}));
+vi.mock('../../db/taskReorder', () => ({
   reorderTasks: vi.fn(async () => undefined),
+}));
+vi.mock('../../db/taskCompletion', () => ({
   completeTask: vi.fn(async () => null),
   uncompleteTask: vi.fn(async () => null),
   skipTaskOccurrence: vi.fn(async () => null),
-  softDeleteTask: vi.fn(async () => undefined),
 }));
 
 vi.mock('dexie-react-hooks', async () => {
@@ -110,9 +116,6 @@ vi.mock('../InstallPrompt', () => ({
   InstallPrompt: () => null,
 }));
 
-vi.mock('../PwaUpdatePrompt', () => ({
-  triggerAppUpdate: vi.fn(),
-}));
 
 import { App } from '../../App';
 

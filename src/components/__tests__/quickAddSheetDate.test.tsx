@@ -3,8 +3,8 @@ import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dateChoiceMenuPosition } from '../menu/useAnchoredMenu';
-import { QuickAddSheet } from '../QuickAddSheet';
-import { formatDate, addDays, parseDate } from '../../domain/recurrence';
+import { QuickAddSheet } from '../quickAdd/QuickAddSheet';
+import { addDays, formatDate, parseDate } from '../../domain/dateUtils';
 import type { Task } from '../../types/task';
 
 function mount(ui: ReactElement) {

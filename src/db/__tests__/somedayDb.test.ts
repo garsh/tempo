@@ -1,16 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Task } from '../../types/task';
-import {
-  completeTask,
-  db,
-  reorderTasks,
-  restoreTaskSnapshot,
-  saveTask,
-  softDeleteTask,
-  undoCompleteSoonTask,
-} from '../db';
-import { formatDate } from '../../domain/recurrence';
-
+import { db } from '../schema';
+import { completeTask, undoCompleteSoonTask } from '../taskCompletion';
+import { reorderTasks } from '../taskReorder';
+import { saveTask, softDeleteTask } from '../taskSave';
+import { restoreTaskSnapshot } from '../taskSnapshot';
+import { formatDate } from '../../domain/dateUtils';
 describe('Someday db operations', () => {
   let store: Map<string, Task>;
 

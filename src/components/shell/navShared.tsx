@@ -1,16 +1,71 @@
 import {
   BellOff,
+  Calendar,
   CloudSync,
   Download,
+  Inbox,
   Keyboard,
+  LayoutList,
   LogIn,
+  RefreshCw,
   Search,
   Settings,
 } from 'lucide-react';
-import type { ActiveMainView } from '../../domain/calendarUi';
+import type { ActiveMainView } from '../calendar/calendarStorage';
 import type { SyncStatusSnapshot } from '../../sync/autoSync';
-import { MAIN_NAV_DESTINATIONS, type NavDestinationId } from './navDestinations';
-import { getSyncAttention, syncAttentionDotClass } from './syncAttention';
+import { DawnIcon } from '../ui/DawnIcon';
+
+export type NavDestinationId = ActiveMainView | 'search';
+
+/** Destinations shown in both the desktop sidebar and the phone menu. Search stays separate. */
+export const MAIN_NAV_DESTINATIONS = [
+  { id: 'calendar', label: 'Calendar', shortcut: '1', Icon: Calendar },
+  { id: 'soon', label: 'Soon', shortcut: '2', Icon: Inbox },
+  { id: 'someday', label: 'Someday', shortcut: '3', Icon: DawnIcon },
+  { id: 'recurring', label: 'Recurring', shortcut: '4', Icon: RefreshCw },
+  { id: 'custom', label: 'Custom', shortcut: '5', Icon: LayoutList },
+] as const;
+
+export type NavSyncAttention = 'error' | 'syncing' | 'auth' | null;
+
+export function getSyncAttention(
+  syncPhase: SyncStatusSnapshot['phase'],
+  syncNeedsAuth = false
+): NavSyncAttention {
+  if (syncPhase === 'error') return 'error';
+  if (syncPhase === 'syncing') return 'syncing';
+  if (syncNeedsAuth) return 'auth';
+  return null;
+}
+
+export function syncAttentionDotClass(attention: Exclude<NavSyncAttention, null>): string {
+  if (attention === 'error') return 'bg-overdue';
+  if (attention === 'syncing') return 'bg-accent animate-pulse';
+  return 'bg-icon-amber';
+}
+
+/**
+ * Shared Tempo app icon badge matching the PWA/favicon artwork.
+ */
+export function TempoBrandIcon({
+  size = 32,
+  className = 'w-8 h-8 rounded-[7px]',
+}: {
+  size?: number;
+  className?: string;
+}) {
+  return (
+    <img
+      src="/tempo-icon.svg"
+      alt=""
+      aria-hidden="true"
+      width={size}
+      height={size}
+      draggable={false}
+      className={`shadow-xs ring-1 ring-black/5 dark:ring-white/15 shrink-0 ${className}`}
+    />
+  );
+}
 
 export interface NavShellProps {
   activeNav: NavDestinationId;

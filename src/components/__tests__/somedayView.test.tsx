@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetPrefsCache } from '../../prefs/prefs';
 import { resetBottomBannerCoordinator } from '../../domain/bottomBannerCoordinator';
-import { formatDate } from '../../domain/recurrence';
+import { formatDate } from '../../domain/dateUtils';
 import {
   MEDIA_DESKTOP,
   MEDIA_SPLIT,
@@ -13,7 +13,8 @@ import {
 } from '../../hooks/useLayoutMode';
 import type { Task, TaskInput } from '../../types/task';
 import { SomedayTasksView } from '../SomedayTasksView';
-import { TaskCard, SWIPE_DRAWER_WIDTH_WITH_SKIP, SWIPE_DRAWER_WIDTH_WITHOUT_SKIP } from '../TaskCard';
+import { TaskCard } from '../taskCard/TaskCard';
+import { SWIPE_DRAWER_WIDTH_WITH_SKIP, SWIPE_DRAWER_WIDTH_WITHOUT_SKIP } from '../taskCard/useTaskCardSwipe';
 import { App } from '../../App';
 
 const mockDbState = vi.hoisted(() => ({
@@ -26,7 +27,7 @@ function notifyDbListeners() {
   for (const fn of mockDbState.listeners) fn();
 }
 
-vi.mock('../../db/db', () => ({
+vi.mock('../../db/schema', () => ({
   db: {
     tasks: {
       toArray: vi.fn(async () => [...mockDbState.tasks]),
@@ -40,6 +41,8 @@ vi.mock('../../db/db', () => ({
     },
   },
   initDatabase: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock('../../db/taskSave', () => ({
   saveTask: vi.fn(async (input: TaskInput) => {
     const now = Date.now();
     if (input.id) {
@@ -87,7 +90,14 @@ vi.mock('../../db/db', () => ({
     notifyDbListeners();
     return created;
   }),
+  setTaskEndOnDate: vi.fn(async () => undefined),
+  softDeleteTask: vi.fn(async () => null),
+  stopRecurringTask: vi.fn(async () => null),
+}));
+vi.mock('../../db/taskReorder', () => ({
   reorderTasks: vi.fn(async () => undefined),
+}));
+vi.mock('../../db/taskCompletion', () => ({
   completeTask: vi.fn(async (id: string) => {
     const idx = mockDbState.tasks.findIndex((t) => t.id === id);
     if (idx < 0) return null;
@@ -125,8 +135,14 @@ vi.mock('../../db/db', () => ({
   }),
   logTaskCompletion: vi.fn(async () => undefined),
   removeTaskCompletion: vi.fn(async () => undefined),
+  skipTaskOccurrence: vi.fn(async () => null),
+  updateTaskCompletionDate: vi.fn(async () => null),
+}));
+vi.mock('../../db/taskMoveRecurring', () => ({
   moveRecurringOccurrenceOnly: vi.fn(async () => null),
   moveRecurringSeries: vi.fn(async () => null),
+}));
+vi.mock('../../db/taskSnapshot', () => ({
   restoreTaskSnapshot: vi.fn(async (snapshot: Task) => {
     const restored: Task = { ...structuredClone(snapshot), updatedAt: Date.now() };
     const idx = mockDbState.tasks.findIndex((t) => t.id === restored.id);
@@ -135,10 +151,8 @@ vi.mock('../../db/db', () => ({
     notifyDbListeners();
     return restored;
   }),
-  setTaskEndOnDate: vi.fn(async () => undefined),
-  skipTaskOccurrence: vi.fn(async () => null),
-  softDeleteTask: vi.fn(async () => null),
-  stopRecurringTask: vi.fn(async () => null),
+}));
+vi.mock('../../db/maintenance', () => ({
   clearAllData: vi.fn(async () => 0),
   getClearAllDataPreview: vi.fn(async () => ({
     openTasks: 0,
@@ -146,9 +160,10 @@ vi.mock('../../db/db', () => ({
     activeTasks: 0,
   })),
   clearSampleTasks: vi.fn(async () => 0),
-  isSampleId: vi.fn(() => false),
   loadSampleTasks: vi.fn(async () => 0),
-  updateTaskCompletionDate: vi.fn(async () => null),
+}));
+vi.mock('../../db/sampleData', () => ({
+  isSampleId: vi.fn(() => false),
 }));
 
 vi.mock('dexie-react-hooks', async () => {
@@ -186,9 +201,6 @@ vi.mock('../InstallPrompt', () => ({
   InstallPrompt: () => null,
 }));
 
-vi.mock('../PwaUpdatePrompt', () => ({
-  triggerAppUpdate: vi.fn(),
-}));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

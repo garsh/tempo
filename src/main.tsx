@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
 import { ErrorBoundary } from './components/ErrorBoundary'
-import { PwaUpdatePrompt } from './components/PwaUpdatePrompt'
+import { PwaUpdatePrompt } from './pwa/PwaUpdatePrompt';
 import { getPrefs, subscribePrefs } from './prefs/prefs'
 import { applyTheme } from './prefs/theme'
 import { enableVirtualKeyboardOverlay } from './hooks/useKeyboardInset'

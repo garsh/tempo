@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Task } from '../../types/task';
-import * as recurrence from '../recurrence';
+import * as fixedRecurrence from '../fixedRecurrence';
 import {
   createNextOccurrenceCache,
   extractNotesSnippet,
@@ -287,7 +287,7 @@ describe('domain/search', () => {
   });
 
   it('caches getNextUncompletedOccurrenceDate across keystrokes and invalidates on mutation or date change', () => {
-    const spy = vi.spyOn(recurrence, 'getNextUncompletedOccurrenceDate');
+    const spy = vi.spyOn(fixedRecurrence, 'getNextUncompletedOccurrenceDate');
     const cache = createNextOccurrenceCache();
     const recTask = makeTask({
       id: 'rec-cache',

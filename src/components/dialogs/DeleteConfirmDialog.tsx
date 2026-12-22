@@ -1,7 +1,7 @@
 import { useRef, type FC } from 'react';
 import { Trash2, X, AlertTriangle, PauseCircle } from 'lucide-react';
 import type { Task } from '../../types/task';
-import { isRecurring } from '../../domain/recurrence';
+import { isRecurring } from '../../domain/taskPredicates';
 import { ModalDialog } from '../ui/ModalDialog';
 
 interface DeleteConfirmDialogProps {

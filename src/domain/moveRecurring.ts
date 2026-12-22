@@ -5,22 +5,17 @@ import type {
   Weekday,
 } from '../types/task';
 import { WEEKDAY_LABELS } from '../types/task';
+import { addDays, formatDate, parseDate, startOfDay } from './dateUtils';
 import {
-  addDays,
   findRescheduledOrigin,
-  formatDate,
-  formatRecurrenceLabel,
   getRecurrenceAnchor,
   getRuleActiveOnDate,
   getSkipOccurrenceDate,
-  isCompletedOnDate,
-  isSkippedOnDate,
-  parseDate,
-  startOfDay,
   taskOccursOnDate,
-} from './recurrence';
-import { MAX_SCHEDULE_HISTORY } from './syncPayload';
-
+} from './fixedRecurrence';
+import { isCompletedOnDate, isSkippedOnDate } from './taskPredicates';
+import { formatRecurrenceLabel } from './windowProgress';
+import { MAX_SCHEDULE_HISTORY } from '../sync/syncConstants';
 function normalizedWeekdays(weekdays: Weekday[] | undefined): string {
   if (!weekdays || weekdays.length === 0) return '';
   return [...new Set(weekdays)].sort((a, b) => a - b).join(',');

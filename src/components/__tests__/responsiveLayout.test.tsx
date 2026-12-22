@@ -3,11 +3,9 @@ import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Task } from '../../types/task';
-import { formatDate } from '../../domain/recurrence';
-import {
-  CALENDAR_EXPANDED_STORAGE_KEY,
-  readStoredCalendarExpanded,
-} from '../../domain/calendarUi';
+import { formatDate } from '../../domain/dateUtils';
+import { CalendarMonthView } from '../calendar/CalendarMonthView';
+import { CALENDAR_EXPANDED_STORAGE_KEY, readStoredCalendarExpanded } from '../calendar/calendarStorage';
 import {
   MEDIA_COMPACT_LANDSCAPE,
   MEDIA_DESKTOP,
@@ -26,7 +24,7 @@ function notifyDbListeners() {
   for (const fn of mockDbState.listeners) fn();
 }
 
-vi.mock('../../db/db', () => ({
+vi.mock('../../db/schema', () => ({
   db: {
     tasks: {
       toArray: vi.fn(async () => [...mockDbState.tasks]),
@@ -40,20 +38,35 @@ vi.mock('../../db/db', () => ({
     },
   },
   initDatabase: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock('../../db/taskSave', () => ({
   saveTask: vi.fn(async () => undefined),
+  setTaskEndOnDate: vi.fn(async () => undefined),
+  softDeleteTask: vi.fn(async () => undefined),
+  stopRecurringTask: vi.fn(async () => null),
+}));
+vi.mock('../../db/taskReorder', () => ({
   reorderTasks: vi.fn(async () => undefined),
+}));
+vi.mock('../../db/taskCompletion', () => ({
   completeTask: vi.fn(async () => null),
   uncompleteTask: vi.fn(async () => null),
   undoCompleteSoonTask: vi.fn(async () => null),
   logTaskCompletion: vi.fn(async () => undefined),
   removeTaskCompletion: vi.fn(async () => undefined),
+  skipTaskOccurrence: vi.fn(async () => null),
+  unskipTaskOccurrence: vi.fn(async () => null),
+  updateTaskCompletionDate: vi.fn(async () => null),
+}));
+vi.mock('../../db/taskMoveRecurring', () => ({
   moveRecurringOccurrenceOnly: vi.fn(async () => null),
   moveRecurringSeries: vi.fn(async () => null),
+}));
+vi.mock('../../db/taskSnapshot', () => ({
   restoreTaskSnapshot: vi.fn(async () => undefined),
-  setTaskEndOnDate: vi.fn(async () => undefined),
-  skipTaskOccurrence: vi.fn(async () => null),
-  softDeleteTask: vi.fn(async () => undefined),
-  stopRecurringTask: vi.fn(async () => null),
+  restoreTaskSnapshots: vi.fn(async () => undefined),
+}));
+vi.mock('../../db/maintenance', () => ({
   clearAllData: vi.fn(async () => 0),
   getClearAllDataPreview: vi.fn(async () => ({
     openTasks: 0,
@@ -61,8 +74,10 @@ vi.mock('../../db/db', () => ({
     activeTasks: 0,
   })),
   clearSampleTasks: vi.fn(async () => 0),
-  isSampleId: vi.fn(() => false),
   loadSampleTasks: vi.fn(async () => 0),
+}));
+vi.mock('../../db/sampleData', () => ({
+  isSampleId: vi.fn(() => false),
 }));
 
 vi.mock('dexie-react-hooks', async () => {
@@ -100,15 +115,11 @@ vi.mock('../InstallPrompt', () => ({
   InstallPrompt: () => null,
 }));
 
-vi.mock('../PwaUpdatePrompt', () => ({
-  triggerAppUpdate: vi.fn(),
-}));
 
 import { App } from '../../App';
-import { CalendarMonthView } from '../CalendarMonthView';
 import { CustomOffCalendarView } from '../CustomView';
-import { QuickAddSheet } from '../QuickAddSheet';
-import { TaskCard } from '../TaskCard';
+import { QuickAddSheet } from '../quickAdd/QuickAddSheet';
+import { TaskCard } from '../taskCard/TaskCard';
 import { SettingsPage } from '../settings/SettingsPage';
 import { RecurringTasksView } from '../RecurringTasksView';
 

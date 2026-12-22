@@ -1,10 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import {
-  taskOccursOnDate,
-  isCompletedOnDate,
-  completionTimestampForDate,
-  formatDate,
-} from '../recurrence';
+import { completionTimestampForDate, formatDate } from '../dateUtils';
+import { taskOccursOnDate } from '../fixedRecurrence';
+import { isCompletedOnDate } from '../taskPredicates';
 import { buildMonthGrid } from '../calendar';
 import type { Task } from '../../types/task';
 

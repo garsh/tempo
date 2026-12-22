@@ -1,10 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import {
-  hasExpiredTombstones,
-  mergeTasks,
-  TOMBSTONE_TTL_MS,
-} from '../merge';
-import { MAX_HISTORY } from '../syncPayload';
+import { TOMBSTONE_TTL_MS, hasExpiredTombstones, mergeTasks } from '../../sync/merge';
+import { MAX_HISTORY } from '../../sync/syncConstants';
 import type { Task } from '../../types/task';
 
 describe('Merge & Conflict Resolution Engine', () => {

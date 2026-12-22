@@ -2,7 +2,7 @@
 import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { QuickAddSheet } from '../QuickAddSheet';
+import { QuickAddSheet } from '../quickAdd/QuickAddSheet';
 import { RecurringTasksView } from '../RecurringTasksView';
 import { SettingsPage } from '../settings/SettingsPage';
 import { type Task } from '../../types/task';

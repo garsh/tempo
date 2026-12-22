@@ -1,15 +1,13 @@
 import { useRef, type RefObject } from 'react';
 import { Menu, X } from 'lucide-react';
 import { ModalDialog } from '../ui/ModalDialog';
-import { TempoBrandIcon } from './TempoBrandIcon';
+import { syncAttentionDotClass, TempoBrandIcon, type NavSyncAttention } from './navShared';
 import {
   SharedFooterUtilityItems,
   SharedMainNavItems,
   type NavShellProps,
 } from './navShared';
-import { syncAttentionDotClass, type NavSyncAttention } from './syncAttention';
 
-export { TempoBrandIcon } from './TempoBrandIcon';
 
 interface NavMenuButtonProps {
   buttonRef?: RefObject<HTMLButtonElement | null>;

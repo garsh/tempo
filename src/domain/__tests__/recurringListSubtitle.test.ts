@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  formatLastDonePhrase,
-  formatRecurringListSubtitle,
   formatFixedRecurringListSubtitle,
   formatFixedSnoozedSubtitle,
-} from '../recurrence';
-
+  formatLastDonePhrase,
+  formatRecurringListSubtitle,
+} from '../windowProgress';
 describe('Recurring list subtitles', () => {
   const now = new Date(2026, 4, 20, 12, 0); // 2026-05-20 local
 

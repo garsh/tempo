@@ -2,25 +2,29 @@ import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useLatest } from '../hooks/useLatest';
 import { ArrowLeft, BellOff, Moon } from 'lucide-react';
 import type { Task } from '../types/task';
+import { parseDate } from '../domain/dateUtils';
+import {
+  getNextUncompletedOccurrenceDate,
+  isRecurrenceFinished,
+  projectTaskForDate,
+} from '../domain/fixedRecurrence';
+import {
+  isAnnualWindow,
+  isFixedRecurring,
+  isFixedTaskActivelySnoozed,
+  isWindowPeriodic,
+} from '../domain/taskPredicates';
 import {
   formatFixedRecurringListSubtitle,
   formatFixedSnoozedSubtitle,
   formatRecurringDueSubtitle,
   formatRecurringListSubtitle,
-  getNextUncompletedOccurrenceDate,
   getWindowProgress,
-  isAnnualWindow,
-  isFixedRecurring,
-  isFixedTaskActivelySnoozed,
-  isRecurrenceFinished,
-  isWindowPeriodic,
   isWindowStopped,
-  parseDate,
-  projectTaskForDate,
-} from '../domain/recurrence';
+} from '../domain/windowProgress';
 import { sortRecurringByDueProximity, type RecurringSortEntry } from '../domain/sorting';
 import { useTodayKey } from '../hooks/useTodayKey';
-import { TaskCard } from './TaskCard';
+import { TaskCard } from './taskCard/TaskCard';
 import { SnoozeChoiceMenu } from './menu/SnoozeChoiceMenu';
 
 type RecurringFilter = 'all' | 'due' | 'fixed' | 'approx' | 'annual' | 'snoozed';

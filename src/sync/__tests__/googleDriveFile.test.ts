@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  chooseCreatedBackupWinner,
   driveFileResourcePath,
   isSafeDriveFileId,
   orderBackupFileIdsNewestFirst,
-  selectBackupFileId,
   planCreatedBackupReconcile,
-  chooseCreatedBackupWinner,
-} from '../googleDrive';
-
+  selectBackupFileId,
+} from '../driveApi';
 describe('Drive backup file id', () => {
   it('keeps the remembered id when it is still in the list', () => {
     expect(selectBackupFileId('older', ['newest', 'older', 'ancient'])).toBe('older');

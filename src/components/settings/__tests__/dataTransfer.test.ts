@@ -26,7 +26,7 @@ function deleteIds<T extends { id: string }>(arr: T[], ids: string[]) {
   arr.push(...kept);
 }
 
-vi.mock('../../../db/db', () => ({
+vi.mock('../../../db/schema', () => ({
   db: {
     tasks: {
       toArray: vi.fn(async () => [...mockTasks]),

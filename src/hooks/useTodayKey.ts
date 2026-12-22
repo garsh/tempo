@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { formatDate } from '../domain/recurrence';
-
+import { formatDate } from '../domain/dateUtils';
 let currentKey = formatDate(new Date());
 const listeners = new Set<() => void>();
 let midnightTimer: ReturnType<typeof setTimeout> | null = null;

@@ -6,7 +6,7 @@ import {
   ChangeDatePicker,
   type ChangeDatePickerHandle,
 } from '../dialogs/ChangeDatePicker';
-import { TaskCard } from '../TaskCard';
+import { TaskCard } from '../taskCard/TaskCard';
 import type { Task } from '../../types/task';
 
 function mount(ui: ReactElement) {

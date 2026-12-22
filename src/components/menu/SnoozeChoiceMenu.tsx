@@ -1,6 +1,6 @@
 import { useRef, type RefObject } from 'react';
 import { BellOff, Check } from 'lucide-react';
-import { addDays, formatDate, parseDate } from '../../domain/recurrence';
+import { addDays, formatDate, parseDate } from '../../domain/dateUtils';
 import { openNativeDateInput } from '../ui/openNativeDateInput';
 import { handleMenuArrowKeyDown, useAnchoredMenu } from './useAnchoredMenu';
 

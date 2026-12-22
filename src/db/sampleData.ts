@@ -1,6 +1,5 @@
 import type { Task } from '../types/task';
-import { addDays, formatDate } from '../domain/recurrence';
-
+import { addDays, formatDate } from '../domain/dateUtils';
 /** Prefix shared by every sample task id. */
 export const SAMPLE_ID_PREFIX = 'demo-';
 

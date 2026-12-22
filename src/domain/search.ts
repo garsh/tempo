@@ -1,20 +1,14 @@
 import type { Task } from '../types/task';
+import { formatDate, formatShortSnoozeDate, getDueDatePart, parseDate } from './dateUtils';
+import { getNextUncompletedOccurrenceDate, projectTaskForDate } from './fixedRecurrence';
 import {
-  formatDate,
-  formatShortSnoozeDate,
-  getDueDatePart,
   getLatestCompletionMs,
-  getNextUncompletedOccurrenceDate,
-  getWindowProgress,
   isFixedTaskActivelySnoozed,
   isRecurring,
   isSomedayTask,
   isWindowPeriodic,
-  isWindowStopped,
-  parseDate,
-  projectTaskForDate,
-} from './recurrence';
-
+} from './taskPredicates';
+import { getWindowProgress, isWindowStopped } from './windowProgress';
 export interface TextSegment {
   text: string;
   highlighted: boolean;

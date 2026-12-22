@@ -1,17 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Task } from '../../types/task';
-import {
-  completeTask,
-  db,
-  logTaskCompletion,
-  restoreTaskSnapshot,
-  restoreTaskSnapshots,
-  saveTask,
-  setTaskSnoozedUntil,
-  snoozeAllRecurringTasks,
-  unsnoozeAllTasks,
-} from '../db';
-
+import { db } from '../schema';
+import { completeTask, logTaskCompletion } from '../taskCompletion';
+import { saveTask } from '../taskSave';
+import { restoreTaskSnapshot, restoreTaskSnapshots } from '../taskSnapshot';
+import { setTaskSnoozedUntil, snoozeAllRecurringTasks, unsnoozeAllTasks } from '../taskSnooze';
 describe('Snooze db operations', () => {
   let store: Map<string, Task>;
 

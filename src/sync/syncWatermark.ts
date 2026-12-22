@@ -1,4 +1,4 @@
-import { CLOCK_SKEW_MS } from '../domain/syncPayload';
+import { CLOCK_SKEW_MS } from './syncConstants';
 import { readLocalStorage, removeLocalStorage, writeLocalStorage } from '../domain/storage';
 
 const TOMBSTONES_PRUNED_BEFORE_KEY = 'tempo_tombstones_pruned_before';

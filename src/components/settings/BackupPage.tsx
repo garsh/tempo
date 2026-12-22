@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { formatByteSize, MAX_SYNC_BYTES } from '../../domain/syncPayload';
+import { MAX_SYNC_BYTES, formatByteSize } from '../../sync/syncConstants';
 import { ConfirmDialog } from '../ui/Sheet';
 import {
   exportJsonBackup,

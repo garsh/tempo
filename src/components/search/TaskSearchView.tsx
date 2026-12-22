@@ -16,11 +16,11 @@ import {
   searchTasks,
   type SearchResultItem,
 } from '../../domain/search';
-import { parseDate } from '../../domain/recurrence';
+import { parseDate } from '../../domain/dateUtils';
 import { useTodayKey } from '../../hooks/useTodayKey';
 import { useKeyboardInset } from '../../hooks/useKeyboardInset';
 
-import { TaskCard } from '../TaskCard';
+import { TaskCard } from '../taskCard/TaskCard';
 import { TaskGroupHeader } from '../shell/TaskGroupHeader';
 
 const NOOP_COMPLETE = () => {};

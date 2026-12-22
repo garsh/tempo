@@ -1,14 +1,16 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
+  buildWeekCells,
+  dueAtForSelectedDay,
+  jumpToToday,
   shiftMonthView,
   shiftWeek,
-  jumpToToday,
-  dueAtForSelectedDay,
-  buildWeekCells,
+} from '../calendar/calendarNav';
+import {
+  CALENDAR_EXPANDED_STORAGE_KEY,
   readStoredCalendarExpanded,
   saveStoredCalendarExpanded,
-  CALENDAR_EXPANDED_STORAGE_KEY,
-} from '../../domain/calendarUi';
+} from '../calendar/calendarStorage';
 import { buildMonthGrid } from '../../domain/calendar';
 
 /**

@@ -1,6 +1,12 @@
 import type { Task } from '../types/task';
-import { isAnnualWindow, isCompleted, isRecurring, isSomedayTask, isSoonTask, isWindowPeriodic } from './recurrence';
-
+import {
+  isAnnualWindow,
+  isCompleted,
+  isRecurring,
+  isSomedayTask,
+  isSoonTask,
+  isWindowPeriodic,
+} from './taskPredicates';
 export const BUILD_ID = typeof __APP_BUILD_ID__ === 'string' ? __APP_BUILD_ID__ : 'dev';
 const DIAG_STORAGE_KEY = 'tempo_diag_log_v1';
 const MAX_DIAG_EVENTS = 60;

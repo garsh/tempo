@@ -1,17 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import type { Task } from '../../types/task';
-import {
-  isCompletedOnDate,
-  isCompleted,
-  isRecurring,
-  isSkippedOnDate,
-  completionTimestampForDate,
-  formatDate,
-  getDueDatePart,
-  getRecurrenceAnchor,
-  getSkipOccurrenceDate,
-} from '../recurrence';
-
+import { completionTimestampForDate, formatDate, getDueDatePart } from '../dateUtils';
+import { getRecurrenceAnchor, getSkipOccurrenceDate } from '../fixedRecurrence';
+import { isCompleted, isCompletedOnDate, isRecurring, isSkippedOnDate } from '../taskPredicates';
 /**
  * Pure transition functions mirroring db.ts task mutations,
  * allowing interaction verification independently of IndexedDB lifecycle.
