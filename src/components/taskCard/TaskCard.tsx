@@ -10,7 +10,7 @@ import {
   isWindowPeriodic,
 } from '../../domain/taskPredicates';
 import { getWindowProgress } from '../../domain/windowProgress';
-import { splitHighlightSegments } from '../../domain/search';
+import { splitHighlightSegments } from '../../domain/searchText';
 import { useTodayKey } from '../../hooks/useTodayKey';
 import {
   ArrowUpRight,

@@ -6,7 +6,8 @@ import {
   getSkipOccurrenceDate,
   taskOccursOnDate,
 } from '../fixedRecurrence';
-import { formatRecurringDueSubtitle, getWindowProgress, isWindowStopped } from '../windowProgress';
+import { formatRecurringDueSubtitle } from '../recurrenceLabels';
+import { getWindowProgress, isWindowStopped } from '../windowProgress';
 import { parseSyncPayload } from '../../sync/syncPayload';
 import { completedTasksOnDate, tasksDueOnDate } from '../calendar';
 import { sortManuallyOrderedTasks, sortWindowTasks } from '../sorting';

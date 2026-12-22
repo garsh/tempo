@@ -6,12 +6,8 @@ import { formatAnnualWindowRange, getSeasonPresets } from '../annualWindow';
 import { completionTimestampForDate } from '../dateUtils';
 import { taskOccursOnDate } from '../fixedRecurrence';
 import { isAnnualWindow, isFixedRecurring, isWindowPeriodic } from '../taskPredicates';
-import {
-  formatRecurrenceLabel,
-  formatRecurringDueSubtitle,
-  getWindowProgress,
-  isWindowStopped,
-} from '../windowProgress';
+import { formatRecurrenceLabel, formatRecurringDueSubtitle } from '../recurrenceLabels';
+import { getWindowProgress, isWindowStopped } from '../windowProgress';
 import { parseSyncPayload } from '../../sync/syncPayload';
 import { completedTasksOnDate, tasksDueOnDate } from '../calendar';
 import { sortWindowTasks } from '../sorting';

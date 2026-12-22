@@ -4,7 +4,7 @@ import {
   formatFixedSnoozedSubtitle,
   formatLastDonePhrase,
   formatRecurringListSubtitle,
-} from '../windowProgress';
+} from '../recurrenceLabels';
 describe('Recurring list subtitles', () => {
   const now = new Date(2026, 4, 20, 12, 0); // 2026-05-20 local
 

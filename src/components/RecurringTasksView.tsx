@@ -19,9 +19,8 @@ import {
   formatFixedSnoozedSubtitle,
   formatRecurringDueSubtitle,
   formatRecurringListSubtitle,
-  getWindowProgress,
-  isWindowStopped,
-} from '../domain/windowProgress';
+} from '../domain/recurrenceLabels';
+import { getWindowProgress, isWindowStopped } from '../domain/windowProgress';
 import { sortRecurringByDueProximity, type RecurringSortEntry } from '../domain/sorting';
 import { useTodayKey } from '../hooks/useTodayKey';
 import { TaskCard } from './taskCard/TaskCard';

@@ -3,12 +3,8 @@ import type { RecurrenceRule, Task } from '../../types/task';
 import { completionTimestampForDate, formatDate } from '../dateUtils';
 import { getNextUncompletedOccurrenceDate, isTaskActivelySnoozed } from '../fixedRecurrence';
 import { isFixedOccurrenceSnoozed, isFixedTaskActivelySnoozed } from '../taskPredicates';
-import {
-  formatFixedSnoozedSubtitle,
-  formatRecurringDueSubtitle,
-  getMinimumSnoozeDate,
-  getWindowProgress,
-} from '../windowProgress';
+import { formatFixedSnoozedSubtitle, formatRecurringDueSubtitle } from '../recurrenceLabels';
+import { getMinimumSnoozeDate, getWindowProgress } from '../windowProgress';
 import { compactSyncData, parseSyncPayload } from '../../sync/syncPayload';
 import { tasksDueOnDate } from '../calendar';
 import { sortRecurringByDueProximity, type RecurringSortEntry } from '../sorting';

@@ -14,7 +14,7 @@ import {
   taskOccursOnDate,
 } from './fixedRecurrence';
 import { isCompletedOnDate, isSkippedOnDate } from './taskPredicates';
-import { formatRecurrenceLabel } from './windowProgress';
+import { formatRecurrenceLabel } from './recurrenceLabels';
 import { MAX_SCHEDULE_HISTORY } from '../sync/syncConstants';
 function normalizedWeekdays(weekdays: Weekday[] | undefined): string {
   if (!weekdays || weekdays.length === 0) return '';

@@ -1,14 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Task } from '../../types/task';
 import * as fixedRecurrence from '../fixedRecurrence';
+import { createNextOccurrenceCache, searchTasks } from '../search';
 import {
-  createNextOccurrenceCache,
   extractNotesSnippet,
   normalizeSearchText,
-  searchTasks,
   splitHighlightSegments,
   tokenizeSearchQuery,
-} from '../search';
+} from '../searchText';
 
 function makeTask(partial: Partial<Task> & Pick<Task, 'id' | 'title'>): Task {
   return {

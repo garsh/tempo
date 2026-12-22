@@ -6,7 +6,7 @@ import {
   orderBackupFileIdsNewestFirst,
   planCreatedBackupReconcile,
   selectBackupFileId,
-} from '../driveApi';
+} from '../driveBackupPlan';
 describe('Drive backup file id', () => {
   it('keeps the remembered id when it is still in the list', () => {
     expect(selectBackupFileId('older', ['newest', 'older', 'ancient'])).toBe('older');

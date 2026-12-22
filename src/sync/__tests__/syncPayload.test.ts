@@ -9,12 +9,8 @@ import {
   SyncPayloadError,
   utf8ByteLength,
 } from '../syncConstants';
-import {
-  clampTimestamp,
-  compactSyncData,
-  parseSyncPayload,
-  readResponseTextCapped,
-} from '../syncPayload';
+import { clampTimestamp } from '../syncSanitize';
+import { compactSyncData, parseSyncPayload, readResponseTextCapped } from '../syncPayload';
 import type { SyncData } from '../../types/task';
 
 const now = 1_700_000_000_000;

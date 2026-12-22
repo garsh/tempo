@@ -8,7 +8,8 @@ import {
   type RecurringSortEntry,
 } from '../sorting';
 import { getNextUncompletedOccurrenceDate } from '../fixedRecurrence';
-import { formatRecurrenceLabel, formatRecurringDueSubtitle, getWindowProgress } from '../windowProgress';
+import { formatRecurrenceLabel, formatRecurringDueSubtitle } from '../recurrenceLabels';
+import { getWindowProgress } from '../windowProgress';
 import type { Task } from '../../types/task';
 
 function task(partial: Partial<Task> & Pick<Task, 'id' | 'title'>): Task {

@@ -5,7 +5,7 @@ import {
   getSeasonPresets,
   isYearWrapAnnualWindow,
 } from '../../domain/annualWindow';
-import { formatRecurrenceLabel } from '../../domain/windowProgress';
+import { formatRecurrenceLabel } from '../../domain/recurrenceLabels';
 import { usePrefs } from '../../prefs/prefs';
 
 const ALL_MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;

@@ -17,7 +17,7 @@ import {
   taskOccursOnDate,
 } from '../fixedRecurrence';
 import { isCompleted, isCompletedOnDate, isRecurring, isSkippedOnDate } from '../taskPredicates';
-import { formatRecurrenceLabel } from '../windowProgress';
+import { formatRecurrenceLabel } from '../recurrenceLabels';
 import type { Task } from '../../types/task';
 
 describe('Recurrence Engine', () => {
