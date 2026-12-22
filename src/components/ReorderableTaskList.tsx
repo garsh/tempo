@@ -8,22 +8,6 @@ const MOVE_SLOP_PX = 8;
 const SETTLE_MS = 165;
 const PENDING_ORDER_TIMEOUT_MS = 1500;
 
-function nearestScrollport(start: HTMLElement | null): HTMLElement | null {
-  let el = start?.parentElement ?? null;
-  while (el) {
-    const overflowY = window.getComputedStyle(el).overflowY;
-    if (overflowY === 'auto' || overflowY === 'scroll' || overflowY === 'overlay') return el;
-    el = el.parentElement;
-  }
-  return null;
-}
-
-function listCanScroll(start: HTMLElement | null): boolean {
-  const port = nearestScrollport(start);
-  if (!port) return false;
-  return port.scrollHeight - port.clientHeight > 1;
-}
-
 function rowKey(task: Task): string {
   return task.dueAt ? `${task.id}:${task.dueAt}` : task.id;
 }
@@ -40,11 +24,6 @@ export interface RowDragProps {
   onRowPointerDown: (e: React.PointerEvent<HTMLDivElement>) => void;
   onRowClickCapture: (e: React.MouseEvent<HTMLDivElement>) => void;
   onRowContextMenu: (e: React.MouseEvent<HTMLDivElement>) => void;
-  /**
-   * `none` when this list cannot scroll, so a touch can move the row.
-   * `pan-y` while the list can scroll, so the same touch still scrolls.
-   */
-  reorderTouchAction: 'pan-y' | 'none';
 }
 
 interface ReorderableTaskListProps {
@@ -79,7 +58,6 @@ interface PendingPress {
   startX: number;
   startY: number;
   timerId: number;
-  requiresLongPress: boolean;
 }
 
 interface ActiveDrag {
@@ -129,8 +107,8 @@ function DropIndicator({ top }: { top: number }) {
 
 /**
  * Renders a list of tasks that can be reordered by dragging.
- * A scrollable list still requires a long press, so a vertical drag can scroll.
- * A list that cannot scroll also starts the drag as soon as the press moves.
+ * Pressing a row always requires a long press so vertical drags can scroll or pull
+ * and horizontal drags can swipe. Desktop mouse dragging on the grip handle starts immediately.
  * A short press that does not move stays a tap.
  */
 export function ReorderableTaskList({
@@ -142,7 +120,6 @@ export function ReorderableTaskList({
 }: ReorderableTaskListProps) {
   const [dragState, setDragState] = useState<DragState | null>(null);
   const [pendingOrderIds, setPendingOrderIds] = useState<string[] | null>(null);
-  const [canScroll, setCanScroll] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const rowRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const pendingRef = useRef<PendingPress | null>(null);
@@ -151,9 +128,6 @@ export function ReorderableTaskList({
   const suppressClickRef = useRef(false);
   const attachDragTouchRef = useRef<() => void>(() => {});
   const detachDragTouchRef = useRef<() => void>(() => {});
-  const beginDragRef = useRef<
-    (taskId: string, pointerId: number, startY: number, vibrate: boolean) => void
-  >(() => {});
 
   const tasksRef = useRef(tasks);
   const enabledRef = useLatest(enabled);
@@ -216,28 +190,6 @@ export function ReorderableTaskList({
   useEffect(() => {
     tasksRef.current = displayTasks;
   }, [displayTasks]);
-
-  useLayoutEffect(() => {
-    const root = containerRef.current;
-    if (!root) return;
-    const measure = () => {
-      const next = enabled && listCanScroll(root);
-      setCanScroll((prev) => (prev === next ? prev : next));
-    };
-    measure();
-    const port = nearestScrollport(root);
-    let observer: ResizeObserver | null = null;
-    if (typeof ResizeObserver !== 'undefined') {
-      observer = new ResizeObserver(measure);
-      observer.observe(root);
-      if (port) observer.observe(port);
-    }
-    window.addEventListener('resize', measure);
-    return () => {
-      observer?.disconnect();
-      window.removeEventListener('resize', measure);
-    };
-  }, [enabled, tasks.length]);
 
   useLayoutEffect(() => {
     const active = activeRef.current;
@@ -318,15 +270,9 @@ export function ReorderableTaskList({
         const dy = e.clientY - p.startY;
         if (Math.hypot(dx, dy) <= MOVE_SLOP_PX) return;
 
-        // Scrollable lists ignore movement so the page can scroll.
-        // Short lists start a reorder on a vertical move and leave a horizontal move for the action tray.
-        const startReorder = !p.requiresLongPress && Math.abs(dy) >= Math.abs(dx);
-        const taskId = p.taskId;
-        const pointerId = p.pointerId;
-        const startY = p.startY;
+        // Moving past slop before the long press fires cancels pending reorder
+        // so vertical drags can scroll/pull and horizontal drags can swipe.
         clearPending();
-        if (!startReorder) return;
-        beginDragRef.current(taskId, pointerId, startY, true);
       }
 
       const active = activeRef.current;
@@ -527,10 +473,6 @@ export function ReorderableTaskList({
     },
     []
   );
-  useLayoutEffect(() => {
-    beginDragRef.current = beginDrag;
-  });
-
   const handleRowPointerDown = useCallback(
     (taskId: string, e: React.PointerEvent<HTMLDivElement>) => {
       if (!enabledRef.current || tasksRef.current.length < 2 || settleTimerRef.current !== null) return;
@@ -549,10 +491,8 @@ export function ReorderableTaskList({
         return;
       }
 
-      // A list that fits starts reorder on move. A list that overflows keeps the
-      // long press so the same move can scroll. The timer still runs either way,
-      // so a still hold picks the row up on touch as well as with a mouse.
-      const requiresLongPress = listCanScroll(containerRef.current);
+      // Pressing a row always requires a long press so vertical drags can scroll/pull
+      // and horizontal drags can swipe.
       const timerId = window.setTimeout(() => {
         const current = pendingRef.current;
         if (!current || current.taskId !== taskId || current.pointerId !== pointerId) return;
@@ -560,7 +500,7 @@ export function ReorderableTaskList({
         beginDrag(taskId, pointerId, startY, true);
       }, LONG_PRESS_MS);
 
-      pendingRef.current = { taskId, pointerId, startX, startY, timerId, requiresLongPress };
+      pendingRef.current = { taskId, pointerId, startX, startY, timerId };
     },
     [beginDrag, clearPending, enabledRef]
   );
@@ -648,7 +588,6 @@ export function ReorderableTaskList({
           onRowPointerDown,
           onRowClickCapture: handleRowClickCapture,
           onRowContextMenu: handleRowContextMenu,
-          reorderTouchAction: canReorder && !canScroll ? 'none' : 'pan-y',
         });
       })}
     </div>

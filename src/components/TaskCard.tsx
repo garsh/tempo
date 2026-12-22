@@ -56,7 +56,7 @@ interface TaskCardProps {
   occurrenceDateStr?: string;
   /** Normalized search tokens highlighted inside title and notes preview. */
   highlightTokens?: string[];
-  /** Drag-to-reorder support. Scrollable lists use a long press; lists that fit drag on move. */
+  /** Drag-to-reorder support. Uses a long press on the row, or mouse drag via the grip handle. */
   reorderEnabled?: boolean;
   isDragging?: boolean;
   isSettling?: boolean;
@@ -67,8 +67,6 @@ interface TaskCardProps {
   onRowPointerDown?: (e: React.PointerEvent<HTMLDivElement>) => void;
   onRowClickCapture?: (e: React.MouseEvent<HTMLDivElement>) => void;
   onRowContextMenu?: (e: React.MouseEvent<HTMLDivElement>) => void;
-  /** `none` lets a short list drag on touch. Scrollable lists keep `pan-y`. */
-  reorderTouchAction?: 'pan-y' | 'none';
   /** Swipe action triggers */
   onMoveToSoon?: (task: Task) => void;
   onRequestChangeDate?: (task: Task, anchorRect?: DOMRect) => void;
@@ -134,7 +132,6 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
   onRowPointerDown,
   onRowClickCapture,
   onRowContextMenu,
-  reorderTouchAction,
   onMoveToSoon,
   onRequestChangeDate,
   onRequestLogDate,
@@ -801,7 +798,7 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
       <div
         ref={bodyRef}
         data-testid="task-card-body"
-        style={{ touchAction: reorderTouchAction === 'none' ? 'none' : 'pan-y' }}
+        style={{ touchAction: 'pan-y' }}
         className={`relative z-10 w-full flex items-start gap-3 desktop:gap-2.5 px-3 sm:px-4 ${
           selected
             ? 'bg-accent-soft'

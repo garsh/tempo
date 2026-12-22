@@ -478,7 +478,7 @@ describe('ReorderableTaskList touch scroll', () => {
     view.unmount();
   });
 
-  it('starts reorder on a vertical move when the list cannot scroll, and a tap still clicks', () => {
+  it('requires a long press even when the list cannot scroll, and a tap still clicks', () => {
     vi.useFakeTimers();
     const onReorder = vi.fn();
     const onDragActiveChange = vi.fn();
@@ -495,26 +495,26 @@ describe('ReorderableTaskList touch scroll', () => {
     expect(onDragActiveChange).not.toHaveBeenCalled();
     expect(tap.defaultPrevented).toBe(false);
 
-    act(() => {
-      row.dispatchEvent(pointer('pointerdown', 10, 10, 1));
-      vi.advanceTimersByTime(350);
-    });
-    expect(onDragActiveChange).toHaveBeenCalledWith(true);
-    act(() => {
-      window.dispatchEvent(pointer('pointerup', 10, 10, 0));
-      vi.advanceTimersByTime(200);
-    });
-    onDragActiveChange.mockClear();
-
+    // Horizontal move does not start reorder
     act(() => {
       row.dispatchEvent(pointer('pointerdown', 30, 10, 1));
       window.dispatchEvent(pointer('pointermove', 70, 12, 1));
+      vi.advanceTimersByTime(350);
     });
     expect(onDragActiveChange).not.toHaveBeenCalled();
 
+    // Vertical move before long press does not start reorder
     act(() => {
       row.dispatchEvent(pointer('pointerdown', 10, 10, 1));
       window.dispatchEvent(pointer('pointermove', 10, 40, 1));
+      vi.advanceTimersByTime(350);
+    });
+    expect(onDragActiveChange).not.toHaveBeenCalled();
+
+    // Holding still for 350ms starts reorder
+    act(() => {
+      row.dispatchEvent(pointer('pointerdown', 10, 10, 1));
+      vi.advanceTimersByTime(350);
     });
     expect(onDragActiveChange).toHaveBeenCalledWith(true);
     const move = dispatchTouch(window.document.body, 'touchmove', 10, 200);
@@ -545,6 +545,7 @@ describe('ReorderableTaskList touch scroll', () => {
 
     act(() => {
       row.dispatchEvent(pointer('pointerdown', 10, 10, 1));
+      vi.advanceTimersByTime(350);
       window.dispatchEvent(pointer('pointermove', 10, 40, 1));
       window.dispatchEvent(pointer('pointermove', 10, 200, 1));
       window.dispatchEvent(pointer('pointerup', 10, 200, 0));
@@ -565,7 +566,7 @@ describe('ReorderableTaskList touch scroll', () => {
     view.unmount();
   });
 
-  it('claims vertical touches on a short list and keeps them for a list that can scroll', () => {
+  it('keeps pan-y touch action on both short and scrollable lists', () => {
     const tasks = [
       task({ id: 'a', title: 'A', dueAt: null }),
       task({ id: 'b', title: 'B', dueAt: null }),
@@ -582,7 +583,7 @@ describe('ReorderableTaskList touch scroll', () => {
     );
     expect(
       short.container.querySelector<HTMLElement>('[data-testid="task-card-body"]')?.style.touchAction
-    ).toBe('none');
+    ).toBe('pan-y');
     short.unmount();
 
     const scrolling = mount(
@@ -608,6 +609,47 @@ describe('ReorderableTaskList touch scroll', () => {
       scrolling.container.querySelector<HTMLElement>('[data-testid="task-card-body"]')?.style.touchAction
     ).toBe('pan-y');
     scrolling.unmount();
+  });
+
+  it('starts reorder immediately on mouse pointerdown on the drag handle', () => {
+    vi.useFakeTimers();
+    const onDragActiveChange = vi.fn();
+    const view = mount(
+      <ReorderableTaskList
+        tasks={[
+          task({ id: 'a', title: 'A', dueAt: null }),
+          task({ id: 'b', title: 'B', dueAt: null }),
+        ]}
+        enabled
+        onReorder={vi.fn()}
+        onDragActiveChange={onDragActiveChange}
+        renderRow={(item, drag) => <TaskCard task={item} onComplete={vi.fn()} {...drag} />}
+      />
+    );
+    const handle = view.container.querySelector<HTMLElement>('[data-drag-handle="true"]');
+    if (!handle) throw new Error('drag handle not found');
+
+    act(() => {
+      handle.dispatchEvent(
+        new PointerEvent('pointerdown', {
+          bubbles: true,
+          cancelable: true,
+          pointerType: 'mouse',
+          button: 0,
+          buttons: 1,
+          clientX: 10,
+          clientY: 10,
+          pointerId: 1,
+        })
+      );
+    });
+    expect(onDragActiveChange).toHaveBeenCalledWith(true);
+
+    act(() => {
+      window.dispatchEvent(pointer('pointerup', 10, 10, 0));
+      vi.advanceTimersByTime(200);
+    });
+    view.unmount();
   });
 
   it('passes reorderEnabled via dragProps and keeps select-none without hover-pointer:select-text on reorderable TaskCards', () => {
