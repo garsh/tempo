@@ -1,4 +1,4 @@
-import { memo, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useLatest } from '../hooks/useLatest';
 import type { Task, TaskUrgency } from '../types/task';
 import {
@@ -30,6 +30,8 @@ import { globalSwipeCoordinator } from '../domain/swipeCoordinator';
 import { splitHighlightSegments } from '../domain/search';
 
 const SWIPE_EASE = 'transform 200ms cubic-bezier(0.16, 1, 0.3, 1)';
+const MOUSE_CLICK_MOVE_SLOP_PX = 4;
+const TOUCH_CLICK_MOVE_SLOP_PX = 8;
 
 /** Change Date + Snooze + Skip + Delete. Sized for 4 sm buttons (40px) plus padding and gaps. */
 export const SWIPE_DRAWER_WIDTH_WITH_SNOOZE = 208;
@@ -211,21 +213,49 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
   const currentOffsetRef = useRef(0);
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const drawerRef = useRef<HTMLDivElement | null>(null);
-  const touchStartRef = useRef<{ x: number; y: number; initialOffset: number } | null>(null);
-  const mouseStartRef = useRef<{
+  const touchStartRef = useRef<{
     x: number;
     y: number;
     initialOffset: number;
-    didSwipe: boolean;
+    didMove: boolean;
+  } | null>(null);
+  const mouseStartRef = useRef<{
+    pointerId: number;
+    pointerType: string;
+    x: number;
+    y: number;
+    initialOffset: number;
+    swipeState: 'undecided' | 'horizontal' | 'cancelled';
+    didMove: boolean;
   } | null>(null);
   const swipeDirectionRef = useRef<'horizontal' | 'vertical' | null>(null);
   const mouseCleanupRef = useRef<(() => void) | null>(null);
   const suppressClickRef = useRef(false);
+  const suppressClickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onSwipeChangeRef = useRef(onSwipeChange);
 
   useEffect(() => {
     onSwipeChangeRef.current = onSwipeChange;
   });
+
+  const clearClickSuppression = useCallback(() => {
+    if (suppressClickTimerRef.current !== null) {
+      clearTimeout(suppressClickTimerRef.current);
+      suppressClickTimerRef.current = null;
+    }
+    suppressClickRef.current = false;
+  }, []);
+
+  const suppressNextClick = useCallback(() => {
+    if (suppressClickTimerRef.current !== null) {
+      clearTimeout(suppressClickTimerRef.current);
+    }
+    suppressClickRef.current = true;
+    suppressClickTimerRef.current = setTimeout(() => {
+      suppressClickRef.current = false;
+      suppressClickTimerRef.current = null;
+    }, 220);
+  }, []);
 
   const stopMouseSwipeTracking = () => {
     const cleanup = mouseCleanupRef.current;
@@ -235,7 +265,13 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
     }
   };
 
-  useEffect(() => stopMouseSwipeTracking, []);
+  useEffect(
+    () => () => {
+      stopMouseSwipeTracking();
+      clearClickSuppression();
+    },
+    [clearClickSuppression]
+  );
 
   const setDrawerVisibility = (visible: boolean, interactive: boolean) => {
     if (!drawerRef.current) return;
@@ -312,10 +348,7 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
 
   const commitSwipe = (wasHorizontal: boolean) => {
     if (wasHorizontal) {
-      suppressClickRef.current = true;
-      setTimeout(() => {
-        suppressClickRef.current = false;
-      }, 220);
+      suppressNextClick();
 
       if (currentOffsetRef.current < -drawerWidthRef.current * 0.35) {
         openSwipe();
@@ -354,11 +387,13 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
 
     const handleTouchStart = (e: TouchEvent) => {
       if (e.touches.length !== 1) return;
+      clearClickSuppression();
       const touch = e.touches[0];
       touchStartRef.current = {
         x: touch.clientX,
         y: touch.clientY,
         initialOffset: isOpenRef.current ? -drawerWidthRef.current : 0,
+        didMove: false,
       };
       swipeDirectionRef.current = null;
     };
@@ -369,6 +404,10 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
       const touch = e.touches[0];
       const dx = touch.clientX - start.x;
       const dy = touch.clientY - start.y;
+
+      if (!start.didMove && Math.hypot(dx, dy) > TOUCH_CLICK_MOVE_SLOP_PX) {
+        start.didMove = true;
+      }
 
       if (swipeDirectionRef.current === null) {
         if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 7) {
@@ -383,10 +422,20 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
       }
     };
 
-    const handleTouchEnd = () => {
+    const handleTouchEnd = (e: TouchEvent) => {
+      const start = touchStartRef.current;
       const dir = swipeDirectionRef.current;
+      const touch = e.changedTouches?.[0];
+      const moved =
+        Boolean(start?.didMove) ||
+        (start != null &&
+          touch != null &&
+          Math.hypot(touch.clientX - start.x, touch.clientY - start.y) > TOUCH_CLICK_MOVE_SLOP_PX);
       touchStartRef.current = null;
       swipeDirectionRef.current = null;
+      if (moved) {
+        suppressNextClick();
+      }
       commitSwipeRef.current(dir === 'horizontal');
     };
 
@@ -410,74 +459,120 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
         }
       }
     };
-  }, [isDragging, task.id, drawerWidthRef]);
+  }, [isDragging, task.id, drawerWidthRef, clearClickSuppression, suppressNextClick]);
 
   const handleRowPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     onRowPointerDown?.(e);
-    if (e.pointerType === 'mouse' && e.button === 0 && !isDragging) {
+    if ((e.pointerType === 'mouse' || e.pointerType === 'pen') && e.button === 0 && !isDragging) {
       if ((e.target as HTMLElement).closest('button, input, a, [data-drag-handle="true"]')) return;
+      clearClickSuppression();
       stopMouseSwipeTracking();
+      const cardEl = e.currentTarget;
       mouseStartRef.current = {
+        pointerId: e.pointerId,
+        pointerType: e.pointerType,
         x: e.clientX,
         y: e.clientY,
         initialOffset: isOpenRef.current ? -drawerWidthRef.current : 0,
-        didSwipe: false,
+        swipeState: 'undecided',
+        didMove: false,
       };
       if (typeof window === 'undefined') return;
 
-      const onWinMove = (ev: PointerEvent) => {
-        if (ev.pointerType !== 'mouse' || !mouseStartRef.current) return;
-        if ((ev.buttons & 1) === 0) {
-          stopMouseSwipeTracking();
-          const { didSwipe } = mouseStartRef.current;
-          mouseStartRef.current = null;
-          commitSwipe(didSwipe);
+      const markMovedIfNeeded = (
+        ev: PointerEvent,
+        state: NonNullable<typeof mouseStartRef.current>
+      ) => {
+        if (state.didMove) return;
+        const dist = Math.hypot(ev.clientX - state.x, ev.clientY - state.y);
+        if (
+          dist > MOUSE_CLICK_MOVE_SLOP_PX ||
+          (ev.target instanceof Node && !cardEl.contains(ev.target))
+        ) {
+          state.didMove = true;
+        }
+      };
+
+      const onCardLeave = (ev: PointerEvent) => {
+        const state = mouseStartRef.current;
+        if (!state || ev.pointerId !== state.pointerId || ev.pointerType !== state.pointerType) {
           return;
         }
-        const dx = ev.clientX - mouseStartRef.current.x;
-        const dy = ev.clientY - mouseStartRef.current.y;
-        if (!mouseStartRef.current.didSwipe) {
-          if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
-            mouseStartRef.current = null;
-            stopMouseSwipeTracking();
-            return;
+        state.didMove = true;
+      };
+
+      const onWinMove = (ev: PointerEvent) => {
+        const state = mouseStartRef.current;
+        if (!state || ev.pointerId !== state.pointerId || ev.pointerType !== state.pointerType) {
+          return;
+        }
+        markMovedIfNeeded(ev, state);
+        if (ev.pointerType === 'mouse' && (ev.buttons & 1) === 0) {
+          stopMouseSwipeTracking();
+          mouseStartRef.current = null;
+          if (state.didMove) {
+            suppressNextClick();
           }
-          if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
-            mouseStartRef.current.didSwipe = true;
+          commitSwipeRef.current(state.swipeState === 'horizontal');
+          return;
+        }
+        const dx = ev.clientX - state.x;
+        const dy = ev.clientY - state.y;
+        if (state.swipeState === 'undecided') {
+          if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
+            state.swipeState = 'cancelled';
+          } else if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy)) {
+            state.swipeState = 'horizontal';
           }
         }
-        if (mouseStartRef.current.didSwipe) {
-          applySwipeOffset(mouseStartRef.current.initialOffset, dx);
+        if (state.swipeState === 'horizontal') {
+          applySwipeOffsetRef.current(state.initialOffset, dx);
         }
       };
 
       const onWinUp = (ev: PointerEvent) => {
-        if (ev.pointerType !== 'mouse') return;
+        const state = mouseStartRef.current;
+        if (!state || ev.pointerId !== state.pointerId || ev.pointerType !== state.pointerType) {
+          return;
+        }
+        markMovedIfNeeded(ev, state);
         stopMouseSwipeTracking();
-        if (!mouseStartRef.current) return;
-        const { didSwipe } = mouseStartRef.current;
         mouseStartRef.current = null;
-        commitSwipe(didSwipe);
+        if (state.didMove) {
+          suppressNextClick();
+        }
+        commitSwipeRef.current(state.swipeState === 'horizontal');
       };
 
       const onWinCancel = (ev: Event) => {
-        if (ev.type === 'pointercancel' && (ev as PointerEvent).pointerType !== 'mouse') return;
+        const state = mouseStartRef.current;
+        if (ev.type === 'pointercancel') {
+          const pe = ev as PointerEvent;
+          if (!state || pe.pointerId !== state.pointerId || pe.pointerType !== state.pointerType) {
+            return;
+          }
+        }
         stopMouseSwipeTracking();
-        if (!mouseStartRef.current) return;
-        const wasOpened = mouseStartRef.current.initialOffset !== 0;
+        if (!state) return;
+        const wasOpened = state.initialOffset !== 0;
         mouseStartRef.current = null;
+        if (state.didMove) {
+          suppressNextClick();
+        }
         if (wasOpened) {
-          openSwipe();
+          openSwipeRef.current();
         } else {
-          closeSwipe();
+          closeSwipeRef.current();
         }
       };
 
+      cardEl.addEventListener('pointerleave', onCardLeave);
       window.addEventListener('pointermove', onWinMove);
       window.addEventListener('pointerup', onWinUp);
       window.addEventListener('pointercancel', onWinCancel);
       window.addEventListener('blur', onWinCancel);
       mouseCleanupRef.current = () => {
+        cardEl.removeEventListener('pointerleave', onCardLeave);
         window.removeEventListener('pointermove', onWinMove);
         window.removeEventListener('pointerup', onWinUp);
         window.removeEventListener('pointercancel', onWinCancel);
@@ -614,7 +709,6 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
       onContextMenu={onRowContextMenu}
       onClick={(e) => {
         if (suppressClickRef.current) {
-          suppressClickRef.current = false;
           return;
         }
         if ((e.target as HTMLElement).closest('button, input, a')) {
@@ -631,6 +725,7 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
         activate();
       }}
       onDoubleClick={(e) => {
+        if (suppressClickRef.current) return;
         if ((e.target as HTMLElement).closest('button, input, a')) return;
         if (!isOpen) onEdit?.(task);
       }}

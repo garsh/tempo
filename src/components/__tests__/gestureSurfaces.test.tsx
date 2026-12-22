@@ -356,6 +356,213 @@ describe('TaskCard swipe', () => {
   });
 });
 
+describe('TaskCard click movement suppression', () => {
+  const closedDrawer = `translateX(${SWIPE_DRAWER_WIDTH_WITHOUT_SKIP}px)`;
+
+  function dispatchClick(el: Element) {
+    el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  }
+
+  function dispatchDoubleClick(el: Element) {
+    el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+  }
+
+  it('ignores click and double click after dragging vertically to another task and back, even when held over 300ms', () => {
+    vi.useFakeTimers();
+    const onSelectA = vi.fn();
+    const onEditA = vi.fn();
+    const onSelectB = vi.fn();
+    const view = mount(
+      <div>
+        <TaskCard
+          task={task({ id: 'a', title: 'Task A' })}
+          onComplete={vi.fn()}
+          onSelect={onSelectA}
+          onEdit={onEditA}
+        />
+        <TaskCard
+          task={task({ id: 'b', title: 'Task B' })}
+          onComplete={vi.fn()}
+          onSelect={onSelectB}
+        />
+      </div>
+    );
+    const cards = Array.from(view.container.querySelectorAll<HTMLElement>('[data-testid="task-card"]'));
+    const bodies = Array.from(view.container.querySelectorAll<HTMLElement>('[data-testid="task-card-body"]'));
+    const drawerA = cards[0].querySelector<HTMLElement>('[data-testid="task-action-drawer"]')!;
+
+    act(() => {
+      bodies[0].dispatchEvent(pointer('pointerdown', 100, 40, 1));
+      bodies[1].dispatchEvent(pointer('pointermove', 100, 100, 1));
+      vi.advanceTimersByTime(400);
+      bodies[0].dispatchEvent(pointer('pointermove', 100, 40, 1));
+      bodies[0].dispatchEvent(pointer('pointerup', 100, 40, 0));
+      dispatchClick(bodies[0]);
+      dispatchDoubleClick(bodies[0]);
+    });
+
+    expect(onSelectA).not.toHaveBeenCalled();
+    expect(onEditA).not.toHaveBeenCalled();
+    expect(onSelectB).not.toHaveBeenCalled();
+    expect(drawerA.style.transform).toBe(closedDrawer);
+    expect(isDrawerHidden(drawerA)).toBe(true);
+    view.unmount();
+  });
+
+  it('ignores click after leaving Task A across a short border distance onto Task B and returning', () => {
+    const onSelectA = vi.fn();
+    const view = mount(
+      <div>
+        <TaskCard
+          task={task({ id: 'a', title: 'Task A' })}
+          onComplete={vi.fn()}
+          onSelect={onSelectA}
+        />
+        <TaskCard
+          task={task({ id: 'b', title: 'Task B' })}
+          onComplete={vi.fn()}
+          onSelect={vi.fn()}
+        />
+      </div>
+    );
+    const cards = Array.from(view.container.querySelectorAll<HTMLElement>('[data-testid="task-card"]'));
+    const bodies = Array.from(view.container.querySelectorAll<HTMLElement>('[data-testid="task-card-body"]'));
+
+    act(() => {
+      bodies[0].dispatchEvent(pointer('pointerdown', 100, 40, 1));
+      cards[0].dispatchEvent(
+        new PointerEvent('pointerleave', {
+          bubbles: false,
+          cancelable: false,
+          clientX: 100,
+          clientY: 42,
+          pointerId: 1,
+          pointerType: 'mouse',
+          button: 0,
+          buttons: 1,
+        })
+      );
+      bodies[1].dispatchEvent(pointer('pointermove', 100, 42, 1));
+      bodies[0].dispatchEvent(pointer('pointermove', 100, 40, 1));
+      bodies[0].dispatchEvent(pointer('pointerup', 100, 40, 0));
+      dispatchClick(bodies[0]);
+    });
+
+    expect(onSelectA).not.toHaveBeenCalled();
+    view.unmount();
+  });
+
+  it('ignores click and double click after moving diagonally past slop and returning to the start point', () => {
+    const onSelect = vi.fn();
+    const onEdit = vi.fn();
+    const view = mount(
+      <TaskCard
+        task={task({ id: 'a', title: 'Task A' })}
+        onComplete={vi.fn()}
+        onSelect={onSelect}
+        onEdit={onEdit}
+      />
+    );
+    const body = cardBody(view.container);
+
+    act(() => {
+      body.dispatchEvent(pointer('pointerdown', 100, 40, 1));
+      body.dispatchEvent(pointer('pointermove', 106, 46, 1));
+      body.dispatchEvent(pointer('pointermove', 100, 40, 1));
+      body.dispatchEvent(pointer('pointerup', 100, 40, 0));
+      dispatchClick(body);
+      dispatchDoubleClick(body);
+    });
+
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(onEdit).not.toHaveBeenCalled();
+    view.unmount();
+  });
+
+  it('allows normal stationary clicks and micro-jitter within slop inside the card', () => {
+    const onSelect = vi.fn();
+    const view = mount(
+      <TaskCard
+        task={task({ id: 'a', title: 'Task A' })}
+        onComplete={vi.fn()}
+        onSelect={onSelect}
+      />
+    );
+    const body = cardBody(view.container);
+
+    act(() => {
+      body.dispatchEvent(pointer('pointerdown', 100, 40, 1));
+      body.dispatchEvent(pointer('pointerup', 100, 40, 0));
+      dispatchClick(body);
+    });
+    expect(onSelect).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      body.dispatchEvent(pointer('pointerdown', 100, 40, 1));
+      body.dispatchEvent(pointer('pointermove', 103, 42, 1));
+      body.dispatchEvent(pointer('pointerup', 102, 41, 0));
+      dispatchClick(body);
+    });
+    expect(onSelect).toHaveBeenCalledTimes(2);
+    view.unmount();
+  });
+
+  it('allows a fresh clean click immediately after a suppressed moved press', () => {
+    vi.useFakeTimers();
+    const onSelect = vi.fn();
+    const view = mount(
+      <TaskCard
+        task={task({ id: 'a', title: 'Task A' })}
+        onComplete={vi.fn()}
+        onSelect={onSelect}
+      />
+    );
+    const body = cardBody(view.container);
+
+    act(() => {
+      body.dispatchEvent(pointer('pointerdown', 100, 40, 1));
+      body.dispatchEvent(pointer('pointermove', 100, 80, 1));
+      body.dispatchEvent(pointer('pointermove', 100, 40, 1));
+      body.dispatchEvent(pointer('pointerup', 100, 40, 0));
+      dispatchClick(body);
+    });
+    expect(onSelect).not.toHaveBeenCalled();
+
+    // Fresh click within the 220ms suppression window should still activate
+    act(() => {
+      vi.advanceTimersByTime(50);
+      body.dispatchEvent(pointer('pointerdown', 100, 40, 1));
+      body.dispatchEvent(pointer('pointerup', 100, 40, 0));
+      dispatchClick(body);
+    });
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    view.unmount();
+  });
+
+  it('ignores click after a touch press moves vertically away and back', () => {
+    const onSelect = vi.fn();
+    const view = mount(
+      <TaskCard
+        task={task({ id: 'a', title: 'Task A' })}
+        onComplete={vi.fn()}
+        onSelect={onSelect}
+      />
+    );
+    const body = cardBody(view.container);
+
+    act(() => {
+      dispatchTouch(body, 'touchstart', 100, 40);
+      dispatchTouch(body, 'touchmove', 100, 90);
+      dispatchTouch(body, 'touchmove', 100, 40);
+      dispatchTouch(body, 'touchend', 100, 40);
+      dispatchClick(body);
+    });
+
+    expect(onSelect).not.toHaveBeenCalled();
+    view.unmount();
+  });
+});
+
 describe('ReorderableTaskList touch scroll', () => {
   function renderList(
     onReorder = vi.fn(),
