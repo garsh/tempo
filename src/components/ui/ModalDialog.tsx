@@ -53,6 +53,11 @@ export function ModalDialog({
   const onCloseRef = useLatest(onClose);
   const onOpenRef = useLatest(onOpen);
   const closingFromEffectRef = useRef(false);
+  // Effect cleanup calls dialog.close() so a removed modal does not leave the page
+  // inert. Chrome may dispatch that close event after a StrictMode remount has
+  // already cleared closingFromEffectRef and reopened the dialog. Count those
+  // programmatic closes so the late event does not call onClose.
+  const suppressCloseCountRef = useRef(0);
 
   const setDialogElement = useCallback((node: HTMLDialogElement | null) => {
     dialogRef.current = node;
@@ -70,6 +75,10 @@ export function ModalDialog({
 
     const handleNativeClose = () => {
       dialog.returnValue = '';
+      if (suppressCloseCountRef.current > 0) {
+        suppressCloseCountRef.current -= 1;
+        return;
+      }
       if (!closingFromEffectRef.current && openRef.current) {
         onCloseRef.current();
       }
@@ -137,6 +146,7 @@ export function ModalDialog({
     return () => {
       closingFromEffectRef.current = true;
       if (dialog.open) {
+        suppressCloseCountRef.current += 1;
         dialog.close();
       }
     };

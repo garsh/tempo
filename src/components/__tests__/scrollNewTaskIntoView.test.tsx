@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { mockDbState, notifyMockDbListeners } from './mockAppDb';
 import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,98 +7,6 @@ import type { Task, TaskInput } from '../../types/task';
 import { formatDate } from '../../domain/dateUtils';
 import { scrollTaskElementIntoView } from '../../domain/scrollTaskIntoView';
 import { PREFS_STORAGE_KEY, resetPrefsCache, updatePrefs } from '../../prefs/prefs';
-
-const mockDbState = vi.hoisted(() => ({
-  tasks: [] as Task[],
-  listeners: new Set<() => void>(),
-  nextId: 1,
-}));
-
-function notifyDbListeners() {
-  for (const fn of mockDbState.listeners) fn();
-}
-
-vi.mock('../../db/schema', () => ({
-  db: {
-    tasks: {
-      toArray: vi.fn(async () => [...mockDbState.tasks]),
-      get: vi.fn(async (id: string) => mockDbState.tasks.find((t) => t.id === id)),
-      put: vi.fn(async (task: Task) => {
-        const idx = mockDbState.tasks.findIndex((t) => t.id === task.id);
-        if (idx >= 0) mockDbState.tasks[idx] = task;
-        else mockDbState.tasks.push(task);
-        notifyDbListeners();
-      }),
-    },
-  },
-  initDatabase: vi.fn().mockResolvedValue(undefined),
-}));
-vi.mock('../../db/taskSave', () => ({
-  saveTask: vi.fn(async (taskInput: TaskInput): Promise<Task> => {
-    const existingIdx = taskInput.id
-      ? mockDbState.tasks.findIndex((t) => t.id === taskInput.id)
-      : -1;
-    const now = Date.now();
-    if (existingIdx >= 0) {
-      const prev = mockDbState.tasks[existingIdx];
-      const updated: Task = {
-        ...prev,
-        title: taskInput.title,
-        notes: taskInput.notes,
-        dueAt: taskInput.dueAt !== undefined ? taskInput.dueAt : prev.dueAt,
-        recurrence: taskInput.recurrence !== undefined ? taskInput.recurrence : prev.recurrence,
-        updatedAt: now,
-      };
-      mockDbState.tasks[existingIdx] = updated;
-      notifyDbListeners();
-      return updated;
-    }
-
-    const created: Task = {
-      id: `new-task-${mockDbState.nextId++}`,
-      title: taskInput.title,
-      notes: taskInput.notes,
-      dueAt: taskInput.dueAt ?? null,
-      recurrence: taskInput.recurrence ?? null,
-      completionHistory: taskInput.completionHistory ?? [],
-      skippedDates: taskInput.skippedDates ?? [],
-      createdAt: now,
-      updatedAt: now,
-      completedAt: null,
-      deletedAt: null,
-    };
-    mockDbState.tasks.push(created);
-    notifyDbListeners();
-    return created;
-  }),
-  softDeleteTask: vi.fn(async () => undefined),
-}));
-vi.mock('../../db/taskReorder', () => ({
-  reorderTasks: vi.fn(async () => undefined),
-}));
-vi.mock('../../db/taskCompletion', () => ({
-  completeTask: vi.fn(async () => null),
-  uncompleteTask: vi.fn(async () => null),
-  skipTaskOccurrence: vi.fn(async () => null),
-}));
-
-vi.mock('dexie-react-hooks', async () => {
-  const React = await import('react');
-  return {
-    useLiveQuery: () => {
-      const [tasks, setTasks] = React.useState<Task[]>(() => [...mockDbState.tasks]);
-      React.useEffect(() => {
-        const update = () => setTasks([...mockDbState.tasks]);
-        mockDbState.listeners.add(update);
-        update();
-        return () => {
-          mockDbState.listeners.delete(update);
-        };
-      }, []);
-      return tasks;
-    },
-  };
-});
 
 vi.mock('../../hooks/useAutoSync', () => ({
   useAutoSync: () => ({
@@ -396,6 +305,46 @@ describe('scrollTaskElementIntoView unit tests', () => {
   });
 });
 
+function installScrollSaveTask() {
+  mockDbState.saveTask.mockImplementation(async (taskInput: TaskInput): Promise<Task> => {
+    const existingIdx = taskInput.id
+      ? mockDbState.tasks.findIndex((t) => t.id === taskInput.id)
+      : -1;
+    const now = Date.now();
+    if (existingIdx >= 0) {
+      const prev = mockDbState.tasks[existingIdx];
+      const updated: Task = {
+        ...prev,
+        title: taskInput.title,
+        notes: taskInput.notes,
+        dueAt: taskInput.dueAt !== undefined ? taskInput.dueAt : prev.dueAt,
+        recurrence: taskInput.recurrence !== undefined ? taskInput.recurrence : prev.recurrence,
+        updatedAt: now,
+      };
+      mockDbState.tasks[existingIdx] = updated;
+      notifyMockDbListeners();
+      return updated;
+    }
+
+    const created: Task = {
+      id: `new-task-${mockDbState.nextId++}`,
+      title: taskInput.title,
+      notes: taskInput.notes,
+      dueAt: taskInput.dueAt ?? null,
+      recurrence: taskInput.recurrence ?? null,
+      completionHistory: taskInput.completionHistory ?? [],
+      skippedDates: taskInput.skippedDates ?? [],
+      createdAt: now,
+      updatedAt: now,
+      completedAt: null,
+      deletedAt: null,
+    };
+    mockDbState.tasks.push(created);
+    notifyMockDbListeners();
+    return created;
+  });
+}
+
 describe('App scroll new task into view integration', () => {
   const mounted: Array<() => void> = [];
 
@@ -406,6 +355,7 @@ describe('App scroll new task into view integration', () => {
     mockDbState.listeners.clear();
     mockDbState.nextId = 1;
     vi.clearAllMocks();
+    installScrollSaveTask();
     stubMatchMedia({ reducedMotion: false });
   });
 

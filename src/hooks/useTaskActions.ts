@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import type { TaskCardActionCallbacks } from '../components/CustomView';
+import type { TaskCardActionCallbacks } from '../components/shell/taskCardActionCallbacks';
 import type { ActiveMainView } from '../components/calendar/calendarStorage';
 import type { NewTaskPosition } from '../prefs/prefs';
 import type { Task } from '../types/task';

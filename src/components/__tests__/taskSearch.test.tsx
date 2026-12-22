@@ -1,65 +1,11 @@
 // @vitest-environment happy-dom
+import { mockDbState } from './mockAppDb';
 import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Task } from '../../types/task';
 import { completeTask } from '../../db/taskCompletion';
 import { formatDate } from '../../domain/dateUtils';
-const mockDbState = vi.hoisted(() => ({
-  tasks: [] as Task[],
-  listeners: new Set<() => void>(),
-}));
-
-function notifyDbListeners() {
-  for (const fn of mockDbState.listeners) fn();
-}
-
-vi.mock('../../db/schema', () => ({
-  db: {
-    tasks: {
-      toArray: vi.fn(async () => [...mockDbState.tasks]),
-      get: vi.fn(async (id: string) => mockDbState.tasks.find((t) => t.id === id)),
-      put: vi.fn(async (task: Task) => {
-        const idx = mockDbState.tasks.findIndex((t) => t.id === task.id);
-        if (idx >= 0) mockDbState.tasks[idx] = task;
-        else mockDbState.tasks.push(task);
-        notifyDbListeners();
-      }),
-    },
-  },
-  initDatabase: vi.fn().mockResolvedValue(undefined),
-}));
-vi.mock('../../db/taskSave', () => ({
-  saveTask: vi.fn(async () => undefined),
-  softDeleteTask: vi.fn(async () => undefined),
-}));
-vi.mock('../../db/taskReorder', () => ({
-  reorderTasks: vi.fn(async () => undefined),
-}));
-vi.mock('../../db/taskCompletion', () => ({
-  completeTask: vi.fn(async () => null),
-  uncompleteTask: vi.fn(async () => null),
-  skipTaskOccurrence: vi.fn(async () => null),
-}));
-
-vi.mock('dexie-react-hooks', async () => {
-  const React = await import('react');
-  return {
-    useLiveQuery: () => {
-      const [tasks, setTasks] = React.useState<Task[]>(() => [...mockDbState.tasks]);
-      React.useEffect(() => {
-        const update = () => setTasks([...mockDbState.tasks]);
-        mockDbState.listeners.add(update);
-        update();
-        return () => {
-          mockDbState.listeners.delete(update);
-        };
-      }, []);
-      return tasks;
-    },
-  };
-});
-
 vi.mock('../../hooks/useAutoSync', () => ({
   useAutoSync: () => ({
     status: { phase: 'idle', lastSyncedAt: null, lastError: null, dirty: false },

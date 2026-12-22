@@ -7,11 +7,9 @@ import type { ActiveMainView } from './calendarStorage';
 import { addDays, formatDate } from '../../domain/dateUtils';
 import type { LayoutMode } from '../../hooks/useLayoutMode';
 import type { Task } from '../../types/task';
-import {
-  RecurringTasksSection,
-  SoonTasksSection,
-  type TaskCardActionCallbacks,
-} from '../CustomView';
+import { RecurringTasksSection } from '../RecurringTasksSection';
+import { SoonTasksSection } from '../soon/SoonView';
+import type { TaskCardActionCallbacks } from '../shell/taskCardActionCallbacks';
 import { ReorderableTaskList } from '../ReorderableTaskList';
 import { TaskColumnLayout } from '../shell/TaskColumnLayout';
 import { TaskGroupHeader } from '../shell/TaskGroupHeader';

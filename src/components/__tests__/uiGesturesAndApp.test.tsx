@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { mockDbState as dbMocks, notifyMockDbListeners } from './mockAppDb';
 import { act, type ReactElement, useRef } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,95 +10,6 @@ import { resetBottomBannerCoordinator } from '../../domain/bottomBannerCoordinat
 import { MEDIA_DESKTOP, MEDIA_SPLIT, MEDIA_WIDE_DESKTOP } from '../../hooks/useLayoutMode';
 import { useCalendarPullGesture } from '../../hooks/useCalendarPullGesture';
 import { PREFS_STORAGE_KEY, resetPrefsCache } from '../../prefs/prefs';
-const dbMocks = vi.hoisted(() => ({
-  tasks: [] as Task[],
-  listeners: new Set<() => void>(),
-  restoreTaskSnapshot: vi.fn(async () => undefined),
-  completeTask: vi.fn<(id: string, dateStr?: string) => Promise<Task | null>>(async () => null),
-  uncompleteTask: vi.fn<(id: string, dateStr?: string) => Promise<Task | null>>(async () => null),
-  skipTaskOccurrence: vi.fn<(id: string, dateStr: string) => Promise<Task | null>>(async () => null),
-  softDeleteTask: vi.fn<(id: string) => Promise<void>>(async () => undefined),
-  unskipTaskOccurrence: vi.fn<(id: string, dateStr: string) => Promise<Task | null>>(async () => null),
-}));
-
-function notifyDbListeners() {
-  for (const fn of dbMocks.listeners) fn();
-}
-
-vi.mock('../../db/schema', () => ({
-  db: {
-    tasks: {
-      toArray: vi.fn(async () => [...dbMocks.tasks]),
-      get: vi.fn(async (id: string) => dbMocks.tasks.find((t) => t.id === id)),
-      put: vi.fn(async (task: Task) => {
-        const idx = dbMocks.tasks.findIndex((t) => t.id === task.id);
-        if (idx >= 0) dbMocks.tasks[idx] = task;
-        else dbMocks.tasks.push(task);
-        notifyDbListeners();
-      }),
-    },
-  },
-  initDatabase: vi.fn().mockResolvedValue(undefined),
-}));
-vi.mock('../../db/taskSave', () => ({
-  saveTask: vi.fn(async () => undefined),
-  setTaskEndOnDate: vi.fn(async () => undefined),
-  softDeleteTask: dbMocks.softDeleteTask,
-  stopRecurringTask: vi.fn(async () => null),
-}));
-vi.mock('../../db/taskReorder', () => ({
-  reorderTasks: vi.fn(async () => undefined),
-}));
-vi.mock('../../db/taskCompletion', () => ({
-  completeTask: dbMocks.completeTask,
-  uncompleteTask: dbMocks.uncompleteTask,
-  undoCompleteSoonTask: vi.fn(async () => null),
-  logTaskCompletion: vi.fn(async () => undefined),
-  removeTaskCompletion: vi.fn(async () => undefined),
-  skipTaskOccurrence: dbMocks.skipTaskOccurrence,
-  unskipTaskOccurrence: dbMocks.unskipTaskOccurrence,
-  updateTaskCompletionDate: vi.fn(async () => null),
-}));
-vi.mock('../../db/taskMoveRecurring', () => ({
-  moveRecurringOccurrenceOnly: vi.fn(async () => null),
-  moveRecurringSeries: vi.fn(async () => null),
-}));
-vi.mock('../../db/taskSnapshot', () => ({
-  restoreTaskSnapshot: dbMocks.restoreTaskSnapshot,
-  restoreTaskSnapshots: vi.fn(async () => undefined),
-}));
-vi.mock('../../db/maintenance', () => ({
-  clearAllData: vi.fn(async () => 0),
-  getClearAllDataPreview: vi.fn(async () => ({
-    openTasks: 0,
-    completedTasks: 0,
-    activeTasks: 0,
-  })),
-  clearSampleTasks: vi.fn(async () => 0),
-  loadSampleTasks: vi.fn(async () => 0),
-}));
-vi.mock('../../db/sampleData', () => ({
-  isSampleId: vi.fn(() => false),
-}));
-
-vi.mock('dexie-react-hooks', async () => {
-  const React = await import('react');
-  return {
-    useLiveQuery: () => {
-      const [tasks, setTasks] = React.useState<Task[]>(() => [...dbMocks.tasks]);
-      React.useEffect(() => {
-        const update = () => setTasks([...dbMocks.tasks]);
-        dbMocks.listeners.add(update);
-        update();
-        return () => {
-          dbMocks.listeners.delete(update);
-        };
-      }, []);
-      return tasks;
-    },
-  };
-});
-
 vi.mock('../../hooks/useAutoSync', () => ({
   useAutoSync: () => ({
     status: { phase: 'idle', lastSyncedAt: null, lastError: null, account: null },
@@ -207,7 +119,7 @@ describe('UI interactions, keyboard accessibility, and banners', () => {
         ],
       };
       dbMocks.tasks[idx] = next;
-      notifyDbListeners();
+      notifyMockDbListeners();
       return next;
     });
     dbMocks.skipTaskOccurrence.mockImplementation(async (id: string, dateStr: string) => {
@@ -219,14 +131,14 @@ describe('UI interactions, keyboard accessibility, and banners', () => {
         skippedDates: [...(cur.skippedDates ?? []), dateStr],
       };
       dbMocks.tasks[idx] = next;
-      notifyDbListeners();
+      notifyMockDbListeners();
       return next;
     });
     dbMocks.softDeleteTask.mockImplementation(async (id: string) => {
       const idx = dbMocks.tasks.findIndex((t) => t.id === id);
       if (idx >= 0) {
         dbMocks.tasks[idx] = { ...dbMocks.tasks[idx], deletedAt: Date.now() };
-        notifyDbListeners();
+        notifyMockDbListeners();
       }
     });
     dbMocks.unskipTaskOccurrence.mockClear();

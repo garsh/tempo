@@ -1,36 +1,11 @@
 // @vitest-environment happy-dom
+import { mockDbState as dbMocks } from '../../__tests__/mockAppDb';
 import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Task } from '../../../types/task';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-
-const dbMocks = vi.hoisted(() => ({
-  clearAllData: vi.fn(async () => 4),
-  clearSampleTasks: vi.fn(async () => 0),
-  getClearAllDataPreview: vi.fn(async () => ({
-    openTasks: 3,
-    completedTasks: 5,
-    activeTasks: 8,
-  })),
-  isSampleId: vi.fn(() => false),
-  loadSampleTasks: vi.fn(async () => 0),
-  db: {
-    tasks: { toArray: vi.fn(async () => []) },
-  },
-}));
-
-vi.mock('../../../db/schema', () => ({ db: dbMocks.db }));
-vi.mock('../../../db/maintenance', () => ({
-  clearAllData: dbMocks.clearAllData,
-  clearSampleTasks: dbMocks.clearSampleTasks,
-  getClearAllDataPreview: dbMocks.getClearAllDataPreview,
-  loadSampleTasks: dbMocks.loadSampleTasks,
-}));
-vi.mock('../../../db/sampleData', () => ({
-  isSampleId: dbMocks.isSampleId,
-}));
 
 const dataTransferMocks = vi.hoisted(() => ({
   exportJsonBackup: vi.fn(async () => 'Exported 8 tasks.'),
@@ -114,6 +89,12 @@ describe('SettingsPage Backup & Diagnostics', () => {
   beforeEach(() => {
     localStorage.clear();
     vi.clearAllMocks();
+    dbMocks.clearAllData.mockResolvedValue(4);
+    dbMocks.getClearAllDataPreview.mockResolvedValue({
+      openTasks: 3,
+      completedTasks: 5,
+      activeTasks: 8,
+    });
   });
 
   afterEach(() => {

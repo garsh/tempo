@@ -2,13 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import {
   BellOff,
   Calendar,
-  Check,
   Clock,
   Moon,
-  Plus,
   RefreshCw,
-  Trash2,
-  X,
 } from 'lucide-react';
 import { formatShortSnoozeDate, parseDate } from '../../domain/dateUtils';
 import type { RecurringMoveScope } from '../../domain/moveRecurring';
@@ -19,6 +15,8 @@ import { DateChoiceMenu } from '../menu/DateChoiceMenu';
 import { RepeatChoiceMenu } from '../menu/RepeatChoiceMenu';
 import { SnoozeChoiceMenu } from '../menu/SnoozeChoiceMenu';
 import { DawnIcon } from '../ui/DawnIcon';
+import { QuickAddFrame } from './QuickAddFrame';
+import { QuickAddRecurringMoveBanner } from './QuickAddRecurringMoveBanner';
 import { RepeatPanel } from './RepeatPanel';
 import { useQuickAddForm } from './useQuickAddForm';
 
@@ -358,82 +356,16 @@ export function QuickAddSheet({
   );
 
   const recurringMoveBannerEl =
-    form.recurringMoveAnalysis && form.initialFromDate && form.targetDatePart
-      ? (() => {
-          const includeYear = form.initialFromDate.slice(0, 4) !== form.targetDatePart.slice(0, 4);
-          const formatMoveDate = (dateStr: string) =>
-            parseDate(dateStr).toLocaleDateString(undefined, {
-              weekday: 'short',
-              month: 'short',
-              day: 'numeric',
-              ...(includeYear ? { year: 'numeric' } : {}),
-            });
-          const fromLabel = formatMoveDate(form.initialFromDate);
-          const toLabel = formatMoveDate(form.targetDatePart);
-
-          return (
-            <div
-              data-testid="quick-add-recurring-move-banner"
-              className="mx-4 mb-2 p-2.5 rounded-xl bg-sidebar border border-line space-y-2 text-xs sm:text-sm"
-            >
-              <div
-                role="radiogroup"
-                aria-label="Apply date change to"
-                className="grid grid-cols-2 p-0.5 rounded-xl bg-surface border border-line"
-              >
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={form.moveScope === 'occurrence'}
-                  onClick={() => form.setMoveScope('occurrence')}
-                  className={`px-2.5 py-1.5 rounded-[10px] text-xs font-semibold transition-colors cursor-pointer ${
-                    form.moveScope === 'occurrence'
-                      ? 'bg-accent text-white shadow-xs'
-                      : 'text-secondary hover:text-ink'
-                  }`}
-                >
-                  Only this occurrence
-                </button>
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={form.moveScope === 'series'}
-                  onClick={() => form.setMoveScope('series')}
-                  className={`px-2.5 py-1.5 rounded-[10px] text-xs font-semibold transition-colors cursor-pointer ${
-                    form.moveScope === 'series'
-                      ? 'bg-accent text-white shadow-xs'
-                      : 'text-secondary hover:text-ink'
-                  }`}
-                >
-                  Move recurring task
-                </button>
-              </div>
-              <p className="text-xs text-secondary leading-snug">
-                {form.moveScope === 'occurrence'
-                  ? `Move ${fromLabel} to ${toLabel}. Repeats stay ${form.recurringMoveAnalysis.currentScheduleLabel}.`
-                  : form.recurringMoveAnalysis.isDaily
-                    ? `Start daily schedule on ${toLabel}. Past occurrences stay in history.`
-                    : `Change schedule to ${form.recurringMoveAnalysis.nextScheduleLabel}, starting ${toLabel}. Past occurrences stay in history.`}
-              </p>
-              {form.moveScope === 'occurrence' && form.recurringMoveAnalysis.hasCollisionOnTarget && (
-                <p className="text-xs font-medium text-amber-600 dark:text-amber-400">
-                  Already scheduled on {toLabel} — this will combine with that occurrence.
-                </p>
-              )}
-              {form.moveScope === 'series' && form.recurringMoveAnalysis.endDateExtendedTo && (
-                <p className="text-xs font-medium text-accent">
-                  End date extends to {form.recurringMoveAnalysis.endDateExtendedTo}.
-                </p>
-              )}
-              {form.moveScope === 'occurrence' && form.recurringTextChanged && (
-                <p className="text-xs text-muted">
-                  Title and notes changes will apply to the recurring task.
-                </p>
-              )}
-            </div>
-          );
-        })()
-      : null;
+    form.recurringMoveAnalysis && form.initialFromDate && form.targetDatePart ? (
+      <QuickAddRecurringMoveBanner
+        initialFromDate={form.initialFromDate}
+        targetDatePart={form.targetDatePart}
+        moveScope={form.moveScope}
+        setMoveScope={form.setMoveScope}
+        analysis={form.recurringMoveAnalysis}
+        recurringTextChanged={form.recurringTextChanged}
+      />
+    ) : null;
 
   const choiceMenusEl = (
     <>
@@ -598,226 +530,29 @@ export function QuickAddSheet({
     );
   };
 
-  const renderSubmitButton = (variant: 'drawer' | 'sheet') => (
-    <button
-      type="button"
-      aria-label={form.isEditMode ? 'Save routine' : 'Create routine'}
-      disabled={!form.canSubmit || form.isSubmitting}
-      onClick={() => void form.handleSubmit()}
-      className={`${variant === 'sheet' ? 'shrink-0 ' : ''}inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl ${
-        variant === 'sheet' ? 'text-[14px] sm:text-[15px]' : 'text-[14px]'
-      } font-bold tracking-wide transition-all ${
-        form.canSubmit && !form.isSubmitting
-          ? `bg-accent hover:bg-accent-hover active:scale-95 text-white ${
-              variant === 'sheet' ? 'shadow-md' : 'shadow-sm'
-            } shadow-accent/25 cursor-pointer`
-          : 'bg-zinc-200 dark:bg-zinc-700 text-zinc-400 dark:text-zinc-500 cursor-not-allowed'
-      }`}
-    >
-      {form.isEditMode ? (
-        <Check className="w-4 h-4 stroke-[3]" />
-      ) : (
-        <Plus className="w-4 h-4 stroke-[3]" />
-      )}
-      <span>{form.isEditMode ? 'Save' : 'Create'}</span>
-    </button>
-  );
-
-  const renderSheetDeleteButton = (sizeClass: string) =>
-    form.isEditMode && initialTask && onRequestDelete ? (
-      <button
-        type="button"
-        onClick={() => onRequestDelete(initialTask)}
-        aria-label="Delete routine"
-        className={`${sizeClass} flex items-center justify-center rounded-lg text-overdue hover:bg-red-500/10 transition-colors cursor-pointer`}
-      >
-        <Trash2 className="w-4 h-4" />
-      </button>
-    ) : null;
-
-  if (presentation === 'drawer') {
-    return (
-      <>
-        <aside
-          data-testid="quick-add-sheet"
-          data-presentation="drawer"
-          role="dialog"
-          aria-label={form.isEditMode ? 'Edit routine' : 'Add routine'}
-          className={`${
-            overlayDrawer
-              ? 'absolute inset-y-0 right-0 z-40 shadow-[-8px_0_28px_var(--shadow-color)] min-[1680px]:static min-[1680px]:shadow-none'
-              : 'relative z-20 shrink-0'
-          } w-[380px] xl:w-[420px] max-w-[calc(100%-24px)] h-full bg-elevated border-l border-line flex flex-col overflow-hidden`}
-        >
-          <div className="shrink-0 h-14 px-5 border-b border-line flex items-center justify-between gap-2">
-            <span className="text-[14px] font-bold uppercase tracking-wider text-secondary">
-              {form.isEditMode ? 'Edit Routine' : 'New Routine'}
-            </span>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close"
-              title="Close (Esc)"
-              className="w-8 h-8 flex items-center justify-center rounded-lg text-secondary hover:text-ink hover:bg-hover transition-colors cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-
-          <div className="flex-1 min-h-0 overflow-y-auto scroll-stable">
-            <div className="px-5 pt-4">
-              {renderTitleAndDescriptionFields({
-                titleTextClass: 'text-[20px]',
-                notesWrapperClass: 'py-1.5 text-[15px]',
-                notesMinLines: '4lh',
-                notesRows: 4,
-              })}
-            </div>
-
-            {snoozeBannerEl}
-            {recurringMoveBannerEl}
-
-            <div className="flex items-center gap-2 px-4 pt-2 pb-3 flex-wrap">
-              {dateChipControl}
-              {repeatChipControl}
-            </div>
-
-            {repeatPanelEl}
-          </div>
-
-          <div className="shrink-0 px-5 py-3 border-t border-line bg-elevated flex items-center justify-between gap-2">
-            {form.isEditMode && initialTask && onRequestDelete ? (
-              <button
-                type="button"
-                onClick={() => onRequestDelete(initialTask)}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[13px] font-semibold text-overdue hover:bg-red-500/10 transition-colors cursor-pointer"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Delete</span>
-              </button>
-            ) : (
-              <span className="text-[12px] text-muted">Ctrl+Enter to save</span>
-            )}
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-3.5 py-2 rounded-xl text-[14px] font-semibold text-secondary hover:text-ink hover:bg-hover transition-colors cursor-pointer"
-              >
-                Cancel
-              </button>
-              {renderSubmitButton('drawer')}
-            </div>
-          </div>
-        </aside>
-        {choiceMenusEl}
-      </>
-    );
-  }
-
-  const expanded = descriptionExpandsDialog(form.notes);
-
-  const shellClass = expanded
-    ? 'fixed inset-0 z-[60] flex flex-col bg-elevated overflow-y-auto pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]'
-    : 'relative w-full max-w-xl sm:max-w-2xl flex flex-col bg-elevated rounded-2xl sm:rounded-3xl border border-line/80 shadow-2xl overflow-y-auto';
-
-  const dialogStyle: React.CSSProperties | undefined = expanded
-    ? keyboardInset > 0
-      ? { bottom: `${keyboardInset}px`, paddingBottom: '0px' }
-      : undefined
-    : {
-        maxHeight:
-          keyboardInset > 0
-            ? `calc(100dvh - ${keyboardInset}px - max(24px, env(safe-area-inset-top)))`
-            : 'calc(100dvh - max(16px, env(safe-area-inset-top)) - max(16px, env(safe-area-inset-bottom)))',
-      };
-
   return (
-    <div
-      className={
-        expanded
-          ? 'fixed inset-0 z-[60]'
-          : `fixed inset-0 z-[60] flex items-start justify-center p-2.5 sm:p-5 compact-landscape:p-2 ${
-              form.panel !== 'none'
-                ? 'pt-[max(8px,env(safe-area-inset-top))] sm:pt-6 compact-landscape:pt-2'
-                : 'pt-[max(12px,env(safe-area-inset-top))] sm:pt-14 compact-landscape:pt-2'
-            }`
-      }
-      data-testid="quick-add-sheet"
-    >
-      <button
-        type="button"
-        className="fixed inset-0 bg-scrim hover-pointer:backdrop-blur-[2px]"
-        aria-label="Dismiss"
-        onClick={onClose}
-      />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={form.isEditMode ? 'Edit routine' : 'Add routine'}
-        className={shellClass}
-        style={dialogStyle}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {expanded ? (
-          <div className="flex items-center h-14 px-3 border-b border-line">
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close"
-              className="w-10 h-10 flex items-center justify-center text-secondary hover:text-ink cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
-            <span className="flex-1 text-[17px] font-bold text-ink">
-              {form.isEditMode ? 'Edit Routine' : 'New Routine'}
-            </span>
-            {renderSheetDeleteButton('w-10 h-10')}
-          </div>
-        ) : (
-          <div className="flex items-center justify-between px-4 sm:px-5 pt-1.5 pb-0.5">
-            <span className="text-xs font-bold uppercase tracking-wider text-secondary">
-              {form.isEditMode ? 'Edit Routine' : 'New Routine'}
-            </span>
-            <div className="flex items-center gap-0.5">
-              {renderSheetDeleteButton('w-9 h-9')}
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Close"
-                className="w-9 h-9 -mr-1.5 flex items-center justify-center text-secondary hover:text-ink hover:bg-hover rounded-lg transition-colors cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-        )}
-
-        <div className={`px-4 sm:px-5 ${expanded ? 'pt-4 flex-1' : 'pt-2'}`}>
-          {renderTitleAndDescriptionFields({
-            titleTextClass: 'text-[20px] sm:text-[22px]',
-            notesWrapperClass: 'py-1 text-[15px] sm:text-[16px]',
-            notesMinLines: expanded ? '6lh' : '1lh',
-            notesRows: expanded ? 6 : 1,
-          })}
-        </div>
-
-        {snoozeBannerEl}
-        {recurringMoveBannerEl}
-
-        {/* Toolbar */}
-        <div className="flex items-center gap-1.5 px-3 pt-1 pb-2 flex-nowrap min-w-0">
-          {dateChipControl}
-          {repeatChipControl}
-
-          <div className="flex-1 min-w-1" />
-          {renderSubmitButton('sheet')}
-        </div>
-
-        {/* Repeat Panel */}
-        {repeatPanelEl}
-      </div>
-      {choiceMenusEl}
-    </div>
+    <QuickAddFrame
+      presentation={presentation}
+      overlayDrawer={overlayDrawer}
+      isEditMode={form.isEditMode}
+      panel={form.panel}
+      expanded={descriptionExpandsDialog(form.notes)}
+      keyboardInset={keyboardInset}
+      canSubmit={form.canSubmit}
+      isSubmitting={form.isSubmitting}
+      showDelete={Boolean(form.isEditMode && initialTask && onRequestDelete)}
+      onClose={onClose}
+      onDelete={() => {
+        if (initialTask && onRequestDelete) onRequestDelete(initialTask);
+      }}
+      onSubmit={() => void form.handleSubmit()}
+      renderTitleFields={renderTitleAndDescriptionFields}
+      snoozeBanner={snoozeBannerEl}
+      recurringMoveBanner={recurringMoveBannerEl}
+      dateChip={dateChipControl}
+      repeatChip={repeatChipControl}
+      repeatPanel={repeatPanelEl}
+      choiceMenus={choiceMenusEl}
+    />
   );
 }

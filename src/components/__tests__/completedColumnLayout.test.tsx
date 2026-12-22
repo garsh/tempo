@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { mockDbState } from './mockAppDb';
 import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,89 +10,6 @@ import { App } from '../../App';
 import { TaskColumnLayout } from '../../components/shell/TaskColumnLayout';
 import { CustomOffCalendarView } from '../../components/CustomView';
 import { resetPrefsCache, updatePrefs } from '../../prefs/prefs';
-
-const mockDbState = vi.hoisted(() => ({
-  tasks: [] as Task[],
-  listeners: new Set<() => void>(),
-}));
-
-function notifyDbListeners() {
-  for (const fn of mockDbState.listeners) fn();
-}
-
-vi.mock('../../db/schema', () => ({
-  db: {
-    tasks: {
-      toArray: vi.fn(async () => [...mockDbState.tasks]),
-      get: vi.fn(async (id: string) => mockDbState.tasks.find((t) => t.id === id)),
-      put: vi.fn(async (task: Task) => {
-        const idx = mockDbState.tasks.findIndex((t) => t.id === task.id);
-        if (idx >= 0) mockDbState.tasks[idx] = task;
-        else mockDbState.tasks.push(task);
-        notifyDbListeners();
-      }),
-    },
-  },
-  initDatabase: vi.fn().mockResolvedValue(undefined),
-}));
-vi.mock('../../db/taskSave', () => ({
-  saveTask: vi.fn(async () => undefined),
-  setTaskEndOnDate: vi.fn(async () => undefined),
-  softDeleteTask: vi.fn(async () => undefined),
-  stopRecurringTask: vi.fn(async () => null),
-}));
-vi.mock('../../db/taskReorder', () => ({
-  reorderTasks: vi.fn(async () => undefined),
-}));
-vi.mock('../../db/taskCompletion', () => ({
-  completeTask: vi.fn(async () => null),
-  uncompleteTask: vi.fn(async () => null),
-  undoCompleteSoonTask: vi.fn(async () => null),
-  logTaskCompletion: vi.fn(async () => undefined),
-  removeTaskCompletion: vi.fn(async () => undefined),
-  skipTaskOccurrence: vi.fn(async () => null),
-  unskipTaskOccurrence: vi.fn(async () => null),
-  updateTaskCompletionDate: vi.fn(async () => null),
-}));
-vi.mock('../../db/taskMoveRecurring', () => ({
-  moveRecurringOccurrenceOnly: vi.fn(async () => null),
-  moveRecurringSeries: vi.fn(async () => null),
-}));
-vi.mock('../../db/taskSnapshot', () => ({
-  restoreTaskSnapshot: vi.fn(async () => undefined),
-  restoreTaskSnapshots: vi.fn(async () => undefined),
-}));
-vi.mock('../../db/maintenance', () => ({
-  clearAllData: vi.fn(async () => 0),
-  getClearAllDataPreview: vi.fn(async () => ({
-    openTasks: 0,
-    completedTasks: 0,
-    activeTasks: 0,
-  })),
-  clearSampleTasks: vi.fn(async () => 0),
-  loadSampleTasks: vi.fn(async () => 0),
-}));
-vi.mock('../../db/sampleData', () => ({
-  isSampleId: vi.fn(() => false),
-}));
-
-vi.mock('dexie-react-hooks', async () => {
-  const React = await import('react');
-  return {
-    useLiveQuery: () => {
-      const [tasks, setTasks] = React.useState<Task[]>(() => [...mockDbState.tasks]);
-      React.useEffect(() => {
-        const update = () => setTasks([...mockDbState.tasks]);
-        mockDbState.listeners.add(update);
-        update();
-        return () => {
-          mockDbState.listeners.delete(update);
-        };
-      }, []);
-      return tasks;
-    },
-  };
-});
 
 vi.mock('../../hooks/useAutoSync', () => ({
   useAutoSync: () => ({

@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { daysInAnnualMonth, sanitizeAnnualWindow } from '../../domain/annualWindow';
+import { buildQuickAddRecurrence } from './buildQuickAddRecurrence';
 import { dueAtForSelectedDay } from '../calendar/calendarNav';
 import {
   addDays,
@@ -26,7 +27,6 @@ import { useLatest } from '../../hooks/useLatest';
 import { useTodayKey } from '../../hooks/useTodayKey';
 import type {
   IntervalUnit,
-  RecurrenceRule,
   RecurrenceType,
   Task,
   TaskInput,
@@ -488,24 +488,24 @@ export function useQuickAddForm({
     setPanel('none');
   };
 
-  const safeMin = Math.min(999, Math.max(1, intervalValue));
-  const parsedEndOnDate = endMode === 'on_date' && endOnDate.trim() ? endOnDate.trim() : null;
-  let parsedEndAfterCount: number | null = null;
-  if (endMode === 'after_count' && endAfterCount.trim()) {
-    const countNum = parseInt(endAfterCount, 10);
-    if (!Number.isNaN(countNum) && countNum > 0) {
-      parsedEndAfterCount = countNum;
-    }
-  }
-  const draftFixedRecurrence: RecurrenceRule = {
-    type: 'fixed_interval',
-    intervalValue: safeMin,
+  const { draftFixedRecurrence, recurrence } = buildQuickAddRecurrence({
+    isRecurring,
+    recurrenceType,
+    intervalValue,
     intervalUnit,
-    weekdays: intervalUnit === 'weeks' && weekdays.length > 0 ? weekdays : undefined,
-    monthDay: intervalUnit === 'months' && useMonthDay ? monthDay : undefined,
-    endOnDate: parsedEndOnDate,
-    endAfterCount: parsedEndAfterCount,
-  };
+    weekdays,
+    useMonthDay,
+    monthDay,
+    endMode,
+    endOnDate,
+    endAfterCount,
+    annualStartMonth,
+    annualStartDay,
+    annualEndMonth,
+    annualEndDay,
+    minInput,
+    maxInput,
+  });
 
   const initialFromDate = initialTask?.dueAt ? getDueDatePart(initialTask.dueAt) : null;
   const canChooseRecurringMoveScope = Boolean(
@@ -540,47 +540,6 @@ export function useQuickAddForm({
 
     setIsSubmitting(true);
     try {
-      let recurrence: RecurrenceRule | null = null;
-
-      if (isRecurring) {
-        if (recurrenceType === 'annual_window') {
-          recurrence = {
-            type: 'annual_window',
-            intervalValue: 1,
-            intervalUnit: 'years',
-            annualWindows: [
-              sanitizeAnnualWindow({
-                startMonth: annualStartMonth,
-                startDay: annualStartDay,
-                endMonth: annualEndMonth,
-                endDay: annualEndDay,
-              }),
-            ],
-            endOnDate: parsedEndOnDate,
-          };
-        } else if (recurrenceType === 'after_completion') {
-          const parsedMin = parseInt(minInput.trim(), 10);
-          const hasMin = !Number.isNaN(parsedMin) && parsedMin >= 1;
-          const parsedMax = parseInt(maxInput.trim(), 10);
-          const hasMax = !Number.isNaN(parsedMax) && parsedMax >= 1;
-          const approxMin = hasMin ? Math.min(999, parsedMin) : 1;
-          const approxMax = hasMax
-            ? Math.min(999, Math.max(approxMin, parsedMax))
-            : hasMin
-              ? approxMin
-              : 2;
-          recurrence = {
-            type: 'after_completion',
-            intervalValue: approxMin,
-            maxIntervalValue: approxMax,
-            intervalUnit,
-            endOnDate: parsedEndOnDate,
-          };
-        } else {
-          recurrence = draftFixedRecurrence;
-        }
-      }
-
       const seededHistory =
         (recurrence?.type === 'after_completion' || recurrence?.type === 'annual_window') &&
         localHistory.length === 0 &&

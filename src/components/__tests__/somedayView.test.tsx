@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { mockDbState, notifyMockDbListeners } from './mockAppDb';
 import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -16,173 +17,6 @@ import { SomedayTasksView } from '../SomedayTasksView';
 import { TaskCard } from '../taskCard/TaskCard';
 import { SWIPE_DRAWER_WIDTH_WITH_SKIP, SWIPE_DRAWER_WIDTH_WITHOUT_SKIP } from '../taskCard/useTaskCardSwipe';
 import { App } from '../../App';
-
-const mockDbState = vi.hoisted(() => ({
-  tasks: [] as Task[],
-  listeners: new Set<() => void>(),
-  nextId: 1,
-}));
-
-function notifyDbListeners() {
-  for (const fn of mockDbState.listeners) fn();
-}
-
-vi.mock('../../db/schema', () => ({
-  db: {
-    tasks: {
-      toArray: vi.fn(async () => [...mockDbState.tasks]),
-      get: vi.fn(async (id: string) => mockDbState.tasks.find((t) => t.id === id)),
-      put: vi.fn(async (task: Task) => {
-        const idx = mockDbState.tasks.findIndex((t) => t.id === task.id);
-        if (idx >= 0) mockDbState.tasks[idx] = task;
-        else mockDbState.tasks.push(task);
-        notifyDbListeners();
-      }),
-    },
-  },
-  initDatabase: vi.fn().mockResolvedValue(undefined),
-}));
-vi.mock('../../db/taskSave', () => ({
-  saveTask: vi.fn(async (input: TaskInput) => {
-    const now = Date.now();
-    if (input.id) {
-      const idx = mockDbState.tasks.findIndex((t) => t.id === input.id);
-      const prev = idx >= 0 ? mockDbState.tasks[idx] : undefined;
-      const next: Task = {
-        ...(prev ?? {
-          id: input.id,
-          title: input.title,
-          completionHistory: [],
-          createdAt: now,
-          updatedAt: now,
-        }),
-        ...input,
-        id: input.id,
-        dueAt: input.someday ? null : input.dueAt ?? null,
-        updatedAt: now,
-      };
-      if (input.someday && !next.dueAt && !next.recurrence) {
-        next.someday = true;
-      } else {
-        delete next.someday;
-      }
-      if (idx >= 0) mockDbState.tasks[idx] = next;
-      else mockDbState.tasks.push(next);
-      notifyDbListeners();
-      return next;
-    }
-    const id = `new-${mockDbState.nextId++}`;
-    const created: Task = {
-      id,
-      title: input.title,
-      notes: input.notes,
-      dueAt: input.someday ? null : input.dueAt ?? null,
-      ...(input.someday ? { someday: true } : {}),
-      recurrence: input.recurrence ?? null,
-      sortOrder: 1000 * mockDbState.nextId,
-      completionHistory: [],
-      createdAt: now,
-      updatedAt: now,
-      completedAt: null,
-      deletedAt: null,
-    };
-    mockDbState.tasks.push(created);
-    notifyDbListeners();
-    return created;
-  }),
-  setTaskEndOnDate: vi.fn(async () => undefined),
-  softDeleteTask: vi.fn(async () => null),
-  stopRecurringTask: vi.fn(async () => null),
-}));
-vi.mock('../../db/taskReorder', () => ({
-  reorderTasks: vi.fn(async () => undefined),
-}));
-vi.mock('../../db/taskCompletion', () => ({
-  completeTask: vi.fn(async (id: string) => {
-    const idx = mockDbState.tasks.findIndex((t) => t.id === id);
-    if (idx < 0) return null;
-    const now = Date.now();
-    const prev = mockDbState.tasks[idx];
-    const next: Task = {
-      ...prev,
-      dueAt: prev.dueAt ?? formatDate(new Date(now)),
-      completedAt: now,
-      completionHistory: [...prev.completionHistory, now],
-      updatedAt: now,
-    };
-    delete next.someday;
-    mockDbState.tasks[idx] = next;
-    notifyDbListeners();
-    return next;
-  }),
-  uncompleteTask: vi.fn(async () => null),
-  undoCompleteSoonTask: vi.fn(async (id: string, opts?: { restoreSomeday?: boolean }) => {
-    const idx = mockDbState.tasks.findIndex((t) => t.id === id);
-    if (idx < 0) return null;
-    const prev = mockDbState.tasks[idx];
-    const next: Task = {
-      ...prev,
-      dueAt: null,
-      ...(opts?.restoreSomeday ? { someday: true } : {}),
-      completedAt: null,
-      completionHistory: [],
-      updatedAt: Date.now(),
-    };
-    if (!opts?.restoreSomeday) delete next.someday;
-    mockDbState.tasks[idx] = next;
-    notifyDbListeners();
-    return next;
-  }),
-  logTaskCompletion: vi.fn(async () => undefined),
-  removeTaskCompletion: vi.fn(async () => undefined),
-  skipTaskOccurrence: vi.fn(async () => null),
-  updateTaskCompletionDate: vi.fn(async () => null),
-}));
-vi.mock('../../db/taskMoveRecurring', () => ({
-  moveRecurringOccurrenceOnly: vi.fn(async () => null),
-  moveRecurringSeries: vi.fn(async () => null),
-}));
-vi.mock('../../db/taskSnapshot', () => ({
-  restoreTaskSnapshot: vi.fn(async (snapshot: Task) => {
-    const restored: Task = { ...structuredClone(snapshot), updatedAt: Date.now() };
-    const idx = mockDbState.tasks.findIndex((t) => t.id === restored.id);
-    if (idx >= 0) mockDbState.tasks[idx] = restored;
-    else mockDbState.tasks.push(restored);
-    notifyDbListeners();
-    return restored;
-  }),
-}));
-vi.mock('../../db/maintenance', () => ({
-  clearAllData: vi.fn(async () => 0),
-  getClearAllDataPreview: vi.fn(async () => ({
-    openTasks: 0,
-    completedTasks: 0,
-    activeTasks: 0,
-  })),
-  clearSampleTasks: vi.fn(async () => 0),
-  loadSampleTasks: vi.fn(async () => 0),
-}));
-vi.mock('../../db/sampleData', () => ({
-  isSampleId: vi.fn(() => false),
-}));
-
-vi.mock('dexie-react-hooks', async () => {
-  const React = await import('react');
-  return {
-    useLiveQuery: () => {
-      const [tasks, setTasks] = React.useState<Task[]>(() => [...mockDbState.tasks]);
-      React.useEffect(() => {
-        const update = () => setTasks([...mockDbState.tasks]);
-        mockDbState.listeners.add(update);
-        update();
-        return () => {
-          mockDbState.listeners.delete(update);
-        };
-      }, []);
-      return tasks;
-    },
-  };
-});
 
 vi.mock('../../hooks/useAutoSync', () => ({
   useAutoSync: () => ({
@@ -261,6 +95,99 @@ function setTitleInput(container: HTMLElement, value: string) {
   });
 }
 
+function installSomedayDbBehavior() {
+  mockDbState.saveTask.mockImplementation(async (input: TaskInput) => {
+    const now = Date.now();
+    if (input.id) {
+      const idx = mockDbState.tasks.findIndex((t) => t.id === input.id);
+      const prev = idx >= 0 ? mockDbState.tasks[idx] : undefined;
+      const next: Task = {
+        ...(prev ?? {
+          id: input.id,
+          title: input.title,
+          completionHistory: [],
+          createdAt: now,
+          updatedAt: now,
+        }),
+        ...input,
+        id: input.id,
+        dueAt: input.someday ? null : input.dueAt ?? null,
+        updatedAt: now,
+      };
+      if (input.someday && !next.dueAt && !next.recurrence) {
+        next.someday = true;
+      } else {
+        delete next.someday;
+      }
+      if (idx >= 0) mockDbState.tasks[idx] = next;
+      else mockDbState.tasks.push(next);
+      notifyMockDbListeners();
+      return next;
+    }
+    const id = `new-${mockDbState.nextId++}`;
+    const created: Task = {
+      id,
+      title: input.title,
+      notes: input.notes,
+      dueAt: input.someday ? null : input.dueAt ?? null,
+      ...(input.someday ? { someday: true } : {}),
+      recurrence: input.recurrence ?? null,
+      sortOrder: 1000 * mockDbState.nextId,
+      completionHistory: [],
+      createdAt: now,
+      updatedAt: now,
+      completedAt: null,
+      deletedAt: null,
+    };
+    mockDbState.tasks.push(created);
+    notifyMockDbListeners();
+    return created;
+  });
+  mockDbState.softDeleteTask.mockImplementation(async () => null);
+  mockDbState.completeTask.mockImplementation(async (id: string) => {
+    const idx = mockDbState.tasks.findIndex((t) => t.id === id);
+    if (idx < 0) return null;
+    const now = Date.now();
+    const prev = mockDbState.tasks[idx];
+    const next: Task = {
+      ...prev,
+      dueAt: prev.dueAt ?? formatDate(new Date(now)),
+      completedAt: now,
+      completionHistory: [...prev.completionHistory, now],
+      updatedAt: now,
+    };
+    delete next.someday;
+    mockDbState.tasks[idx] = next;
+    notifyMockDbListeners();
+    return next;
+  });
+  mockDbState.undoCompleteSoonTask.mockImplementation(async (id: string, opts?: { restoreSomeday?: boolean }) => {
+    const idx = mockDbState.tasks.findIndex((t) => t.id === id);
+    if (idx < 0) return null;
+    const prev = mockDbState.tasks[idx];
+    const next: Task = {
+      ...prev,
+      dueAt: null,
+      ...(opts?.restoreSomeday ? { someday: true } : {}),
+      completedAt: null,
+      completionHistory: [],
+      updatedAt: Date.now(),
+    };
+    if (!opts?.restoreSomeday) delete next.someday;
+    mockDbState.tasks[idx] = next;
+    notifyMockDbListeners();
+    return next;
+  });
+  mockDbState.restoreTaskSnapshot.mockImplementation(async (snapshot: Task) => {
+    const restored: Task = { ...structuredClone(snapshot), updatedAt: Date.now() };
+    const idx = mockDbState.tasks.findIndex((t) => t.id === restored.id);
+    if (idx >= 0) mockDbState.tasks[idx] = restored;
+    else mockDbState.tasks.push(restored);
+    notifyMockDbListeners();
+    return restored;
+  });
+}
+
 describe('SomedayTasksView, TaskCard Someday actions & App integration', () => {
   const mounted: Array<() => void> = [];
 
@@ -272,6 +199,7 @@ describe('SomedayTasksView, TaskCard Someday actions & App integration', () => {
     resetPrefsCache();
     resetBottomBannerCoordinator();
     vi.restoreAllMocks();
+    installSomedayDbBehavior();
     stubMatchMedia(() => false);
   });
 

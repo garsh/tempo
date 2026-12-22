@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, createRef, type ReactElement } from 'react';
+import { act, createRef, StrictMode, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ModalDialog } from '../ui/ModalDialog';
@@ -181,6 +181,39 @@ describe('ModalDialog', () => {
     });
     expect(dialog.open).toBe(false);
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays open when a StrictMode remount defers the dialog close event', async () => {
+    vi.spyOn(HTMLDialogElement.prototype, 'close').mockImplementation(function (
+      this: HTMLDialogElement,
+    ) {
+      const dialog = this;
+      dialog.open = false;
+      queueMicrotask(() => {
+        dialog.dispatchEvent(new Event('close'));
+      });
+    });
+
+    const onClose = vi.fn();
+    const view = mount(
+      <StrictMode>
+        <ModalDialog open onClose={onClose}>
+          <div>Body</div>
+        </ModalDialog>
+      </StrictMode>,
+    );
+    mounted.push(view.unmount);
+
+    await act(async () => {
+      await new Promise<void>((resolve) => {
+        queueMicrotask(() => resolve());
+      });
+    });
+
+    const dialog = view.container.querySelector('dialog');
+    expect(dialog).not.toBeNull();
+    expect(dialog!.open).toBe(true);
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('closes on synthetic Escape only when open', () => {
