@@ -56,15 +56,10 @@ export function isRecurrenceFinished(
   }
   const rule = task.recurrence;
   if (rule.endAfterCount != null && rule.endAfterCount > 0) {
-    if ((task.completionHistory?.length ?? 0) >= rule.endAfterCount) return true;
+    if (getCompletedDateSet(task).size >= rule.endAfterCount) return true;
   }
   const effectiveEnd = getEffectiveEndOnDate(task);
   if (effectiveEnd) {
-    if (task.dueAt) {
-      const end = parseDate(effectiveEnd);
-      const due = parseDate(getDueDatePart(task.dueAt));
-      if (due > end) return true;
-    }
     const synthetic: Task = {
       id: '',
       title: '',
@@ -241,6 +236,10 @@ export function getRecurrenceAnchor(
   return duePart || formatDate(new Date(task.createdAt));
 }
 
+function getIsoWeekStart(date: Date): Date {
+  return addDays(date, -((date.getDay() + 6) % 7));
+}
+
 function scheduleMatchesDate(
   rule: RecurrenceRule,
   baseStr: string,
@@ -267,8 +266,9 @@ function scheduleMatchesDate(
     }
     if (!firstMatch || targetDate < firstMatch) return false;
 
-    const daysSince = localDaysBetween(firstMatch, targetDate);
-    return daysSince >= 0 && Math.floor(daysSince / 7) % intervalWeeks === 0;
+    const weekAnchor = getIsoWeekStart(firstMatch);
+    const daysSinceAnchor = localDaysBetween(weekAnchor, targetDate);
+    return daysSinceAnchor >= 0 && Math.floor(daysSinceAnchor / 7) % intervalWeeks === 0;
   }
 
   if (rule.intervalUnit === 'days') {
@@ -387,12 +387,13 @@ function nextScheduleMatchInSegment(
       return null;
     }
 
-    const daysSince = localDaysBetween(firstMatch, fromDate);
-    const w = Math.floor(daysSince / 7);
+    const weekAnchor = getIsoWeekStart(firstMatch);
+    const daysSinceAnchor = localDaysBetween(weekAnchor, fromDate);
+    const w = Math.floor(daysSinceAnchor / 7);
     if (w % intervalWeeks === 0) {
       const blockEndOffset = (w + 1) * 7 - 1;
-      for (let offset = daysSince; offset <= blockEndOffset; offset++) {
-        const cand = addDays(firstMatch, offset);
+      for (let offset = daysSinceAnchor; offset <= blockEndOffset; offset++) {
+        const cand = addDays(weekAnchor, offset);
         if (rule.weekdays.includes(cand.getDay() as Weekday)) {
           return formatBounded(cand);
         }
@@ -401,7 +402,7 @@ function nextScheduleMatchInSegment(
 
     const nextActiveWeek = (Math.floor(w / intervalWeeks) + 1) * intervalWeeks;
     for (let k = 0; k < 7; k++) {
-      const cand = addDays(firstMatch, nextActiveWeek * 7 + k);
+      const cand = addDays(weekAnchor, nextActiveWeek * 7 + k);
       if (rule.weekdays.includes(cand.getDay() as Weekday)) {
         return formatBounded(cand);
       }
@@ -825,6 +826,60 @@ function latestOpenOccurrenceBefore(
     }
   }
   return best;
+}
+
+/**
+ * Find the most recent uncompleted, unskipped, unsnoozed occurrence strictly before `fromDate`
+ * for a fixed recurring task—even if today itself is open or completed.
+ */
+export function getLatestOverdueOccurrenceDate(
+  task: Task,
+  fromDate: Date = new Date()
+): string | null {
+  if (task.deletedAt || isWindowPeriodic(task) || !task.recurrence) return null;
+
+  const today = startOfDay(fromDate);
+  const todayStr = formatDate(today);
+  if (isFixedTaskActivelySnoozed(task, todayStr)) return null;
+
+  const earliestStr = getEarliestOccurrenceBound(task);
+  if (earliestStr >= todayStr) return null;
+
+  const completedDates = getCompletedDateSet(task);
+  let latestPastCompletedStr: string | null = null;
+  for (const c of completedDates) {
+    if (c < todayStr && (!latestPastCompletedStr || c > latestPastCompletedStr)) {
+      latestPastCompletedStr = c;
+    }
+  }
+
+  const earliestDate = parseDate(earliestStr);
+  const minLookback = addDays(today, -365);
+  const windowStart = earliestDate > minLookback ? earliestDate : minLookback;
+  let stoppedOnCompletion = false;
+  for (let cursor = addDays(today, -1); cursor >= windowStart; cursor = addDays(cursor, -1)) {
+    const dStr = formatDate(cursor);
+    if (completedDates.has(dStr) || (latestPastCompletedStr && dStr <= latestPastCompletedStr)) {
+      stoppedOnCompletion = true;
+      break;
+    }
+    if (
+      !isSkippedOnDate(task, dStr) &&
+      !isFixedOccurrenceSnoozed(task, dStr) &&
+      taskOccursOnDate(task, dStr)
+    ) {
+      return dStr;
+    }
+  }
+
+  if (!stoppedOnCompletion) {
+    const notBeforeStr = latestPastCompletedStr
+      ? formatDate(addDays(parseDate(latestPastCompletedStr), 1))
+      : earliestStr;
+    return latestOpenOccurrenceBefore(task, notBeforeStr, formatDate(windowStart));
+  }
+
+  return null;
 }
 
 /**

@@ -8,7 +8,9 @@ import { restoreTaskSnapshot } from '../taskSnapshot';
 import { completionTimestampForDate, parseDate } from '../../domain/dateUtils';
 import { taskOccursOnDate } from '../../domain/fixedRecurrence';
 import { isCompletedOnDate } from '../../domain/taskPredicates';
+import { SYNC_VERSION } from '../../sync/syncConstants';
 import { mergeTasks } from '../../sync/merge';
+import { compactSyncData, parseSyncPayload } from '../../sync/syncPayload';
 function makeSeriesTask(overrides: Partial<Task> = {}): Task {
   return {
     id: 'rec-1',
@@ -403,5 +405,225 @@ describe('db recurring task move operations', () => {
     expect(restored.sortOrderByDateUpdatedAt?.['2026-11-28']).toBeGreaterThan(
       movedSeries!.task.sortOrderByDateUpdatedAt!['2026-11-28']!
     );
+  });
+
+  it('preserves recurrence.endOnDate when uncompleting a past occurrence on the final day (Bug A)', async () => {
+    const withPrior = makeSeriesTask({
+      id: 'end-day-with-prior',
+      startDate: '2026-11-07',
+      dueAt: '2026-11-07',
+      recurrence: {
+        type: 'fixed_interval',
+        intervalValue: 1,
+        intervalUnit: 'weeks',
+        weekdays: [6],
+        endOnDate: '2026-11-21',
+      },
+      completionHistory: [
+        completionTimestampForDate('2026-11-07'),
+        completionTimestampForDate('2026-11-21'),
+      ],
+    });
+    store.set(withPrior.id, structuredClone(withPrior));
+
+    const uncompleted = await uncompleteTask(withPrior.id, '2026-11-21');
+    expect(uncompleted!.recurrence?.endOnDate).toBe('2026-11-21');
+    expect(isCompletedOnDate(uncompleted!, '2026-11-21')).toBe(false);
+    expect(taskOccursOnDate(uncompleted!, '2026-11-21')).toBe(true);
+    expect(taskOccursOnDate(uncompleted!, '2026-11-28')).toBe(false);
+
+    const sole = makeSeriesTask({
+      id: 'end-day-sole',
+      startDate: '2026-11-21',
+      dueAt: '2026-11-21',
+      recurrence: {
+        type: 'fixed_interval',
+        intervalValue: 1,
+        intervalUnit: 'weeks',
+        weekdays: [6],
+        endOnDate: '2026-11-21',
+      },
+      completionHistory: [completionTimestampForDate('2026-11-21')],
+    });
+    store.set(sole.id, structuredClone(sole));
+
+    const uncompletedSole = await uncompleteTask(sole.id, '2026-11-21');
+    expect(uncompletedSole!.recurrence?.endOnDate).toBe('2026-11-21');
+    expect(taskOccursOnDate(uncompletedSole!, '2026-11-21')).toBe(true);
+  });
+
+  it('stamps rescheduledDatesUpdatedAt and scheduleUpdatedAt across move, skip, and undo (Bug C)', async () => {
+    const initial = makeSeriesTask({ id: 'sync-move-1' });
+    store.set(initial.id, structuredClone(initial));
+
+    const movedOcc = (await moveRecurringOccurrenceOnly({
+      id: initial.id,
+      fromDate: '2026-11-21',
+      toDate: '2026-11-22',
+    }))!;
+    expect(movedOcc.task.rescheduledDatesUpdatedAt?.['2026-11-21']).toBeGreaterThan(0);
+    expect(movedOcc.task.scheduleUpdatedAt).toBeUndefined();
+
+    // Skipping the moved occurrence tombstones the reschedule key
+    const skipped = (await skipTaskOccurrence(initial.id, '2026-11-22'))!;
+    expect(skipped.rescheduledDates).toBeUndefined();
+    expect(skipped.rescheduledDatesUpdatedAt?.['2026-11-21']).toBeGreaterThan(
+      movedOcc.task.rescheduledDatesUpdatedAt!['2026-11-21']!
+    );
+
+    // Undo restores prior reschedule with a newer timestamp than the skip
+    const restoredFromSkip = await restoreTaskSnapshot(movedOcc.task, skipped);
+    expect(restoredFromSkip.rescheduledDates).toEqual({ '2026-11-21': '2026-11-22' });
+    expect(restoredFromSkip.rescheduledDatesUpdatedAt?.['2026-11-21']).toBeGreaterThan(
+      skipped.rescheduledDatesUpdatedAt!['2026-11-21']!
+    );
+
+    // Moving the series stamps scheduleUpdatedAt; undo bumps scheduleUpdatedAt so old series wins
+    const movedSeries = (await moveRecurringSeries({
+      id: initial.id,
+      fromDate: '2026-11-28',
+      toDate: '2026-11-29',
+    }))!;
+    expect(movedSeries.task.scheduleUpdatedAt).toBeGreaterThan(0);
+
+    const restoredSeries = await restoreTaskSnapshot(movedSeries.previousTask, movedSeries.task);
+    expect(restoredSeries.recurrence?.weekdays).toEqual([6]);
+    expect(restoredSeries.scheduleUpdatedAt).toBeGreaterThan(movedSeries.task.scheduleUpdatedAt!);
+
+    const mergedAfterUndo = mergeTasks([restoredSeries], [movedSeries.task])[0]!;
+    expect(mergedAfterUndo.recurrence?.weekdays).toEqual([6]);
+    expect(mergedAfterUndo.startDate).toBe(initial.startDate);
+  });
+
+  it('applies endOnDate and endAfterCount when moving a single occurrence or recurring series (Bug H)', async () => {
+    const weeklyMon = makeSeriesTask({
+      id: 'move-with-end',
+      startDate: '2026-11-02',
+      dueAt: '2026-11-09',
+      recurrence: {
+        type: 'fixed_interval',
+        intervalValue: 1,
+        intervalUnit: 'weeks',
+        weekdays: [1], // Monday
+      },
+      completionHistory: [completionTimestampForDate('2026-11-02')],
+    });
+    store.set(weeklyMon.id, structuredClone(weeklyMon));
+
+    const occRes = (await moveRecurringOccurrenceOnly({
+      id: weeklyMon.id,
+      fromDate: '2026-11-09',
+      toDate: '2026-11-12', // Thursday
+      endAfterCount: 10,
+    }))!;
+    expect(occRes.task.rescheduledDates).toEqual({ '2026-11-09': '2026-11-12' });
+    expect(occRes.task.recurrence?.weekdays).toEqual([1]);
+    expect(occRes.task.recurrence?.endAfterCount).toBe(10);
+    expect(occRes.task.scheduleUpdatedAt).toBeGreaterThan(0);
+
+    // Move recurring series Mon Nov 16 -> Thu Nov 19 with endAfterCount: 5
+    const seriesRes = (await moveRecurringSeries({
+      id: weeklyMon.id,
+      fromDate: '2026-11-16',
+      toDate: '2026-11-19', // Thursday
+      endAfterCount: 5,
+    }))!;
+    expect(seriesRes.task.recurrence?.weekdays).toEqual([4]); // Thursday
+    expect(seriesRes.task.recurrence?.endAfterCount).toBe(5);
+    expect(seriesRes.task.startDate).toBe('2026-11-19');
+    expect(taskOccursOnDate(seriesRes.task, '2026-11-19')).toBe(true);
+
+    // Move recurring series with endOnDate earlier than toDate shifts endOnDate by deltaDays (+4 days)
+    const extendedRes = (await moveRecurringSeries({
+      id: weeklyMon.id,
+      fromDate: '2026-11-26',
+      toDate: '2026-11-30',
+      endOnDate: '2026-11-28',
+      endAfterCount: null,
+    }))!;
+    expect(extendedRes.task.recurrence?.weekdays).toEqual([1]); // Monday
+    expect(extendedRes.task.recurrence?.endOnDate).toBe('2026-12-02');
+    expect(extendedRes.task.recurrence?.endAfterCount).toBeNull();
+  });
+
+  it('keeps an earlier open occurrence open when uncompleting endOnDate (Bug A)', async () => {
+    const task = makeSeriesTask({
+      id: 'end-day-gap',
+      startDate: '2026-11-07',
+      dueAt: '2026-11-07',
+      recurrence: {
+        type: 'fixed_interval',
+        intervalValue: 1,
+        intervalUnit: 'weeks',
+        weekdays: [6],
+        endOnDate: '2026-11-21',
+      },
+      // Nov 14 intentionally left open between completed Nov 7 and completed Nov 21
+      completionHistory: [
+        completionTimestampForDate('2026-11-07'),
+        completionTimestampForDate('2026-11-21'),
+      ],
+    });
+    store.set(task.id, structuredClone(task));
+
+    const uncompleted = (await uncompleteTask(task.id, '2026-11-21'))!;
+    expect(uncompleted.recurrence?.endOnDate).toBe('2026-11-21');
+    expect(taskOccursOnDate(uncompleted, '2026-11-14')).toBe(true);
+    expect(isCompletedOnDate(uncompleted, '2026-11-14')).toBe(false);
+    expect(taskOccursOnDate(uncompleted, '2026-11-21')).toBe(true);
+    expect(isCompletedOnDate(uncompleted, '2026-11-21')).toBe(false);
+  });
+
+  it('does not resurrect pruned future rescheduledDates after moveRecurringSeries on sync (Bug C)', async () => {
+    const initial = makeSeriesTask({
+      id: 'prune-resched-sync',
+      rescheduledDates: { '2026-12-05': '2026-12-06' },
+      rescheduledDatesUpdatedAt: { '2026-12-05': 1000 },
+    });
+    const remote = structuredClone(initial);
+    store.set(initial.id, structuredClone(initial));
+
+    const moved = (await moveRecurringSeries({
+      id: initial.id,
+      fromDate: '2026-11-21',
+      toDate: '2026-11-22',
+    }))!;
+    expect(moved.task.rescheduledDates).toBeUndefined();
+    expect(moved.task.rescheduledDatesUpdatedAt?.['2026-12-05']).toBeGreaterThan(1000);
+
+    const merged = mergeTasks([moved.task], [remote])[0]!;
+    expect(merged.rescheduledDates?.['2026-12-05']).toBeUndefined();
+  });
+
+  it('round-trips completing and uncompleting a future occurrence through sync payload and merge (Bug E)', async () => {
+    const now = Date.now();
+    const initial = makeSeriesTask({
+      id: 'future-comp-roundtrip',
+      completionHistory: [],
+      updatedAt: now - 1000,
+    });
+    const freshDevice = structuredClone(initial);
+    store.set(initial.id, structuredClone(initial));
+
+    const futureDate = '2027-02-06';
+    const completed = (await completeTask(initial.id, futureDate))!;
+    const compPayload = compactSyncData({
+      version: SYNC_VERSION,
+      exportedAt: now,
+      tasks: [completed],
+    });
+    const parsedComp = parseSyncPayload(JSON.stringify(compPayload), { now }).tasks[0]!;
+    const mergedComp = mergeTasks([freshDevice], [parsedComp])[0]!;
+    expect(isCompletedOnDate(mergedComp, futureDate)).toBe(true);
+
+    const uncompleted = (await uncompleteTask(initial.id, futureDate))!;
+    const uncompPayload = compactSyncData({
+      version: SYNC_VERSION,
+      exportedAt: now + 1000,
+      tasks: [uncompleted],
+    });
+    const parsedUncomp = parseSyncPayload(JSON.stringify(uncompPayload), { now: now + 1000 }).tasks[0]!;
+    const mergedUncomp = mergeTasks([mergedComp], [parsedUncomp])[0]!;
+    expect(isCompletedOnDate(mergedUncomp, futureDate)).toBe(false);
   });
 });

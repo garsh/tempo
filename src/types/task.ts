@@ -107,8 +107,12 @@ export interface Task {
   skippedDateUpdatedAt?: Record<string, number>;
   /** Single-occurrence date overrides: original scheduled date (YYYY-MM-DD) -> target date (YYYY-MM-DD). */
   rescheduledDates?: Record<string, string>;
+  /** Per-original-date LWW timestamps (epoch ms) for `rescheduledDates` sets and clears on `YYYY-MM-DD` keys. */
+  rescheduledDatesUpdatedAt?: Record<string, number>;
   /** Prior schedule segments preserved when a recurring task's schedule was moved. */
   scheduleHistory?: RecurrenceScheduleSegment[];
+  /** Epoch ms timestamp of the last atomic schedule mutation (`recurrence`, `startDate`, `scheduleHistory`, schedule `dueAt`). */
+  scheduleUpdatedAt?: number;
   sortOrder?: number;
   /** Per-date manual sortOrder overrides for fixed-interval recurring tasks (`YYYY-MM-DD` -> sortOrder). */
   sortOrderByDate?: Record<string, number>;

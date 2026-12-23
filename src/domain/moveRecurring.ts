@@ -1,10 +1,12 @@
 import type {
+  AnnualWindow,
   RecurrenceRule,
   RecurrenceScheduleSegment,
   Task,
   Weekday,
 } from '../types/task';
 import { WEEKDAY_LABELS } from '../types/task';
+import { annualWindowsEqual } from './annualWindow';
 import { addDays, formatDate, parseDate, startOfDay } from './dateUtils';
 import {
   findRescheduledOrigin,
@@ -21,11 +23,24 @@ function normalizedWeekdays(weekdays: Weekday[] | undefined): string {
   return [...new Set(weekdays)].sort((a, b) => a - b).join(',');
 }
 
+function annualWindowsListEqual(
+  a: AnnualWindow[] | undefined,
+  b: AnnualWindow[] | undefined
+): boolean {
+  const listA = a ?? [];
+  const listB = b ?? [];
+  if (listA.length !== listB.length) return false;
+  for (let i = 0; i < listA.length; i++) {
+    if (!annualWindowsEqual(listA[i], listB[i])) return false;
+  }
+  return true;
+}
+
 /**
- * Deep structural comparison for normalized recurrence rules, used to detect whether
- * a user manually altered repeat settings in QuickAddSheet alongside a date edit.
+ * Structural comparison of recurrence cadence fields, ignoring series-global end bounds
+ * (`endOnDate`, `endAfterCount`) so date + end-bound edits still follow move-scope rules.
  */
-export function recurrenceRulesEqual(
+export function recurrenceCadenceEqual(
   a: RecurrenceRule | null | undefined,
   b: RecurrenceRule | null | undefined
 ): boolean {
@@ -38,6 +53,21 @@ export function recurrenceRulesEqual(
     a.intervalUnit === b.intervalUnit &&
     normalizedWeekdays(a.weekdays) === normalizedWeekdays(b.weekdays) &&
     (a.monthDay ?? null) === (b.monthDay ?? null) &&
+    annualWindowsListEqual(a.annualWindows, b.annualWindows)
+  );
+}
+
+/**
+ * Deep structural comparison for normalized recurrence rules, used to detect whether
+ * a user manually altered repeat settings in QuickAddSheet alongside a date edit.
+ */
+export function recurrenceRulesEqual(
+  a: RecurrenceRule | null | undefined,
+  b: RecurrenceRule | null | undefined
+): boolean {
+  if (!recurrenceCadenceEqual(a, b)) return false;
+  if (a == null || b == null) return true;
+  return (
     (a.endOnDate ?? null) === (b.endOnDate ?? null) &&
     (a.endAfterCount ?? null) === (b.endAfterCount ?? null)
   );

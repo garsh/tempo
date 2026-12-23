@@ -845,4 +845,47 @@ describe('compactSyncData', () => {
     });
     expect(customized.prefs?.updatedAt).toEqual({ theme: 1234 });
   });
+
+  it('preserves future completionHistory and removedCompletions timestamps up to 2199 (Bug E)', () => {
+    const nextWeekNoon = now + 7 * 86_400_000;
+    const nextYearNoon = now + 365 * 86_400_000;
+    const compacted = compactSyncData({
+      version: SYNC_VERSION,
+      exportedAt: now,
+      tasks: [
+        task(now, {
+          completionHistory: [now, nextWeekNoon, nextYearNoon],
+          removedCompletions: [nextWeekNoon],
+        }),
+      ],
+    });
+    const parsed = parseSyncPayload(JSON.stringify(compacted), { now });
+    expect(parsed.tasks[0]?.completionHistory).toEqual([now, nextWeekNoon, nextYearNoon]);
+    expect(parsed.tasks[0]?.removedCompletions).toEqual([nextWeekNoon]);
+  });
+
+  it('round-trips rescheduledDatesUpdatedAt and scheduleUpdatedAt and clamps future clocks (Bug C)', () => {
+    const future = now + CLOCK_SKEW_MS + 60_000;
+    const compacted = compactSyncData({
+      version: SYNC_VERSION,
+      exportedAt: now,
+      tasks: [
+        task(now, {
+          recurrence: { type: 'fixed_interval', intervalValue: 1, intervalUnit: 'weeks', weekdays: [1] },
+          rescheduledDates: { '2026-11-23': '2026-11-24' },
+          rescheduledDatesUpdatedAt: {
+            '2026-11-23': now - 500,
+            '2026-11-30': future,
+          },
+          scheduleUpdatedAt: future,
+        }),
+      ],
+    });
+    const parsed = parseSyncPayload(JSON.stringify(compacted), { now });
+    expect(parsed.tasks[0]?.rescheduledDatesUpdatedAt).toEqual({
+      '2026-11-23': now - 500,
+      '2026-11-30': now,
+    });
+    expect(parsed.tasks[0]?.scheduleUpdatedAt).toBe(now);
+  });
 });

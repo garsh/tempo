@@ -25,6 +25,8 @@ export interface PendingRecurringMove {
   toDate: string | null;
   title: string;
   notes?: string;
+  endOnDate?: string | null;
+  endAfterCount?: number | null;
   textChanged: boolean;
 }
 
@@ -255,6 +257,8 @@ export function useTaskScheduleActions({
       toDate: targetDate,
       title: move.title,
       notes: move.notes,
+      ...(move.endOnDate !== undefined ? { endOnDate: move.endOnDate } : {}),
+      ...(move.endAfterCount !== undefined ? { endAfterCount: move.endAfterCount } : {}),
     });
     setPendingMove(null);
     if (move.source === 'sheet') {
@@ -283,6 +287,8 @@ export function useTaskScheduleActions({
       toDate: targetDate,
       title: move.title,
       notes: move.notes,
+      ...(move.endOnDate !== undefined ? { endOnDate: move.endOnDate } : {}),
+      ...(move.endAfterCount !== undefined ? { endAfterCount: move.endAfterCount } : {}),
       newTaskPosition,
     });
     setPendingMove(null);

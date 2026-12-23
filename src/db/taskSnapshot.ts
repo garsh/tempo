@@ -1,9 +1,12 @@
 import type { Task } from '../types/task';
-import { formatDate } from '../domain/dateUtils';
+import { formatDate, getDueDatePart } from '../domain/dateUtils';
 import { recordDiagEvent } from '../domain/diagnostics';
+import { recurrenceRulesEqual } from '../domain/moveRecurring';
+import { isFixedRecurring } from '../domain/taskPredicates';
 import { db } from './schema';
 import {
   capDateTimestamps,
+  capRescheduledDates,
   capSortOrderByDate,
   changedSkipDates,
   mergeRemovedSkipped,
@@ -104,6 +107,60 @@ async function restoreSnapshotInTx(
     ? capDateTimestamps(mergedSortOrderUpdatedAt)
     : undefined;
 
+  let mergedRescheduledUpdatedAt = previousTask.rescheduledDatesUpdatedAt
+    ? { ...previousTask.rescheduledDatesUpdatedAt }
+    : undefined;
+  for (const src of [currentTask, live]) {
+    if (src?.rescheduledDatesUpdatedAt) {
+      for (const [k, v] of Object.entries(src.rescheduledDatesUpdatedAt)) {
+        if (!mergedRescheduledUpdatedAt) mergedRescheduledUpdatedAt = {};
+        if (!mergedRescheduledUpdatedAt[k] || v > mergedRescheduledUpdatedAt[k]) {
+          mergedRescheduledUpdatedAt[k] = v;
+        }
+      }
+    }
+  }
+  const rescheduledCompareRef = live?.rescheduledDates ?? currentTask?.rescheduledDates;
+  const rescheduledChangedKeys = new Set<string>([
+    ...Object.keys(previousTask.rescheduledDates || {}),
+    ...Object.keys(rescheduledCompareRef || {}),
+  ]);
+  for (const k of rescheduledChangedKeys) {
+    if (previousTask.rescheduledDates?.[k] !== rescheduledCompareRef?.[k]) {
+      if (!mergedRescheduledUpdatedAt) mergedRescheduledUpdatedAt = {};
+      mergedRescheduledUpdatedAt[k] = Math.max(now, (mergedRescheduledUpdatedAt[k] ?? 0) + 1);
+    }
+  }
+  const restoredRescheduledDates = previousTask.rescheduledDates
+    ? capRescheduledDates(previousTask.rescheduledDates)
+    : undefined;
+  const restoredRescheduledDatesUpdatedAt = mergedRescheduledUpdatedAt
+    ? capDateTimestamps(mergedRescheduledUpdatedAt)
+    : undefined;
+
+  const maxSchedTs = Math.max(
+    previousTask.scheduleUpdatedAt ?? 0,
+    currentTask?.scheduleUpdatedAt ?? 0,
+    live?.scheduleUpdatedAt ?? 0
+  );
+  const scheduleRef = live ?? currentTask;
+  const prevDuePart = previousTask.dueAt ? getDueDatePart(previousTask.dueAt) : null;
+  const refDuePart = scheduleRef?.dueAt ? getDueDatePart(scheduleRef.dueAt) : null;
+  const scheduleDiffers = Boolean(
+    scheduleRef &&
+      (!recurrenceRulesEqual(previousTask.recurrence, scheduleRef.recurrence) ||
+        (previousTask.startDate ?? null) !== (scheduleRef.startDate ?? null) ||
+        JSON.stringify(previousTask.scheduleHistory ?? []) !==
+          JSON.stringify(scheduleRef.scheduleHistory ?? []) ||
+        ((!isFixedRecurring(previousTask) || !isFixedRecurring(scheduleRef)) &&
+          prevDuePart !== refDuePart))
+  );
+  const restoredScheduleUpdatedAt = scheduleDiffers
+    ? Math.max(now, maxSchedTs + 1)
+    : maxSchedTs > 0
+      ? maxSchedTs
+      : undefined;
+
   const hadSnoozedUntil =
     previousTask.snoozedUntil === undefined &&
     (live?.snoozedUntil != null || currentTask?.snoozedUntil != null);
@@ -124,6 +181,15 @@ async function restoreSnapshotInTx(
     ...(mergedSkippedUpdatedAt && Object.keys(mergedSkippedUpdatedAt).length > 0
       ? { skippedDateUpdatedAt: mergedSkippedUpdatedAt }
       : { skippedDateUpdatedAt: undefined }),
+    ...(restoredRescheduledDates
+      ? { rescheduledDates: restoredRescheduledDates }
+      : { rescheduledDates: undefined }),
+    ...(restoredRescheduledDatesUpdatedAt
+      ? { rescheduledDatesUpdatedAt: restoredRescheduledDatesUpdatedAt }
+      : { rescheduledDatesUpdatedAt: undefined }),
+    ...(restoredScheduleUpdatedAt != null
+      ? { scheduleUpdatedAt: restoredScheduleUpdatedAt }
+      : { scheduleUpdatedAt: undefined }),
     ...(restoredSortOrderByDate
       ? { sortOrderByDate: restoredSortOrderByDate }
       : { sortOrderByDate: undefined }),

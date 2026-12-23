@@ -451,4 +451,184 @@ describe('Merge & Conflict Resolution Engine', () => {
     expect(oneTimeMerged.snoozedUntil).toBeNull();
     expect(oneTimeMerged.snoozedFrom).toBeNull();
   });
+
+  it('merges concurrent single-occurrence move and series move independently of later title/notes edits (Bug C)', () => {
+    const phoneOccMove: Task = {
+      ...baseTask,
+      id: 'sync-c-occ',
+      title: 'Trash',
+      startDate: '2026-11-02',
+      dueAt: '2026-11-02',
+      recurrence: { type: 'fixed_interval', intervalValue: 1, intervalUnit: 'weeks', weekdays: [1] },
+      rescheduledDates: { '2026-11-09': '2026-11-10' },
+      rescheduledDatesUpdatedAt: { '2026-11-09': 3000 },
+      updatedAt: 3000,
+    };
+    const laptopRename: Task = {
+      ...phoneOccMove,
+      title: 'Trash & Recycling',
+      notes: 'Put bin out early',
+      rescheduledDates: undefined,
+      rescheduledDatesUpdatedAt: undefined,
+      updatedAt: 5000,
+    };
+    const mergedOcc = mergeTasks([phoneOccMove], [laptopRename])[0]!;
+    expect(mergedOcc.title).toBe('Trash & Recycling');
+    expect(mergedOcc.notes).toBe('Put bin out early');
+    expect(mergedOcc.rescheduledDates).toEqual({ '2026-11-09': '2026-11-10' });
+    expect(mergedOcc.rescheduledDatesUpdatedAt).toEqual({ '2026-11-09': 3000 });
+
+    // Target-date collision resolves to newer per-key timestamp
+    const collisionA: Task = {
+      ...phoneOccMove,
+      rescheduledDates: { '2026-11-09': '2026-11-12' },
+      rescheduledDatesUpdatedAt: { '2026-11-09': 4000 },
+      updatedAt: 4000,
+    };
+    const collisionB: Task = {
+      ...phoneOccMove,
+      rescheduledDates: { '2026-11-16': '2026-11-12' },
+      rescheduledDatesUpdatedAt: { '2026-11-16': 6000 },
+      updatedAt: 6000,
+    };
+    const mergedCollision = mergeTasks([collisionA], [collisionB])[0]!;
+    expect(mergedCollision.rescheduledDates).toEqual({ '2026-11-16': '2026-11-12' });
+
+    // Concurrent series move + later title edit keeps both
+    const seriesMoved: Task = {
+      ...baseTask,
+      id: 'sync-c-series',
+      title: 'Trash',
+      startDate: '2026-11-19',
+      dueAt: '2026-11-19',
+      recurrence: { type: 'fixed_interval', intervalValue: 1, intervalUnit: 'weeks', weekdays: [4] },
+      scheduleHistory: [
+        {
+          startDate: '2026-11-02',
+          endDate: '2026-11-18',
+          recurrence: { type: 'fixed_interval', intervalValue: 1, intervalUnit: 'weeks', weekdays: [1] },
+        },
+      ],
+      scheduleUpdatedAt: 3000,
+      updatedAt: 3000,
+    };
+    const seriesRenamed: Task = {
+      ...baseTask,
+      id: 'sync-c-series',
+      title: 'Bin night',
+      startDate: '2026-11-02',
+      dueAt: '2026-11-02',
+      recurrence: { type: 'fixed_interval', intervalValue: 1, intervalUnit: 'weeks', weekdays: [1] },
+      scheduleUpdatedAt: 1000,
+      updatedAt: 5000,
+    };
+    const mergedSeries = mergeTasks([seriesMoved], [seriesRenamed])[0]!;
+    expect(mergedSeries.title).toBe('Bin night');
+    expect(mergedSeries.recurrence?.weekdays).toEqual([4]);
+    expect(mergedSeries.startDate).toBe('2026-11-19');
+    expect(mergedSeries.dueAt).toBe('2026-11-19');
+    expect(mergedSeries.scheduleHistory).toHaveLength(1);
+    expect(mergedSeries.scheduleUpdatedAt).toBe(3000);
+
+    // Skip on the same origDate with equal/newer timestamp drops an older reschedule
+    const skippedLater: Task = {
+      ...phoneOccMove,
+      rescheduledDates: undefined,
+      rescheduledDatesUpdatedAt: undefined,
+      skippedDates: ['2026-11-09'],
+      skippedDateUpdatedAt: { '2026-11-09': 4000 },
+      updatedAt: 4000,
+    };
+    const mergedSkipWins = mergeTasks([phoneOccMove], [skippedLater])[0]!;
+    expect(mergedSkipWins.skippedDates).toEqual(['2026-11-09']);
+    expect(mergedSkipWins.rescheduledDates).toBeUndefined();
+
+    // Type conversion to after_completion + later concurrent rename keeps rename and drops fixed-only fields
+    const convertedApprox: Task = {
+      ...baseTask,
+      id: 'sync-c-convert',
+      title: 'Water plants',
+      dueAt: null,
+      startDate: null,
+      snoozedFrom: null,
+      recurrence: {
+        type: 'after_completion',
+        intervalValue: 5,
+        maxIntervalValue: 7,
+        intervalUnit: 'days',
+      },
+      scheduleUpdatedAt: 3000,
+      updatedAt: 3000,
+    };
+    const renamedFixed: Task = {
+      ...baseTask,
+      id: 'sync-c-convert',
+      title: 'Water ferns',
+      dueAt: '2026-11-09',
+      startDate: '2026-11-02',
+      snoozedFrom: '2026-11-09',
+      rescheduledDates: { '2026-11-09': '2026-11-10' },
+      scheduleHistory: [
+        {
+          startDate: '2026-10-01',
+          endDate: '2026-11-01',
+          recurrence: { type: 'fixed_interval', intervalValue: 1, intervalUnit: 'weeks', weekdays: [1] },
+        },
+      ],
+      recurrence: { type: 'fixed_interval', intervalValue: 1, intervalUnit: 'weeks', weekdays: [1] },
+      updatedAt: 5000,
+    };
+    const mergedConverted = mergeTasks([convertedApprox], [renamedFixed])[0]!;
+    expect(mergedConverted.title).toBe('Water ferns');
+    expect(mergedConverted.recurrence?.type).toBe('after_completion');
+    expect(mergedConverted.dueAt).toBeNull();
+    expect(mergedConverted.startDate).toBeNull();
+    expect(mergedConverted.rescheduledDates).toBeUndefined();
+    expect(mergedConverted.scheduleHistory).toBeUndefined();
+    expect(mergedConverted.snoozedFrom).toBeNull();
+
+    // Two-sided scheduleUpdatedAt vs updatedAt: newer schedule wins even when other device has newer updatedAt
+    const schedNewer: Task = {
+      ...baseTask,
+      id: 'sync-c-two-sided',
+      title: 'Old title',
+      startDate: '2026-11-18',
+      dueAt: '2026-11-18',
+      recurrence: { type: 'fixed_interval', intervalValue: 1, intervalUnit: 'weeks', weekdays: [3] },
+      scheduleUpdatedAt: 4000,
+      updatedAt: 4000,
+    };
+    const titleNewer: Task = {
+      ...baseTask,
+      id: 'sync-c-two-sided',
+      title: 'Latest Title',
+      startDate: '2026-11-02',
+      dueAt: '2026-11-02',
+      recurrence: { type: 'fixed_interval', intervalValue: 1, intervalUnit: 'weeks', weekdays: [1] },
+      scheduleUpdatedAt: 3000,
+      updatedAt: 5000,
+    };
+    const mergedTwoSided = mergeTasks([schedNewer], [titleNewer])[0]!;
+    expect(mergedTwoSided.title).toBe('Latest Title');
+    expect(mergedTwoSided.recurrence?.weekdays).toEqual([3]);
+    expect(mergedTwoSided.startDate).toBe('2026-11-18');
+    expect(mergedTwoSided.scheduleUpdatedAt).toBe(4000);
+
+    // Explicit deletion tombstone beats a legacy remote copy lacking rescheduledDatesUpdatedAt
+    const localDeletedMove: Task = {
+      ...phoneOccMove,
+      rescheduledDates: undefined,
+      rescheduledDatesUpdatedAt: { '2026-11-29': 5000 },
+      updatedAt: 5000,
+    };
+    const legacyRemoteMove: Task = {
+      ...phoneOccMove,
+      rescheduledDates: { '2026-11-29': '2026-11-30' },
+      rescheduledDatesUpdatedAt: undefined,
+      updatedAt: 3000,
+    };
+    const mergedTombstone = mergeTasks([localDeletedMove], [legacyRemoteMove])[0]!;
+    expect(mergedTombstone.rescheduledDates).toBeUndefined();
+    expect(mergedTombstone.rescheduledDatesUpdatedAt).toEqual({ '2026-11-29': 5000 });
+  });
 });

@@ -207,8 +207,18 @@ function compactTaskForSync(task: Task): Task {
   if (task.rescheduledDates && Object.keys(task.rescheduledDates).length > 0) {
     compact.rescheduledDates = task.rescheduledDates;
   }
+  if (task.rescheduledDatesUpdatedAt && Object.keys(task.rescheduledDatesUpdatedAt).length > 0) {
+    compact.rescheduledDatesUpdatedAt = task.rescheduledDatesUpdatedAt;
+  }
   if (task.scheduleHistory && task.scheduleHistory.length > 0) {
     compact.scheduleHistory = task.scheduleHistory;
+  }
+  if (
+    typeof task.scheduleUpdatedAt === 'number' &&
+    Number.isFinite(task.scheduleUpdatedAt) &&
+    task.scheduleUpdatedAt > 0
+  ) {
+    compact.scheduleUpdatedAt = task.scheduleUpdatedAt;
   }
   if (task.sortOrder !== undefined) compact.sortOrder = task.sortOrder;
   if (task.sortOrderByDate && Object.keys(task.sortOrderByDate).length > 0) {

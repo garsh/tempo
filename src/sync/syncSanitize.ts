@@ -126,8 +126,8 @@ function asDueAt(value: unknown): string | undefined {
   return datePart;
 }
 
-function isValidEpochMs(value: number, now: number): boolean {
-  return Number.isFinite(value) && value >= MIN_EPOCH_MS && value <= Math.min(MAX_EPOCH_MS, now + CLOCK_SKEW_MS);
+function isValidEpochMs(value: number): boolean {
+  return Number.isFinite(value) && value >= MIN_EPOCH_MS && value <= MAX_EPOCH_MS;
 }
 
 function sampleBounded<T>(items: readonly T[], maxScan: number): readonly T[] {
@@ -136,11 +136,11 @@ function sampleBounded<T>(items: readonly T[], maxScan: number): readonly T[] {
   return [...items.slice(0, half), ...items.slice(items.length - half)];
 }
 
-function asHistory(value: unknown, now: number): number[] {
+function asHistory(value: unknown): number[] {
   if (!Array.isArray(value)) return [];
   const seen = new Set<number>();
   for (const item of sampleBounded(value, MAX_HISTORY_SCAN)) {
-    if (typeof item === 'number' && isValidEpochMs(item, now)) seen.add(item);
+    if (typeof item === 'number' && isValidEpochMs(item)) seen.add(item);
   }
   const sorted = [...seen].sort((a, b) => a - b);
   return sorted.length > MAX_HISTORY ? sorted.slice(-MAX_HISTORY) : sorted;
@@ -401,10 +401,14 @@ export function sanitizeTask(raw: unknown, now: number): Task | null {
   const task: Task = {
     id: record.id.trim(),
     title,
-    completionHistory: asHistory(record.completionHistory, now),
+    completionHistory: asHistory(record.completionHistory),
     createdAt: asStamp(record.createdAt, now, 0),
     updatedAt: asStamp(record.updatedAt, now, 0),
   };
+  const scheduleUpdatedAt = asOptionalStamp(record.scheduleUpdatedAt, now);
+  if (typeof scheduleUpdatedAt === 'number' && scheduleUpdatedAt > 0) {
+    task.scheduleUpdatedAt = scheduleUpdatedAt;
+  }
   const notes = asText(record.notes, MAX_NOTES_LENGTH);
   if (notes) task.notes = notes;
   const dueAt = asDueAt(record.dueAt);
@@ -450,7 +454,7 @@ export function sanitizeTask(raw: unknown, now: number): Task | null {
       }
     }
   }
-  const removedCompletions = asHistory(record.removedCompletions, now);
+  const removedCompletions = asHistory(record.removedCompletions);
   if (removedCompletions.length > 0) task.removedCompletions = removedCompletions;
   const completedAt = asOptionalStamp(record.completedAt, now);
   if (completedAt !== undefined) task.completedAt = completedAt;
@@ -465,6 +469,8 @@ export function sanitizeTask(raw: unknown, now: number): Task | null {
     if (task.recurrence) {
       const rescheduled = asRescheduledDates(record.rescheduledDates);
       if (rescheduled) task.rescheduledDates = rescheduled;
+      const rescheduledDatesUpdatedAt = asSkippedDateUpdatedAt(record.rescheduledDatesUpdatedAt, now);
+      if (rescheduledDatesUpdatedAt) task.rescheduledDatesUpdatedAt = rescheduledDatesUpdatedAt;
       const scheduleHistory = asScheduleHistory(record.scheduleHistory);
       if (scheduleHistory && scheduleHistory.length > 0) task.scheduleHistory = scheduleHistory;
       const sortOrderByDate = asSortOrderByDate(record.sortOrderByDate);

@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { completedTasksOnDate, tasksDueOnDate } from '../domain/calendar';
 import { getDueDatePart } from '../domain/dateUtils';
 import {
-  getNextUncompletedOccurrenceDate,
+  getLatestOverdueOccurrenceDate,
   isTaskActivelySnoozed,
   projectTaskForDate,
 } from '../domain/fixedRecurrence';
@@ -62,9 +62,9 @@ export function useDerivedTasks({
     for (const t of activeTasks) {
       if (t.deletedAt || isCompleted(t)) continue;
       if (isFixedRecurring(t)) {
-        const nextDate = getNextUncompletedOccurrenceDate(t, todayDate);
-        if (nextDate && nextDate < todayKey) {
-          overdue.push(projectTaskForDate(t, nextDate));
+        const overdueDate = getLatestOverdueOccurrenceDate(t, todayDate);
+        if (overdueDate) {
+          overdue.push(projectTaskForDate(t, overdueDate));
         }
       } else if (!t.recurrence && t.dueAt && getDueDatePart(t.dueAt) < todayKey) {
         overdue.push(t);

@@ -223,7 +223,7 @@ describe('Annual time-of-year recurring tasks (domain)', () => {
     expect(getWindowProgress(doneLate, localDay(2027, 9, 20))!.stage).toBe('before_min');
     expect(getWindowProgress(doneLate, localDay(2027, 10, 1))!.stage).toBe('in_window');
 
-    // 2. Early completion on Sep 24, 2026 (after midpoint ~Apr 18) satisfies 2026 cycle early
+    // 2. Early completion on Sep 24, 2026 (within 60-day lead-in before Oct 1) satisfies 2026 cycle early
     const doneEarly = makeAnnualTask(
       'early',
       'Faucets',
@@ -234,6 +234,96 @@ describe('Annual time-of-year recurring tasks (domain)', () => {
     expect(getWindowProgress(doneEarly, localDay(2026, 9, 25))!.detailLabel).toContain('next Oct 1, 2027');
     expect(getWindowProgress(doneEarly, localDay(2026, 10, 5))!.stage).toBe('before_min');
     expect(getWindowProgress(doneEarly, localDay(2026, 10, 5))!.visibleInCustom).toBe(false);
+
+    // 2b. Completing a missed 2026 season more than 60 days before Oct 1, 2027 (e.g. Jul 15, 2027)
+    // closes 2026 and leaves Oct 2027 open (Bug J shorter lead-in cap).
+    const doneJul2027 = makeAnnualTask(
+      'jul-2027',
+      'Faucets',
+      baseWindow,
+      [tsOn(2025, 10, 15), tsOn(2027, 7, 15)],
+      { createdAt: tsOn(2025, 9, 1) }
+    );
+    expect(getWindowProgress(doneJul2027, localDay(2027, 7, 16))!.stage).toBe('before_min');
+    expect(getWindowProgress(doneJul2027, localDay(2027, 7, 16))!.detailLabel).toContain('next Oct 1');
+    expect(getWindowProgress(doneJul2027, localDay(2027, 7, 16))!.nextOpenDateStr).toBe('2027-10-01');
+    expect(getWindowProgress(doneJul2027, localDay(2027, 10, 1))!.stage).toBe('in_window');
+
+    // Completing within 60 days of Oct 1, 2027 (e.g. Aug 15, 2027) satisfies Oct 2027 early.
+    const doneAug2027 = makeAnnualTask(
+      'aug-2027',
+      'Faucets',
+      baseWindow,
+      [tsOn(2025, 10, 15), tsOn(2027, 8, 15)],
+      { createdAt: tsOn(2025, 9, 1) }
+    );
+    expect(getWindowProgress(doneAug2027, localDay(2027, 8, 16))!.detailLabel).toContain('next Oct 1, 2028');
+    expect(getWindowProgress(doneAug2027, localDay(2027, 10, 1))!.stage).toBe('before_min');
+
+    // 2c. Short gaps (< 120 days between windows) still use half the gap instead of reaching back 60 days.
+    const closeWindows = [
+      { startMonth: 1, startDay: 1, endMonth: 1, endDay: 31 },
+      { startMonth: 3, startDay: 1, endMonth: 3, endDay: 31 },
+    ];
+    const doneFeb5 = makeAnnualTask(
+      'short-gap',
+      'Twice yearly',
+      closeWindows,
+      [tsOn(2026, 2, 5)],
+      { createdAt: tsOn(2025, 12, 1) }
+    );
+    expect(getWindowProgress(doneFeb5, localDay(2026, 3, 1))!.stage).toBe('in_window');
+
+    // 2d. Exact 60-day boundary for Oct 1, 2027: Aug 1 (61 days before) leaves Oct open; Aug 2 (60 days before) satisfies it
+    const doneAug1 = makeAnnualTask(
+      'aug-1-boundary',
+      'Faucets',
+      baseWindow,
+      [tsOn(2025, 10, 15), tsOn(2027, 8, 1)],
+      { createdAt: tsOn(2025, 9, 1) }
+    );
+    expect(getWindowProgress(doneAug1, localDay(2027, 10, 1))!.stage).toBe('in_window');
+
+    const doneAug2 = makeAnnualTask(
+      'aug-2-boundary',
+      'Faucets',
+      baseWindow,
+      [tsOn(2025, 10, 15), tsOn(2027, 8, 2)],
+      { createdAt: tsOn(2025, 9, 1) }
+    );
+    expect(getWindowProgress(doneAug2, localDay(2027, 10, 1))!.stage).toBe('before_min');
+    expect(getWindowProgress(doneAug2, localDay(2027, 10, 1))!.nextOpenDateStr).toBe('2028-10-01');
+
+    // 2e. Year-wrap window (Dec 1 – Feb 29) honors the 60-day cap
+    const wrapWindow = [{ startMonth: 12, startDay: 1, endMonth: 2, endDay: 29 }];
+    const wrapDoneEarly = makeAnnualTask(
+      'wrap-jun-2027',
+      'Prune trees',
+      wrapWindow,
+      [tsOn(2027, 6, 15)],
+      { createdAt: tsOn(2025, 11, 1) }
+    );
+    expect(getWindowProgress(wrapDoneEarly, localDay(2027, 12, 1))!.stage).toBe('in_window');
+
+    const wrapDoneInLeadIn = makeAnnualTask(
+      'wrap-oct-2027',
+      'Prune trees',
+      wrapWindow,
+      [tsOn(2027, 10, 5)],
+      { createdAt: tsOn(2025, 11, 1) }
+    );
+    expect(getWindowProgress(wrapDoneInLeadIn, localDay(2027, 12, 1))!.stage).toBe('before_min');
+
+    // 2f. Two or more missed years clear cleanly on a single completion
+    const missedTwoYears = makeAnnualTask(
+      'missed-2y',
+      'Faucets',
+      baseWindow,
+      [tsOn(2024, 10, 15), tsOn(2027, 7, 15)],
+      { createdAt: tsOn(2024, 9, 1) }
+    );
+    expect(getWindowProgress(missedTwoYears, localDay(2027, 7, 16))!.stage).toBe('before_min');
+    expect(getWindowProgress(missedTwoYears, localDay(2027, 10, 1))!.stage).toBe('in_window');
 
     // 3. Accidental double-log on Nov 2, 2025 (before Apr 18 midpoint) does NOT eat 2026!
     const doubleLogged = makeAnnualTask(

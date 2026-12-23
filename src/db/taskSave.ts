@@ -15,6 +15,7 @@ import {
   isWindowPeriodic,
 } from '../domain/taskPredicates';
 import { getRecurrenceAnchor, taskOccursOnDate } from '../domain/fixedRecurrence';
+import { recurrenceRulesEqual } from '../domain/moveRecurring';
 import { newId } from '../domain/id';
 import {
   computeBottomSortOrder,
@@ -251,11 +252,28 @@ export async function saveTask(task: TaskInput, options?: SaveTaskOptions): Prom
           ? task.rescheduledDates
           : existing?.rescheduledDates
         : undefined;
+      const nextRescheduledDatesUpdatedAt = nextIsFixed
+        ? task.rescheduledDatesUpdatedAt !== undefined
+          ? task.rescheduledDatesUpdatedAt
+          : existing?.rescheduledDatesUpdatedAt
+        : undefined;
       const nextScheduleHistory = nextIsFixed
         ? task.scheduleHistory !== undefined
           ? task.scheduleHistory
           : existing?.scheduleHistory
         : undefined;
+      const scheduleChanged = Boolean(
+        existing &&
+          (!recurrenceRulesEqual(existing.recurrence, recurrenceRule) ||
+            (existing.startDate ?? null) !== (nextStartDate ?? null) ||
+            ((!prevIsFixed || !nextIsFixed) && prevDate !== nextDate) ||
+            (task.scheduleHistory !== undefined &&
+              JSON.stringify(existing.scheduleHistory ?? []) !==
+                JSON.stringify(nextScheduleHistory ?? [])))
+      );
+      const nextScheduleUpdatedAt = scheduleChanged
+        ? Math.max(now, (existing?.scheduleUpdatedAt ?? 0) + 1)
+        : existing?.scheduleUpdatedAt;
       const nextSortOrderByDate = nextIsFixed
         ? task.sortOrderByDate !== undefined
           ? task.sortOrderByDate
@@ -305,9 +323,15 @@ export async function saveTask(task: TaskInput, options?: SaveTaskOptions): Prom
         ...(nextRescheduled && Object.keys(nextRescheduled).length > 0
           ? { rescheduledDates: nextRescheduled }
           : { rescheduledDates: undefined }),
+        ...(nextRescheduledDatesUpdatedAt && Object.keys(nextRescheduledDatesUpdatedAt).length > 0
+          ? { rescheduledDatesUpdatedAt: nextRescheduledDatesUpdatedAt }
+          : { rescheduledDatesUpdatedAt: undefined }),
         ...(nextScheduleHistory && nextScheduleHistory.length > 0
           ? { scheduleHistory: nextScheduleHistory }
           : { scheduleHistory: undefined }),
+        ...(nextScheduleUpdatedAt != null
+          ? { scheduleUpdatedAt: nextScheduleUpdatedAt }
+          : { scheduleUpdatedAt: undefined }),
         ...(nextSortOrderByDate && Object.keys(nextSortOrderByDate).length > 0
           ? { sortOrderByDate: nextSortOrderByDate }
           : { sortOrderByDate: undefined }),
@@ -436,6 +460,7 @@ export async function stopRecurringTask(
         ...task.recurrence,
         endOnDate: stopDate,
       },
+      scheduleUpdatedAt: Math.max(now, (task.scheduleUpdatedAt ?? 0) + 1),
       updatedAt: now,
     };
     await db.tasks.put(updated);
@@ -459,6 +484,7 @@ export async function setTaskEndOnDate(
         ...task.recurrence,
         endOnDate,
       },
+      scheduleUpdatedAt: Math.max(now, (task.scheduleUpdatedAt ?? 0) + 1),
       updatedAt: now,
     };
     await db.tasks.put(updated);

@@ -546,4 +546,86 @@ describe('MoveRecurringDialog & entry-point wiring', () => {
     expect(onSave).toHaveBeenCalledTimes(1);
     expect(onSave.mock.calls[0]).toHaveLength(1);
   });
+
+  it('QuickAddSheet keeps inline move-scope banner when date and end bounds change together and previews extended endOnDate (Bug H)', async () => {
+    const today = new Date();
+    const todayStr = formatDate(today);
+    const tomorrowStr = formatDate(addDays(today, 1));
+    const onSave = vi.fn().mockResolvedValue(true);
+    const task = makeRecurringTask({
+      dueAt: todayStr,
+      startDate: todayStr,
+      recurrence: {
+        type: 'fixed_interval',
+        intervalValue: 1,
+        intervalUnit: 'weeks',
+        weekdays: [today.getDay() as 0 | 1 | 2 | 3 | 4 | 5 | 6],
+      },
+    });
+
+    const view = mount(
+      <QuickAddSheet
+        isOpen={true}
+        initialTask={task}
+        onSave={onSave}
+        onClose={vi.fn()}
+      />
+    );
+    mounted.push(view.unmount);
+
+    act(() => {
+      view.container.querySelector<HTMLButtonElement>('button[aria-label="Date"]')!.click();
+    });
+    const tomorrowItem = Array.from(
+      view.container.querySelectorAll<HTMLButtonElement>('#date-choice-menu button[role="menuitemradio"]')
+    ).find((b) => b.textContent?.includes('Tomorrow'))!;
+    act(() => {
+      tomorrowItem.click();
+    });
+
+    // Set endAfterCount = 10 alongside the date change -> move-scope banner stays visible
+    const endModeSelect = view.container.querySelector<HTMLSelectElement>('#end-mode-select')!;
+    act(() => {
+      endModeSelect.value = 'after_count';
+      endModeSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    const endCountInput = view.container.querySelector<HTMLInputElement>('#end-after-count-input')!;
+    act(() => {
+      setInputValue(endCountInput, '10');
+    });
+
+    let banner = view.container.querySelector('[data-testid="quick-add-recurring-move-banner"]')!;
+    expect(banner).not.toBeNull();
+
+    await act(async () => {
+      view.container.querySelector<HTMLButtonElement>('button[aria-label="Save routine"]')!.click();
+    });
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: task.id,
+        dueAt: tomorrowStr,
+        recurrence: expect.objectContaining({ endAfterCount: 10 }),
+      }),
+      { recurringMoveScope: 'occurrence' }
+    );
+
+    // Switch to on_date set to todayStr (< tomorrowStr) with series scope -> shows extended end-date warning
+    act(() => {
+      endModeSelect.value = 'on_date';
+      endModeSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    const endDateInput = view.container.querySelector<HTMLInputElement>('#end-on-date-input')!;
+    act(() => {
+      setInputValue(endDateInput, todayStr);
+    });
+    banner = view.container.querySelector('[data-testid="quick-add-recurring-move-banner"]')!;
+    expect(banner).not.toBeNull();
+    const seriesRadio = Array.from(banner.querySelectorAll<HTMLButtonElement>('button[role="radio"]')).find(
+      (b) => b.textContent === 'Move recurring task'
+    )!;
+    act(() => {
+      seriesRadio.click();
+    });
+    expect(banner.textContent).toContain('End date extends to');
+  });
 });

@@ -14,7 +14,11 @@ import {
   getRuleActiveOnDate,
   taskOccursOnDate,
 } from '../domain/fixedRecurrence';
-import { buildSeriesMoveRule, buildUpdatedScheduleHistory } from '../domain/moveRecurring';
+import {
+  buildSeriesMoveRule,
+  buildUpdatedScheduleHistory,
+  recurrenceRulesEqual,
+} from '../domain/moveRecurring';
 import { computeTopSortOrder } from '../domain/sorting';
 import { recordDiagEvent } from '../domain/diagnostics';
 import type { NewTaskPosition } from '../prefs/prefs';
@@ -48,6 +52,8 @@ export async function moveRecurringOccurrenceOnly(params: {
   toDate: string;
   title?: string;
   notes?: string;
+  endOnDate?: string | null;
+  endAfterCount?: number | null;
   today?: Date;
 }): Promise<MoveRecurringResult | null> {
   return db.transaction('rw', db.tasks, async () => {
@@ -63,6 +69,19 @@ export async function moveRecurringOccurrenceOnly(params: {
     const origDate = findRescheduledOrigin(task, params.fromDate) ?? params.fromDate;
     const startDate = task.startDate || getRecurrenceAnchor(task);
 
+    const hasEndPatch = params.endOnDate !== undefined || params.endAfterCount !== undefined;
+    const nextRecurrence = hasEndPatch
+      ? normalizeRecurrenceForSave({
+          ...task.recurrence,
+          ...(params.endOnDate !== undefined ? { endOnDate: params.endOnDate } : {}),
+          ...(params.endAfterCount !== undefined ? { endAfterCount: params.endAfterCount } : {}),
+        })!
+      : task.recurrence;
+    const endBoundsChanged = hasEndPatch && !recurrenceRulesEqual(task.recurrence, nextRecurrence);
+    const nextScheduleUpdatedAt = endBoundsChanged
+      ? Math.max(now, (task.scheduleUpdatedAt ?? 0) + 1)
+      : task.scheduleUpdatedAt;
+
     const nextRescheduled: Record<string, string> = { ...(task.rescheduledDates || {}) };
     let nextSkipped = [...(task.skippedDates || [])];
     const addedTombstones: string[] = [];
@@ -73,6 +92,18 @@ export async function moveRecurringOccurrenceOnly(params: {
         addedTombstones.push(dateStr);
       }
     };
+
+    const buildRescheduledUpdatedAt = (
+      cappedRescheduled: Record<string, string> | undefined
+    ): Record<string, number> | undefined =>
+      task.rescheduledDates?.[origDate] !== cappedRescheduled?.[origDate]
+        ? capDateTimestamps({
+            ...(task.rescheduledDatesUpdatedAt || {}),
+            [origDate]: Math.max(now, (task.rescheduledDatesUpdatedAt?.[origDate] ?? 0) + 1),
+          })
+        : task.rescheduledDatesUpdatedAt
+          ? capDateTimestamps(task.rescheduledDatesUpdatedAt)
+          : undefined;
 
     const hasFromSortOverride = task.sortOrderByDate?.[params.fromDate] !== undefined;
     let nextSortOrderByDate = task.sortOrderByDate;
@@ -138,6 +169,7 @@ export async function moveRecurringOccurrenceOnly(params: {
       }
 
       const cappedRescheduled = capRescheduledDates(nextRescheduled);
+      const nextRescheduledDatesUpdatedAt = buildRescheduledUpdatedAt(cappedRescheduled);
       const nextRemovedSkipped = removeFromSkippedTombstones(
         mergeRemovedSkipped(task.removedSkippedDates, addedTombstones),
         nextSkipped
@@ -153,6 +185,10 @@ export async function moveRecurringOccurrenceOnly(params: {
         title: nextTitle,
         notes: nextNotes,
         startDate,
+        recurrence: nextRecurrence,
+        ...(nextScheduleUpdatedAt != null
+          ? { scheduleUpdatedAt: nextScheduleUpdatedAt }
+          : { scheduleUpdatedAt: undefined }),
         completionHistory: nextHistory,
         ...(nextRemovedCompletions && nextRemovedCompletions.length > 0
           ? { removedCompletions: nextRemovedCompletions }
@@ -165,6 +201,9 @@ export async function moveRecurringOccurrenceOnly(params: {
           ? { skippedDateUpdatedAt }
           : { skippedDateUpdatedAt: undefined }),
         ...(cappedRescheduled ? { rescheduledDates: cappedRescheduled } : { rescheduledDates: undefined }),
+        ...(nextRescheduledDatesUpdatedAt
+          ? { rescheduledDatesUpdatedAt: nextRescheduledDatesUpdatedAt }
+          : { rescheduledDatesUpdatedAt: undefined }),
         ...(nextSortOrderByDate && Object.keys(nextSortOrderByDate).length > 0
           ? { sortOrderByDate: nextSortOrderByDate }
           : { sortOrderByDate: undefined }),
@@ -202,6 +241,7 @@ export async function moveRecurringOccurrenceOnly(params: {
     }
 
     const cappedRescheduled = capRescheduledDates(nextRescheduled);
+    const nextRescheduledDatesUpdatedAt = buildRescheduledUpdatedAt(cappedRescheduled);
     const nextRemovedSkipped = removeFromSkippedTombstones(
       mergeRemovedSkipped(task.removedSkippedDates, addedTombstones),
       nextSkipped
@@ -217,6 +257,10 @@ export async function moveRecurringOccurrenceOnly(params: {
       title: nextTitle,
       notes: nextNotes,
       startDate,
+      recurrence: nextRecurrence,
+      ...(nextScheduleUpdatedAt != null
+        ? { scheduleUpdatedAt: nextScheduleUpdatedAt }
+        : { scheduleUpdatedAt: undefined }),
       skippedDates: nextSkipped,
       ...(nextRemovedSkipped && nextRemovedSkipped.length > 0
         ? { removedSkippedDates: nextRemovedSkipped }
@@ -225,6 +269,9 @@ export async function moveRecurringOccurrenceOnly(params: {
         ? { skippedDateUpdatedAt }
         : { skippedDateUpdatedAt: undefined }),
       ...(cappedRescheduled ? { rescheduledDates: cappedRescheduled } : { rescheduledDates: undefined }),
+      ...(nextRescheduledDatesUpdatedAt
+        ? { rescheduledDatesUpdatedAt: nextRescheduledDatesUpdatedAt }
+        : { rescheduledDatesUpdatedAt: undefined }),
       ...(nextSortOrderByDate && Object.keys(nextSortOrderByDate).length > 0
         ? { sortOrderByDate: nextSortOrderByDate }
         : { sortOrderByDate: undefined }),
@@ -254,6 +301,8 @@ export async function moveRecurringSeries(params: {
   title?: string;
   notes?: string;
   explicitRecurrence?: RecurrenceRule;
+  endOnDate?: string | null;
+  endAfterCount?: number | null;
   newTaskPosition?: NewTaskPosition;
 }): Promise<MoveRecurringResult | null> {
   return db.transaction('rw', db.tasks, async () => {
@@ -278,19 +327,36 @@ export async function moveRecurringSeries(params: {
           baseRuleForMove,
           origFromDate,
           params.toDate,
-          task.recurrence.endOnDate,
-          task.recurrence.endAfterCount
+          params.endOnDate !== undefined ? params.endOnDate : task.recurrence.endOnDate,
+          params.endAfterCount !== undefined ? params.endAfterCount : task.recurrence.endAfterCount
         ).nextRule;
 
     const nextScheduleHistory = buildUpdatedScheduleHistory(task, segmentEnd);
 
     const keptRescheduledMap: Record<string, string> = {};
+    const prunedRescheduledKeys: string[] = [];
     for (const [orig, target] of Object.entries(task.rescheduledDates || {})) {
       if (orig <= segmentEnd) {
         keptRescheduledMap[orig] = target;
+      } else {
+        prunedRescheduledKeys.push(orig);
       }
     }
     const keptRescheduled = capRescheduledDates(keptRescheduledMap);
+    const nextRescheduledDatesUpdatedAt =
+      prunedRescheduledKeys.length > 0
+        ? capDateTimestamps({
+            ...(task.rescheduledDatesUpdatedAt || {}),
+            ...Object.fromEntries(
+              prunedRescheduledKeys.map((k) => [
+                k,
+                Math.max(now, (task.rescheduledDatesUpdatedAt?.[k] ?? 0) + 1),
+              ])
+            ),
+          })
+        : task.rescheduledDatesUpdatedAt
+          ? capDateTimestamps(task.rescheduledDatesUpdatedAt)
+          : undefined;
 
     const nextSkipped: string[] = [];
     const prunedSkipped: string[] = [];
@@ -348,7 +414,11 @@ export async function moveRecurringSeries(params: {
       ...(nextScheduleHistory.length > 0
         ? { scheduleHistory: nextScheduleHistory }
         : { scheduleHistory: undefined }),
+      scheduleUpdatedAt: Math.max(now, (task.scheduleUpdatedAt ?? 0) + 1),
       ...(keptRescheduled ? { rescheduledDates: keptRescheduled } : { rescheduledDates: undefined }),
+      ...(nextRescheduledDatesUpdatedAt
+        ? { rescheduledDatesUpdatedAt: nextRescheduledDatesUpdatedAt }
+        : { rescheduledDatesUpdatedAt: undefined }),
       skippedDates: nextSkipped,
       ...(nextRemovedSkipped && nextRemovedSkipped.length > 0
         ? { removedSkippedDates: nextRemovedSkipped }

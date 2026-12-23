@@ -9,6 +9,7 @@ import {
   parseDate,
 } from '../dateUtils';
 import {
+  getLatestOverdueOccurrenceDate,
   getNextUncompletedOccurrenceDate,
   getRecurrenceAnchor,
   getSkipOccurrenceDate,
@@ -582,6 +583,252 @@ describe('Per-day recurrence occurrences & completion', () => {
           monthDay: 1,
         })
       ).toContain('day 1');
+    });
+
+    it('counts distinct calendar days in isRecurrenceFinished for endAfterCount (Bug B)', () => {
+      const morning = new Date(2026, 10, 1, 9, 0, 0).getTime();
+      const evening = new Date(2026, 10, 1, 18, 0, 0).getTime();
+      const twoSameDay = recurringTask({
+        id: 'same-day-dup',
+        title: 'Duplicated completion',
+        startDate: '2026-11-01',
+        dueAt: '2026-11-01',
+        recurrence: {
+          type: 'fixed_interval',
+          intervalValue: 1,
+          intervalUnit: 'days',
+          endAfterCount: 2,
+        },
+        completionHistory: [morning, evening],
+      });
+      expect(taskOccursOnDate(twoSameDay, '2026-11-02')).toBe(true);
+      expect(isRecurrenceFinished(twoSameDay, new Date(2026, 10, 2, 9, 0))).toBe(false);
+
+      const doneSecondDay = {
+        ...twoSameDay,
+        completionHistory: [morning, evening, completionTimestampForDate('2026-11-02')],
+      };
+      expect(taskOccursOnDate(doneSecondDay, '2026-11-03')).toBe(false);
+      expect(isRecurrenceFinished(doneSecondDay, new Date(2026, 10, 3, 9, 0))).toBe(true);
+    });
+
+    it('surfaces missed daily/weekly occurrences via getLatestOverdueOccurrenceDate even when today is open or done (Bug D)', () => {
+      const today = new Date(2026, 11, 12, 9, 0); // 2026-12-12
+      const daily = recurringTask({
+        id: 'daily-overdue',
+        title: 'Daily',
+        startDate: '2026-12-09',
+        dueAt: '2026-12-09',
+        recurrence: { type: 'fixed_interval', intervalValue: 1, intervalUnit: 'days' },
+        completionHistory: [completionTimestampForDate('2026-12-10')],
+      });
+      // Yesterday (Dec 11) is overdue even though today (Dec 12) is open
+      expect(getNextUncompletedOccurrenceDate(daily, today)).toBe('2026-12-12');
+      expect(getLatestOverdueOccurrenceDate(daily, today)).toBe('2026-12-11');
+
+      // Checking off today still surfaces yesterday as overdue
+      const dailyDoneToday = {
+        ...daily,
+        completionHistory: [...daily.completionHistory, completionTimestampForDate('2026-12-12')],
+      };
+      expect(getLatestOverdueOccurrenceDate(dailyDoneToday, today)).toBe('2026-12-11');
+
+      // Checking off yesterday clears overdue
+      const dailyCaughtUp = {
+        ...daily,
+        completionHistory: [...daily.completionHistory, completionTimestampForDate('2026-12-11')],
+      };
+      expect(getLatestOverdueOccurrenceDate(dailyCaughtUp, today)).toBeNull();
+
+      // Active snooze suppresses overdue
+      const snoozed = { ...daily, snoozedFrom: '2026-12-12', snoozedUntil: '2026-12-20' };
+      expect(getLatestOverdueOccurrenceDate(snoozed, today)).toBeNull();
+
+      // Skipped yesterday walks back to the prior uncompleted day (stops before completed Dec 9)
+      const skippedYesterday = recurringTask({
+        id: 'daily-skip-yday',
+        title: 'Daily skip',
+        startDate: '2026-12-09',
+        dueAt: '2026-12-09',
+        recurrence: { type: 'fixed_interval', intervalValue: 1, intervalUnit: 'days' },
+        completionHistory: [completionTimestampForDate('2026-12-09')],
+        skippedDates: ['2026-12-11'],
+      });
+      expect(getLatestOverdueOccurrenceDate(skippedYesterday, today)).toBe('2026-12-10');
+
+      // Future completion does not hide yesterday's missed occurrence
+      const futureDone = {
+        ...daily,
+        completionHistory: [...daily.completionHistory, completionTimestampForDate('2026-12-13')],
+      };
+      expect(getLatestOverdueOccurrenceDate(futureDone, today)).toBe('2026-12-11');
+
+      // > 365-day lookback still finds the missed occurrence even when today is also due
+      const biennialDueToday = recurringTask({
+        id: 'biennial-overdue',
+        title: 'Biennial check',
+        startDate: '2022-06-01',
+        dueAt: '2022-06-01',
+        recurrence: { type: 'fixed_interval', intervalValue: 2, intervalUnit: 'years' },
+        completionHistory: [completionTimestampForDate('2022-06-01')],
+      });
+      const june2026 = new Date(2026, 5, 1, 9, 0);
+      expect(getLatestOverdueOccurrenceDate(biennialDueToday, june2026)).toBe('2024-06-01');
+      expect(getNextUncompletedOccurrenceDate(biennialDueToday, june2026)).toBe('2026-06-01');
+
+      // Occurrence rescheduled out of yesterday into the future is not overdue
+      const movedOut = {
+        ...daily,
+        rescheduledDates: { '2026-12-11': '2026-12-15' },
+      };
+      expect(getLatestOverdueOccurrenceDate(movedOut, today)).toBeNull();
+    });
+
+    it('aligns multi-week weekday schedules to ISO Monday-Sunday weeks so weekends and mid-week sets stay together (Bug G)', () => {
+      // Sat+Sun starting Sunday Oct 4, 2026 -> Oct 4, skip Oct 10-11, Oct 17-18, skip Oct 24-25, Oct 31-Nov 1
+      const sunStartWeekend = recurringTask({
+        id: 'weekend-2w-sun',
+        title: 'Biweekly weekend (Sun anchor)',
+        startDate: '2026-10-04', // Sunday
+        dueAt: '2026-10-04',
+        recurrence: {
+          type: 'fixed_interval',
+          intervalValue: 2,
+          intervalUnit: 'weeks',
+          weekdays: [6, 0],
+        },
+      });
+      expect(taskOccursOnDate(sunStartWeekend, '2026-10-04')).toBe(true);
+      expect(taskOccursOnDate(sunStartWeekend, '2026-10-10')).toBe(false);
+      expect(taskOccursOnDate(sunStartWeekend, '2026-10-11')).toBe(false);
+      expect(taskOccursOnDate(sunStartWeekend, '2026-10-17')).toBe(true);
+      expect(taskOccursOnDate(sunStartWeekend, '2026-10-18')).toBe(true);
+      expect(taskOccursOnDate(sunStartWeekend, '2026-10-24')).toBe(false);
+      expect(taskOccursOnDate(sunStartWeekend, '2026-10-31')).toBe(true);
+      expect(taskOccursOnDate(sunStartWeekend, '2026-11-01')).toBe(true);
+      expect(
+        getNextUncompletedOccurrenceDate(
+          { ...sunStartWeekend, completionHistory: [completionTimestampForDate('2026-10-04')] },
+          new Date(2026, 9, 5, 9, 0)
+        )
+      ).toBe('2026-10-17');
+
+      // Mon/Wed/Fri every 2 weeks starting Wednesday Oct 7, 2026 -> Wed Oct 7, Fri Oct 9, skip week of Oct 12, then Oct 19/21/23
+      const wedStartMwf = recurringTask({
+        id: 'mwf-2w-wed',
+        title: 'Biweekly MWF (Wed anchor)',
+        startDate: '2026-10-07', // Wednesday
+        dueAt: '2026-10-07',
+        recurrence: {
+          type: 'fixed_interval',
+          intervalValue: 2,
+          intervalUnit: 'weeks',
+          weekdays: [1, 3, 5],
+        },
+      });
+      expect(taskOccursOnDate(wedStartMwf, '2026-10-07')).toBe(true);
+      expect(taskOccursOnDate(wedStartMwf, '2026-10-09')).toBe(true);
+      expect(taskOccursOnDate(wedStartMwf, '2026-10-12')).toBe(false);
+      expect(taskOccursOnDate(wedStartMwf, '2026-10-14')).toBe(false);
+      expect(taskOccursOnDate(wedStartMwf, '2026-10-19')).toBe(true);
+      expect(taskOccursOnDate(wedStartMwf, '2026-10-21')).toBe(true);
+      expect(taskOccursOnDate(wedStartMwf, '2026-10-23')).toBe(true);
+      expect(
+        getNextUncompletedOccurrenceDate(
+          {
+            ...wedStartMwf,
+            completionHistory: [
+              completionTimestampForDate('2026-10-07'),
+              completionTimestampForDate('2026-10-09'),
+            ],
+          },
+          new Date(2026, 9, 10, 9, 0)
+        )
+      ).toBe('2026-10-19');
+
+      // Mon/Wed every 2 weeks starting Friday Oct 9 -> first match is Mon Oct 12, then Wed Oct 14, skip Oct 19/21, then Oct 26/28
+      const friStartMw = recurringTask({
+        id: 'mw-2w-fri',
+        title: 'Biweekly MW (Fri anchor)',
+        startDate: '2026-10-09', // Friday
+        dueAt: '2026-10-09',
+        recurrence: {
+          type: 'fixed_interval',
+          intervalValue: 2,
+          intervalUnit: 'weeks',
+          weekdays: [1, 3],
+        },
+      });
+      expect(taskOccursOnDate(friStartMw, '2026-10-12')).toBe(true);
+      expect(taskOccursOnDate(friStartMw, '2026-10-14')).toBe(true);
+      expect(taskOccursOnDate(friStartMw, '2026-10-19')).toBe(false);
+      expect(taskOccursOnDate(friStartMw, '2026-10-26')).toBe(true);
+      expect(taskOccursOnDate(friStartMw, '2026-10-28')).toBe(true);
+
+      // Cross-year boundary & endAfterCount alignment on Sunday-started biweekly Sat+Sun
+      const yearBoundaryWeekend = recurringTask({
+        id: 'weekend-2w-year-boundary',
+        title: 'Year boundary weekend',
+        startDate: '2026-12-20', // Sunday
+        dueAt: '2026-12-20',
+        recurrence: {
+          type: 'fixed_interval',
+          intervalValue: 2,
+          intervalUnit: 'weeks',
+          weekdays: [6, 0],
+        },
+      });
+      expect(taskOccursOnDate(yearBoundaryWeekend, '2026-12-20')).toBe(true);
+      expect(taskOccursOnDate(yearBoundaryWeekend, '2026-12-26')).toBe(false);
+      expect(taskOccursOnDate(yearBoundaryWeekend, '2026-12-27')).toBe(false);
+      expect(taskOccursOnDate(yearBoundaryWeekend, '2027-01-02')).toBe(true);
+      expect(taskOccursOnDate(yearBoundaryWeekend, '2027-01-03')).toBe(true);
+      expect(taskOccursOnDate(yearBoundaryWeekend, '2027-01-09')).toBe(false);
+      expect(taskOccursOnDate(yearBoundaryWeekend, '2027-01-10')).toBe(false);
+      expect(taskOccursOnDate(yearBoundaryWeekend, '2027-01-16')).toBe(true);
+      expect(taskOccursOnDate(yearBoundaryWeekend, '2027-01-17')).toBe(true);
+
+      const boundedYearWeekend = {
+        ...yearBoundaryWeekend,
+        recurrence: { ...yearBoundaryWeekend.recurrence!, endAfterCount: 3 },
+        completionHistory: [completionTimestampForDate('2026-12-20')],
+      };
+      expect(taskOccursOnDate(boundedYearWeekend, '2026-12-20')).toBe(true);
+      expect(taskOccursOnDate(boundedYearWeekend, '2027-01-02')).toBe(true);
+      expect(taskOccursOnDate(boundedYearWeekend, '2027-01-03')).toBe(true);
+      expect(taskOccursOnDate(boundedYearWeekend, '2027-01-16')).toBe(false);
+      expect(taskOccursOnDate(boundedYearWeekend, '2027-01-17')).toBe(false);
+      expect(getNextUncompletedOccurrenceDate(boundedYearWeekend, new Date(2026, 11, 21, 9, 0))).toBe(
+        '2027-01-02'
+      );
+    });
+
+    it('keeps a series active in isRecurrenceFinished when dueAt > endOnDate but open occurrences remain before endOnDate (Bug I)', () => {
+      const series = recurringTask({
+        id: 'due-past-end',
+        title: 'Weekly Mondays',
+        startDate: '2026-02-02', // Mon
+        dueAt: '2026-03-02', // later projected due date saved onto task
+        recurrence: {
+          type: 'fixed_interval',
+          intervalValue: 1,
+          intervalUnit: 'weeks',
+          weekdays: [1],
+          endOnDate: '2026-02-16',
+        },
+        completionHistory: [completionTimestampForDate('2026-02-02')],
+      });
+      expect(isRecurrenceFinished(series, new Date(2026, 2, 2, 9, 0))).toBe(false);
+
+      const allDone = {
+        ...series,
+        completionHistory: [
+          completionTimestampForDate('2026-02-02'),
+          completionTimestampForDate('2026-02-09'),
+          completionTimestampForDate('2026-02-16'),
+        ],
+      };
+      expect(isRecurrenceFinished(allDone, new Date(2026, 2, 2, 9, 0))).toBe(true);
     });
   });
 });

@@ -12,7 +12,7 @@ import {
 } from '../../domain/dateUtils';
 import {
   analyzeRecurringDateMove,
-  recurrenceRulesEqual,
+  recurrenceCadenceEqual,
   type RecurringMoveScope,
 } from '../../domain/moveRecurring';
 import {
@@ -516,7 +516,7 @@ export function useQuickAddForm({
       isRecurring &&
       recurrenceType === 'fixed_interval' &&
       initialFromDate &&
-      recurrenceRulesEqual(initialTask.recurrence, draftFixedRecurrence)
+      recurrenceCadenceEqual(initialTask.recurrence, draftFixedRecurrence)
   );
   const targetDatePart = dueAt ? getDueDatePart(dueAt) : null;
   const recurringDateChanged = Boolean(
@@ -525,9 +525,25 @@ export function useQuickAddForm({
       targetDatePart &&
       targetDatePart !== initialFromDate
   );
+  const previewTaskForMove =
+    initialTask && initialTask.recurrence && draftFixedRecurrence
+      ? {
+          ...initialTask,
+          recurrence: {
+            ...initialTask.recurrence,
+            endOnDate: draftFixedRecurrence.endOnDate,
+            endAfterCount: draftFixedRecurrence.endAfterCount,
+          },
+        }
+      : initialTask;
   const recurringMoveAnalysis =
-    recurringDateChanged && initialTask && initialFromDate && targetDatePart
-      ? analyzeRecurringDateMove(initialTask, initialFromDate, targetDatePart, parseDate(todayStr))
+    recurringDateChanged && previewTaskForMove && initialFromDate && targetDatePart
+      ? analyzeRecurringDateMove(
+          previewTaskForMove,
+          initialFromDate,
+          targetDatePart,
+          parseDate(todayStr)
+        )
       : null;
   const recurringTextChanged = Boolean(
     initialTask &&

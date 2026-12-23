@@ -4,6 +4,7 @@ import { completedTasksOnDate, tasksDueOnDate } from '../calendar';
 import {
   analyzeRecurringDateMove,
   buildSeriesMoveRule,
+  recurrenceCadenceEqual,
   recurrenceRulesEqual,
 } from '../moveRecurring';
 import { completionTimestampForDate, parseDate } from '../dateUtils';
@@ -55,6 +56,22 @@ describe('recurrenceRulesEqual', () => {
     expect(recurrenceRulesEqual(a, { ...b, weekdays: [1, 4, 5] })).toBe(false);
     expect(recurrenceRulesEqual(a, null)).toBe(false);
     expect(recurrenceRulesEqual(null, undefined)).toBe(true);
+  });
+
+  it('recurrenceCadenceEqual ignores endOnDate and endAfterCount while detecting cadence edits (Bug H)', () => {
+    const base: RecurrenceRule = {
+      type: 'fixed_interval',
+      intervalValue: 1,
+      intervalUnit: 'weeks',
+      weekdays: [1],
+      endOnDate: null,
+      endAfterCount: null,
+    };
+    expect(recurrenceCadenceEqual(base, { ...base, endOnDate: '2026-12-31' })).toBe(true);
+    expect(recurrenceCadenceEqual(base, { ...base, endAfterCount: 10 })).toBe(true);
+    expect(recurrenceCadenceEqual(base, { ...base, weekdays: [4] })).toBe(false);
+    expect(recurrenceCadenceEqual(base, { ...base, intervalValue: 2 })).toBe(false);
+    expect(recurrenceRulesEqual(base, { ...base, endAfterCount: 10 })).toBe(false);
   });
 });
 

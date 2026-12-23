@@ -13,6 +13,8 @@ import { isCompletedOnDate } from './taskPredicates';
 
 export { MONTH_SHORT as ANNUAL_MONTH_SHORT } from './dateUtils';
 
+const MAX_ANNUAL_LEAD_IN_DAYS = 60;
+
 type SeasonId = 'spring' | 'summer' | 'autumn' | 'winter';
 
 interface SeasonPreset {
@@ -139,7 +141,8 @@ function leadInStartStr(cycles: AnnualCycleInstance[], idx: number): string {
   const currStart = cycles[idx].start;
   const gapDays = localDaysBetween(prevEnd, currStart);
   if (gapDays <= 1) return cycles[idx].startStr;
-  return formatDate(addDays(prevEnd, Math.ceil(gapDays / 2)));
+  const leadInDays = Math.min(Math.floor(gapDays / 2), MAX_ANNUAL_LEAD_IN_DAYS);
+  return formatDate(addDays(currStart, -leadInDays));
 }
 
 export function resolveAnnualProgress(

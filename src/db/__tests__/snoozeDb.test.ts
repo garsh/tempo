@@ -9,6 +9,8 @@ describe('Snooze db operations', () => {
   let store: Map<string, Task>;
 
   beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 10, 12, 0));
     store = new Map();
     vi.spyOn(db, 'transaction').mockImplementation((async (...args: unknown[]) => {
       const cb = args[args.length - 1] as () => Promise<unknown>;
@@ -33,6 +35,7 @@ describe('Snooze db operations', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
@@ -232,5 +235,77 @@ describe('Snooze db operations', () => {
     await completeTask(fixed.id, '2026-12-10');
     expect(store.get(fixed.id)!.snoozedUntil).toBeNull();
     expect(store.get(fixed.id)!.snoozedFrom).toBeNull();
+  });
+
+  it('preserves snooze when completing outside [snoozedFrom, snoozedUntil) or backdating a window routine (Bug F)', async () => {
+    const fixed = await saveTask({
+      title: 'Fixed pause test',
+      dueAt: '2026-12-09',
+      startDate: '2026-12-01',
+      snoozedFrom: '2026-12-10',
+      snoozedUntil: '2026-12-20',
+      recurrence: { type: 'fixed_interval', intervalValue: 1, intervalUnit: 'days' },
+    });
+
+    // Completing before snoozedFrom preserves the pause
+    await completeTask(fixed.id, '2026-12-09');
+    expect(store.get(fixed.id)!.snoozedFrom).toBe('2026-12-10');
+    expect(store.get(fixed.id)!.snoozedUntil).toBe('2026-12-20');
+
+    // Completing on/after snoozedUntil preserves the pause
+    await completeTask(fixed.id, '2026-12-20');
+    expect(store.get(fixed.id)!.snoozedFrom).toBe('2026-12-10');
+    expect(store.get(fixed.id)!.snoozedUntil).toBe('2026-12-20');
+
+    // Completing inside [snoozedFrom, snoozedUntil) clears the pause
+    await completeTask(fixed.id, '2026-12-12');
+    expect(store.get(fixed.id)!.snoozedFrom).toBeNull();
+    expect(store.get(fixed.id)!.snoozedUntil).toBeNull();
+
+    // Backdated completeTask on a window routine preserves snoozedUntil
+    const win = await saveTask({
+      title: 'Window backdate test',
+      recurrence: {
+        type: 'after_completion',
+        intervalValue: 5,
+        maxIntervalValue: 7,
+        intervalUnit: 'days',
+      },
+      snoozedUntil: '2099-12-24',
+    });
+    await completeTask(win.id, '2020-01-05');
+    expect(store.get(win.id)!.snoozedUntil).toBe('2099-12-24');
+
+    // Exact boundary: snoozedUntil - 1 clears the pause, snoozedUntil preserves it
+    const boundary = await saveTask({
+      title: 'Boundary pause',
+      dueAt: '2026-12-10',
+      startDate: '2026-12-01',
+      snoozedFrom: '2026-12-10',
+      snoozedUntil: '2026-12-20',
+      recurrence: { type: 'fixed_interval', intervalValue: 1, intervalUnit: 'days' },
+    });
+    await completeTask(boundary.id, '2026-12-20');
+    expect(store.get(boundary.id)!.snoozedFrom).toBe('2026-12-10');
+    expect(store.get(boundary.id)!.snoozedUntil).toBe('2026-12-20');
+    await completeTask(boundary.id, '2026-12-19');
+    expect(store.get(boundary.id)!.snoozedFrom).toBeNull();
+    expect(store.get(boundary.id)!.snoozedUntil).toBeNull();
+
+    // Legacy fixed task with snoozedUntil set and snoozedFrom undefined
+    const legacy = await saveTask({
+      title: 'Legacy pause',
+      dueAt: '2026-12-10',
+      startDate: '2026-12-01',
+      snoozedUntil: '2026-12-20',
+      recurrence: { type: 'fixed_interval', intervalValue: 1, intervalUnit: 'days' },
+    });
+    const rawLegacy = store.get(legacy.id)!;
+    delete rawLegacy.snoozedFrom;
+    store.set(legacy.id, rawLegacy);
+    await completeTask(legacy.id, '2026-12-20');
+    expect(store.get(legacy.id)!.snoozedUntil).toBe('2026-12-20');
+    await completeTask(legacy.id, '2026-12-15');
+    expect(store.get(legacy.id)!.snoozedUntil).toBeNull();
   });
 });

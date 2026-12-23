@@ -6,7 +6,7 @@ import { reorderTasks } from '../db/taskReorder';
 import { saveTask, setTaskEndOnDate, softDeleteTask, stopRecurringTask } from '../db/taskSave';
 import { restoreTaskSnapshot } from '../db/taskSnapshot';
 import { getDueDatePart } from '../domain/dateUtils';
-import { recurrenceRulesEqual, type RecurringMoveScope } from '../domain/moveRecurring';
+import { recurrenceCadenceEqual, type RecurringMoveScope } from '../domain/moveRecurring';
 import { isFixedRecurring, isSomedayTask, isSoonTask, isWindowPeriodic } from '../domain/taskPredicates';
 import { getWindowProgress } from '../domain/windowProgress';
 import type { ActiveMainView } from '../components/calendar/calendarStorage';
@@ -181,6 +181,7 @@ export function useTaskCoreActions({
     options?: { recurringMoveScope?: RecurringMoveScope }
   ): Promise<boolean> => {
     const isCreating = !taskData.id;
+    let savePayload = taskData;
     if (taskData.id) {
       const existing = await db.tasks.get(taskData.id);
       const fromDate = editingTask?.dueAt
@@ -196,95 +197,109 @@ export function useTaskCoreActions({
         taskData.recurrence &&
         isFixedRecurring({ recurrence: taskData.recurrence }) &&
         fromDate &&
-        toDate &&
-        fromDate !== toDate
+        toDate
       ) {
-        const recurrenceChanged = !recurrenceRulesEqual(existing.recurrence, taskData.recurrence);
-        if (!recurrenceChanged) {
-          if (options?.recurringMoveScope === 'occurrence') {
-            const res = await moveRecurringOccurrenceOnly({
-              id: existing.id,
+        if (fromDate === toDate) {
+          savePayload = { ...taskData, dueAt: existing.dueAt ?? null };
+        } else {
+          const cadenceChanged = !recurrenceCadenceEqual(existing.recurrence, taskData.recurrence);
+          if (!cadenceChanged) {
+            const endPatch = {
+              ...(taskData.recurrence.endOnDate !== existing.recurrence?.endOnDate
+                ? { endOnDate: taskData.recurrence.endOnDate ?? null }
+                : {}),
+              ...(taskData.recurrence.endAfterCount !== existing.recurrence?.endAfterCount
+                ? { endAfterCount: taskData.recurrence.endAfterCount ?? null }
+                : {}),
+            };
+            if (options?.recurringMoveScope === 'occurrence') {
+              const res = await moveRecurringOccurrenceOnly({
+                id: existing.id,
+                fromDate,
+                toDate,
+                title: taskData.title,
+                notes: taskData.notes,
+                ...endPatch,
+              });
+              setEditingTask(null);
+              scheduleSync();
+              if (res) {
+                showUndoToast(`Moved occurrence of "${res.task.title}"`, async () => {
+                  await restoreTaskSnapshot(res.previousTask, res.task);
+                  scheduleSync();
+                }, {
+                  taskId: res.task.id,
+                  title: res.task.title,
+                  baselineUpdatedAt: res.task.updatedAt,
+                });
+              }
+              return true;
+            }
+            if (options?.recurringMoveScope === 'series') {
+              const res = await moveRecurringSeries({
+                id: existing.id,
+                fromDate,
+                toDate,
+                title: taskData.title,
+                notes: taskData.notes,
+                ...endPatch,
+                newTaskPosition,
+              });
+              setEditingTask(null);
+              scheduleSync();
+              if (res) {
+                showUndoToast(`Moved recurring task "${res.task.title}"`, async () => {
+                  await restoreTaskSnapshot(res.previousTask, res.task);
+                  scheduleSync();
+                }, {
+                  taskId: res.task.id,
+                  title: res.task.title,
+                  baselineUpdatedAt: res.task.updatedAt,
+                });
+              }
+              return true;
+            }
+            setPendingMove({
+              source: 'sheet',
+              rawTask: existing,
               fromDate,
               toDate,
               title: taskData.title,
               notes: taskData.notes,
+              ...endPatch,
+              textChanged:
+                existing.title !== taskData.title ||
+                (existing.notes || undefined) !== taskData.notes,
             });
-            setEditingTask(null);
-            scheduleSync();
-            if (res) {
-              showUndoToast(`Moved occurrence of "${res.task.title}"`, async () => {
-                await restoreTaskSnapshot(res.previousTask, res.task);
-                scheduleSync();
-              }, {
-                taskId: res.task.id,
-                title: res.task.title,
-                baselineUpdatedAt: res.task.updatedAt,
-              });
-            }
-            return true;
+            return false;
           }
-          if (options?.recurringMoveScope === 'series') {
-            const res = await moveRecurringSeries({
-              id: existing.id,
-              fromDate,
-              toDate,
-              title: taskData.title,
-              notes: taskData.notes,
-              newTaskPosition,
-            });
-            setEditingTask(null);
-            scheduleSync();
-            if (res) {
-              showUndoToast(`Moved recurring task "${res.task.title}"`, async () => {
-                await restoreTaskSnapshot(res.previousTask, res.task);
-                scheduleSync();
-              }, {
-                taskId: res.task.id,
-                title: res.task.title,
-                baselineUpdatedAt: res.task.updatedAt,
-              });
-            }
-            return true;
-          }
-          setPendingMove({
-            source: 'sheet',
-            rawTask: existing,
+          const res = await moveRecurringSeries({
+            id: existing.id,
             fromDate,
             toDate,
             title: taskData.title,
             notes: taskData.notes,
-            textChanged:
-              existing.title !== taskData.title ||
-              (existing.notes || undefined) !== taskData.notes,
+            explicitRecurrence: taskData.recurrence,
+            newTaskPosition,
           });
-          return false;
+          setEditingTask(null);
+          scheduleSync();
+          if (res) {
+            showUndoToast(`Moved "${res.task.title}"`, async () => {
+              await restoreTaskSnapshot(res.previousTask, res.task);
+              scheduleSync();
+            }, {
+              taskId: res.task.id,
+              title: res.task.title,
+              baselineUpdatedAt: res.task.updatedAt,
+            });
+          }
+          return true;
         }
-        const res = await moveRecurringSeries({
-          id: existing.id,
-          fromDate,
-          toDate,
-          title: taskData.title,
-          notes: taskData.notes,
-          explicitRecurrence: taskData.recurrence,
-          newTaskPosition,
-        });
-        setEditingTask(null);
-        scheduleSync();
-        if (res) {
-          showUndoToast(`Moved "${res.task.title}"`, async () => {
-            await restoreTaskSnapshot(res.previousTask, res.task);
-            scheduleSync();
-          }, {
-            taskId: res.task.id,
-            title: res.task.title,
-            baselineUpdatedAt: res.task.updatedAt,
-          });
-        }
-        return true;
       }
     }
 
-    const saved = await saveTask(taskData, { newTaskPosition });
+    const saved = await saveTask(savePayload, { newTaskPosition });
     setEditingTask(null);
     scheduleSync();
     if (isCreating && newTaskPosition === 'bottom' && saved?.id) {

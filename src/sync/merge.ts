@@ -279,11 +279,17 @@ export function mergeTasks(
       const allRemovedSkipped = capTail(removedSkippedList);
       const cappedSkippedUpdatedAt = capTail(mergedSkippedUpdatedAtEntries);
 
-      const isWindow = isWindowPeriodic(winner);
-      const isFixed = !isWindow && !!winner.recurrence;
-      const firstOpenDate = pickFirstOpenDate(local, remote, winner);
+      const lSchedTs = local.scheduleUpdatedAt ?? 0;
+      const rSchedTs = remote.scheduleUpdatedAt ?? 0;
+      const scheduleWinner =
+        lSchedTs > rSchedTs ? local : rSchedTs > lSchedTs ? remote : winner;
+      const mergedScheduleUpdatedAt = Math.max(lSchedTs, rSchedTs);
+
+      const isWindow = isWindowPeriodic(scheduleWinner);
+      const isFixed = !isWindow && !!scheduleWinner.recurrence;
+      const firstOpenDate = pickFirstOpenDate(local, remote, scheduleWinner);
       const snoozedUntil = pickOptionalDateField(
-        !winner.deletedAt && Boolean(winner.recurrence),
+        !winner.deletedAt && Boolean(scheduleWinner.recurrence),
         local.snoozedUntil,
         remote.snoozedUntil,
         winner.snoozedUntil,
@@ -291,14 +297,97 @@ export function mergeTasks(
         remote.updatedAt
       );
       const snoozedFrom = pickOptionalDateField(
-        !winner.deletedAt && isFixedRecurring(winner),
+        !winner.deletedAt && isFixedRecurring(scheduleWinner),
         local.snoozedFrom,
         remote.snoozedFrom,
         winner.snoozedFrom,
         local.updatedAt,
         remote.updatedAt
       );
-      const someday = pickSomeday(local, remote, winner);
+      const someday = pickSomeday(local, remote, scheduleWinner);
+
+      const mergedSkippedSet = new Set(allSkipped);
+      const mergedSkippedUpdatedAtMap = new Map(cappedSkippedUpdatedAt);
+
+      const mergedRescheduledEntries: [string, string][] = [];
+      const mergedRescheduledUpdatedAtEntries: [string, number][] = [];
+      if (isFixed) {
+        const allRescheduledKeys = Array.from(
+          new Set([
+            ...Object.keys(local.rescheduledDates || {}),
+            ...Object.keys(remote.rescheduledDates || {}),
+            ...Object.keys(local.rescheduledDatesUpdatedAt || {}),
+            ...Object.keys(remote.rescheduledDatesUpdatedAt || {}),
+          ])
+        ).sort();
+
+        const candidatesByTarget = new Map<
+          string,
+          { orig: string; target: string; ts: number; fromWinner: boolean }
+        >();
+
+        for (const orig of allRescheduledKeys) {
+          const rawL = local.rescheduledDates?.[orig];
+          const rawR = remote.rescheduledDates?.[orig];
+          const lVal = typeof rawL === 'string' && rawL !== orig ? rawL : undefined;
+          const rVal = typeof rawR === 'string' && rawR !== orig ? rawR : undefined;
+          const lHasTs = local.rescheduledDatesUpdatedAt?.[orig] !== undefined;
+          const rHasTs = remote.rescheduledDatesUpdatedAt?.[orig] !== undefined;
+          const lTs = local.rescheduledDatesUpdatedAt?.[orig] ?? 0;
+          const rTs = remote.rescheduledDatesUpdatedAt?.[orig] ?? 0;
+          const maxTs = Math.max(lTs, rTs);
+
+          let chosenTarget: string | undefined;
+          if (!lHasTs && !rHasTs) {
+            const rawW = winner.rescheduledDates?.[orig];
+            chosenTarget = typeof rawW === 'string' && rawW !== orig ? rawW : undefined;
+          } else if (lTs > rTs) {
+            chosenTarget = lVal;
+          } else if (rTs > lTs) {
+            chosenTarget = rVal;
+          } else if (lVal !== undefined && rVal !== undefined) {
+            chosenTarget = local.updatedAt >= remote.updatedAt ? lVal : rVal;
+          } else {
+            chosenTarget = lVal ?? rVal;
+          }
+
+          if (chosenTarget !== undefined && mergedSkippedSet.has(orig)) {
+            const skipTs = mergedSkippedUpdatedAtMap.get(orig) ?? 0;
+            if (maxTs === 0 || skipTs >= maxTs) {
+              chosenTarget = undefined;
+            }
+          }
+
+          if (maxTs > 0 && (chosenTarget !== undefined || lHasTs || rHasTs)) {
+            mergedRescheduledUpdatedAtEntries.push([orig, maxTs]);
+          }
+
+          if (chosenTarget !== undefined) {
+            const fromWinner = chosenTarget === winner.rescheduledDates?.[orig];
+            const prev = candidatesByTarget.get(chosenTarget);
+            if (
+              !prev ||
+              maxTs > prev.ts ||
+              (maxTs === prev.ts && fromWinner && !prev.fromWinner) ||
+              (maxTs === prev.ts && fromWinner === prev.fromWinner && orig > prev.orig)
+            ) {
+              candidatesByTarget.set(chosenTarget, {
+                orig,
+                target: chosenTarget,
+                ts: maxTs,
+                fromWinner,
+              });
+            }
+          }
+        }
+
+        for (const c of candidatesByTarget.values()) {
+          mergedRescheduledEntries.push([c.orig, c.target]);
+        }
+        mergedRescheduledEntries.sort(([a], [b]) => a.localeCompare(b));
+      }
+      const cappedRescheduledDates = capTail(mergedRescheduledEntries);
+      const cappedRescheduledUpdatedAt = capTail(mergedRescheduledUpdatedAtEntries);
 
       const mergedSortOrderEntries: [string, number][] = [];
       const mergedSortOrderUpdatedAtEntries: [string, number][] = [];
@@ -345,9 +434,19 @@ export function mergeTasks(
       const cappedSortOrderByDate = capTail(mergedSortOrderEntries);
       const cappedSortOrderUpdatedAt = capTail(mergedSortOrderUpdatedAtEntries);
 
+      const mergedDueAt = isWindow
+        ? null
+        : scheduleWinner !== winner
+          ? scheduleWinner.dueAt
+          : winner.dueAt;
+
       const merged: Task = {
         ...winner,
-        startDate: isFixed ? winner.startDate || local.startDate || remote.startDate || null : null,
+        recurrence: scheduleWinner.recurrence,
+        dueAt: mergedDueAt,
+        startDate: isFixed
+          ? scheduleWinner.startDate || local.startDate || remote.startDate || null
+          : null,
         ...(firstOpenDate !== undefined ? { firstOpenDate } : {}),
         ...(snoozedUntil !== undefined ? { snoozedUntil } : {}),
         ...(snoozedFrom !== undefined ? { snoozedFrom } : {}),
@@ -361,12 +460,18 @@ export function mergeTasks(
         ...(isWindow || cappedSkippedUpdatedAt.length === 0
           ? { skippedDateUpdatedAt: undefined }
           : { skippedDateUpdatedAt: Object.fromEntries(cappedSkippedUpdatedAt) }),
-        ...(isFixed && winner.rescheduledDates
-          ? { rescheduledDates: winner.rescheduledDates }
+        ...(isFixed && cappedRescheduledDates.length > 0
+          ? { rescheduledDates: Object.fromEntries(cappedRescheduledDates) }
           : { rescheduledDates: undefined }),
-        ...(isFixed && winner.scheduleHistory && winner.scheduleHistory.length > 0
-          ? { scheduleHistory: winner.scheduleHistory }
+        ...(isFixed && cappedRescheduledUpdatedAt.length > 0
+          ? { rescheduledDatesUpdatedAt: Object.fromEntries(cappedRescheduledUpdatedAt) }
+          : { rescheduledDatesUpdatedAt: undefined }),
+        ...(isFixed && scheduleWinner.scheduleHistory && scheduleWinner.scheduleHistory.length > 0
+          ? { scheduleHistory: scheduleWinner.scheduleHistory }
           : { scheduleHistory: undefined }),
+        ...(mergedScheduleUpdatedAt > 0
+          ? { scheduleUpdatedAt: mergedScheduleUpdatedAt }
+          : { scheduleUpdatedAt: undefined }),
         ...(isFixed && cappedSortOrderByDate.length > 0
           ? { sortOrderByDate: Object.fromEntries(cappedSortOrderByDate) }
           : { sortOrderByDate: undefined }),
@@ -378,6 +483,7 @@ export function mergeTasks(
       if (snoozedUntil === undefined) delete merged.snoozedUntil;
       if (snoozedFrom === undefined) delete merged.snoozedFrom;
       if (someday === undefined) delete merged.someday;
+      if (mergedScheduleUpdatedAt === 0) delete merged.scheduleUpdatedAt;
       return merged;
     },
     options

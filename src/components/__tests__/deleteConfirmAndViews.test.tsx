@@ -128,6 +128,35 @@ afterEach(() => {
       expect(confirmBtn).toBeTruthy();
       viewOne.unmount();
     });
+
+    it('counts duplicate same-day completion timestamps as a single past completion (Bug B)', () => {
+      const task = makeTask('rec-dup-day', 'Daily pills', {
+        dueAt: '2026-05-10',
+        recurrence: {
+          type: 'fixed_interval',
+          intervalValue: 1,
+          intervalUnit: 'days',
+        },
+        completionHistory: [
+          new Date(2026, 4, 10, 9, 0).getTime(),
+          new Date(2026, 4, 10, 18, 0).getTime(),
+        ],
+      });
+
+      const view = mount(
+        <DeleteConfirmDialog
+          isOpen={true}
+          task={task}
+          onClose={vi.fn()}
+          onConfirm={vi.fn()}
+          onStopRepeating={vi.fn()}
+        />
+      );
+
+      expect(view.container.textContent).toContain('1 past completion');
+      expect(view.container.textContent).not.toContain('2 past completions');
+      view.unmount();
+    });
   });
 
   describe('QuickAddSheet', () => {

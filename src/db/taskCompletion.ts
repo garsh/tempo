@@ -1,14 +1,11 @@
 import type { Task } from '../types/task';
 import {
-  addDays,
   completionTimestampForDate,
   formatDate,
   getDayBoundsMs,
   getDueDatePart,
-  parseDate,
 } from '../domain/dateUtils';
 import {
-  getLatestCompletionMs,
   isCompletedOnDate,
   isFixedRecurring,
   isWindowPeriodic,
@@ -18,6 +15,7 @@ import { recordDiagEvent } from '../domain/diagnostics';
 import { db } from './schema';
 import {
   buildCompletionHistoryUpdate,
+  capDateTimestamps,
   mergeRemovedSkipped,
   mergeRemovedTimestamps,
   recordSkippedDateUpdates,
@@ -43,7 +41,8 @@ export async function completeTask(id: string, dateStr?: string): Promise<Task |
     let updated: Task;
 
     if (isWindowPeriodic(task) && task.recurrence) {
-      const targetDateStr = dateStr || formatDate(new Date(now));
+      const todayStr = formatDate(new Date(now));
+      const targetDateStr = dateStr || todayStr;
       const ts = completionTimestampForDate(targetDateStr, now);
       const alreadyDone = isCompletedOnDate(task, targetDateStr);
       const historyUpdate = buildCompletionHistoryUpdate(task, ts, targetDateStr, alreadyDone);
@@ -53,7 +52,7 @@ export async function completeTask(id: string, dateStr?: string): Promise<Task |
         startDate: null,
         dueAt: null,
         completedAt: null,
-        ...(task.snoozedUntil != null ? { snoozedUntil: null } : {}),
+        ...(task.snoozedUntil != null && targetDateStr >= todayStr ? { snoozedUntil: null } : {}),
         ...historyUpdate,
         updatedAt: now,
       };
@@ -67,6 +66,14 @@ export async function completeTask(id: string, dateStr?: string): Promise<Task |
       const ts = completionTimestampForDate(targetDateStr, now);
       const alreadyDone = isCompletedOnDate(task, targetDateStr);
       const historyUpdate = buildCompletionHistoryUpdate(task, ts, targetDateStr, alreadyDone);
+
+      const snoozeFrom = task.snoozedFrom ?? null;
+      const snoozeUntil = task.snoozedUntil ?? null;
+      const clearsSnooze = Boolean(
+        snoozeUntil &&
+          targetDateStr < snoozeUntil &&
+          (!snoozeFrom || targetDateStr >= snoozeFrom)
+      );
 
       // If this date was previously marked skipped, completing it removes it from skippedDates
       const hadSkipped = (task.skippedDates || []).includes(targetDateStr);
@@ -84,8 +91,8 @@ export async function completeTask(id: string, dateStr?: string): Promise<Task |
         startDate,
         dueAt: task.dueAt ? getDueDatePart(task.dueAt) : targetDateStr,
         completedAt: null,
-        ...(task.snoozedUntil != null ? { snoozedUntil: null } : {}),
-        ...(task.snoozedFrom != null ? { snoozedFrom: null } : {}),
+        ...(clearsSnooze && task.snoozedUntil != null ? { snoozedUntil: null } : {}),
+        ...(clearsSnooze && task.snoozedFrom != null ? { snoozedFrom: null } : {}),
         ...historyUpdate,
         skippedDates: skipped,
         ...(removedSkippedDates && removedSkippedDates.length > 0
@@ -168,11 +175,16 @@ export async function skipTaskOccurrence(id: string, dateStr: string): Promise<T
     const skipKey = origDate ?? dateStr;
 
     let nextRescheduled = task.rescheduledDates ? { ...task.rescheduledDates } : undefined;
+    let nextRescheduledDatesUpdatedAt = task.rescheduledDatesUpdatedAt;
     if (origDate && nextRescheduled) {
       delete nextRescheduled[origDate];
       if (Object.keys(nextRescheduled).length === 0) {
         nextRescheduled = undefined;
       }
+      nextRescheduledDatesUpdatedAt = capDateTimestamps({
+        ...(task.rescheduledDatesUpdatedAt || {}),
+        [origDate]: Math.max(now, (task.rescheduledDatesUpdatedAt?.[origDate] ?? 0) + 1),
+      });
     }
 
     const existingSkipped = task.skippedDates || [];
@@ -214,6 +226,9 @@ export async function skipTaskOccurrence(id: string, dateStr: string): Promise<T
         ? { skippedDateUpdatedAt }
         : { skippedDateUpdatedAt: undefined }),
       ...(nextRescheduled ? { rescheduledDates: nextRescheduled } : { rescheduledDates: undefined }),
+      ...(nextRescheduledDatesUpdatedAt && Object.keys(nextRescheduledDatesUpdatedAt).length > 0
+        ? { rescheduledDatesUpdatedAt: nextRescheduledDatesUpdatedAt }
+        : { rescheduledDatesUpdatedAt: undefined }),
       updatedAt: now,
     };
 
@@ -354,28 +369,10 @@ export async function uncompleteTask(id: string, dateStr?: string): Promise<Task
       }
     }
 
-    const todayStr = formatDate(new Date(now));
-    let nextRecurrence = task.recurrence;
-    if (
-      isFixedRecurring(task) &&
-      task.recurrence?.endOnDate &&
-      targetDateStr &&
-      targetDateStr < todayStr &&
-      task.recurrence.endOnDate === targetDateStr
-    ) {
-      const latestMs = getLatestCompletionMs({ completionHistory: history });
-      const fallbackBeforeStart = formatDate(addDays(parseDate(getRecurrenceAnchor(task)), -1));
-      nextRecurrence = {
-        ...task.recurrence,
-        endOnDate: latestMs != null ? formatDate(new Date(latestMs)) : fallbackBeforeStart,
-      };
-    }
-
     const removedCompletions = mergeRemovedTimestamps(task.removedCompletions, removed);
 
     const updated: Task = {
       ...task,
-      ...(nextRecurrence !== undefined ? { recurrence: nextRecurrence } : {}),
       completedAt: null,
       completionHistory: history,
       ...(removedCompletions ? { removedCompletions } : { removedCompletions: undefined }),

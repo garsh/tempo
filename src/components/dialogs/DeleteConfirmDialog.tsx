@@ -1,7 +1,7 @@
 import { useRef, type FC } from 'react';
 import { Trash2, X, AlertTriangle, PauseCircle } from 'lucide-react';
 import type { Task } from '../../types/task';
-import { isRecurring } from '../../domain/taskPredicates';
+import { getCompletedDateSet, isRecurring } from '../../domain/taskPredicates';
 import { ModalDialog } from '../ui/ModalDialog';
 
 interface DeleteConfirmDialogProps {
@@ -24,7 +24,8 @@ export const DeleteConfirmDialog: FC<DeleteConfirmDialogProps> = ({
   if (!isOpen || !task) return null;
 
   const recurring = isRecurring(task);
-  const canStopRepeating = recurring && (task.completionHistory?.length ?? 0) > 0 && !!onStopRepeating;
+  const completedDaysCount = getCompletedDateSet(task).size;
+  const canStopRepeating = recurring && completedDaysCount > 0 && !!onStopRepeating;
 
   const handleConfirm = () => {
     const taskId = task.id;
@@ -89,8 +90,8 @@ export const DeleteConfirmDialog: FC<DeleteConfirmDialogProps> = ({
           <div className="space-y-4">
             <p className="text-[17px] sm:text-[18px] text-ink leading-relaxed">
               <span className="font-bold text-ink">&ldquo;{task.title}&rdquo;</span> has{' '}
-              {task.completionHistory.length}{' '}
-              {task.completionHistory.length === 1 ? 'past completion' : 'past completions'}.
+              {completedDaysCount}{' '}
+              {completedDaysCount === 1 ? 'past completion' : 'past completions'}.
             </p>
             <div className="flex items-start gap-3 p-4 rounded-2xl bg-accent-soft/60 border border-accent/25 text-ink">
               <PauseCircle className="w-6 h-6 text-accent shrink-0 mt-0.5" />
