@@ -7,6 +7,7 @@ import {
   type WindowProgress,
 } from '../types/task';
 import {
+  formatDate,
   formatDurationSpan,
   formatExpandedElapsed,
   formatShortMonthDay,
@@ -17,7 +18,12 @@ import {
   startOfDay,
 } from './dateUtils';
 import { formatAnnualWindowRange } from './annualWindow';
-import { getLatestCompletionMs, getWindowBounds, isAnnualWindow, isWindowPeriodic } from './taskPredicates';
+import {
+  getLatestCompletionMsOnOrBefore,
+  getWindowBounds,
+  isAnnualWindow,
+  isWindowPeriodic,
+} from './taskPredicates';
 import { formatExpandedPeriod } from './windowProgress';
 
 export function formatRecurrenceLabel(
@@ -187,9 +193,10 @@ export function formatLastDonePhrase(
   task: Pick<Task, 'completionHistory'>,
   now: Date = new Date()
 ): string | null {
-  const lastDoneMs = getLatestCompletionMs(task);
+  const today = startOfDay(now);
+  const lastDoneMs = getLatestCompletionMsOnOrBefore(task, formatDate(today));
   if (lastDoneMs == null) return null;
-  const elapsedDays = localDaysBetween(startOfDay(new Date(lastDoneMs)), startOfDay(now));
+  const elapsedDays = localDaysBetween(startOfDay(new Date(lastDoneMs)), today);
   return formatExpandedElapsed(elapsedDays < 0 ? 0 : elapsedDays);
 }
 

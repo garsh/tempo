@@ -186,10 +186,16 @@ describe('Per-day recurrence occurrences & completion', () => {
     expect(oct7.completedAt).toBeNull();
     expect(isCompleted(oct7)).toBe(false);
 
-    expect(getNextUncompletedOccurrenceDate(daily, new Date(2026, 9, 6, 10, 0))).toBe('2026-10-07');
+    expect(getNextUncompletedOccurrenceDate(daily, new Date(2026, 9, 6, 10, 0))).toBe('2026-10-05');
+    expect(
+      getNextUncompletedOccurrenceDate(
+        { ...daily, completionHistory: [completionTimestampForDate('2026-10-05'), tsOct6] },
+        new Date(2026, 9, 6, 10, 0)
+      )
+    ).toBe('2026-10-07');
   });
 
-  it('does not resurface uncompleted dates older than latest completion in completionHistory', () => {
+  it('does not resurface uncompleted dates older than the latest past completion in completionHistory', () => {
     const daily = recurringTask({
       id: 'd-skip',
       title: 'Vitamins',
@@ -198,7 +204,17 @@ describe('Per-day recurrence occurrences & completion', () => {
       completionHistory: [completionTimestampForDate('2026-10-06')],
     });
 
-    expect(getNextUncompletedOccurrenceDate(daily, new Date(2026, 9, 6, 10, 0))).toBe('2026-10-07');
+    // On Oct 6, today is complete so yesterday's miss (Oct 5) remains surfaced
+    expect(getNextUncompletedOccurrenceDate(daily, new Date(2026, 9, 6, 10, 0))).toBe('2026-10-05');
+
+    // On Oct 7, Oct 6 is a past completion so Oct 1..5 are not resurfaced even if Oct 7 is skipped
+    expect(getLatestOverdueOccurrenceDate(daily, new Date(2026, 9, 7, 10, 0))).toBeNull();
+    expect(
+      getNextUncompletedOccurrenceDate(
+        { ...daily, skippedDates: ['2026-10-07'] },
+        new Date(2026, 9, 7, 10, 0)
+      )
+    ).toBe('2026-10-08');
   });
 
   it('respects endOnDate and endAfterCount', () => {
@@ -337,6 +353,7 @@ describe('Per-day recurrence occurrences & completion', () => {
         startDate: '2026-11-01',
         dueAt: '2026-11-17',
         recurrence: { type: 'fixed_interval', intervalValue: 1, intervalUnit: 'days' },
+        completionHistory: [completionTimestampForDate('2026-11-17')],
         skippedDates: ['2026-11-18', '2026-11-22'],
       });
 
@@ -829,6 +846,120 @@ describe('Per-day recurrence occurrences & completion', () => {
         ],
       };
       expect(isRecurrenceFinished(allDone, new Date(2026, 2, 2, 9, 0))).toBe(true);
+    });
+
+    it('ignores future completion dates when checking overdue occurrences and endOnDate completion', () => {
+      const daily = recurringTask({
+        id: 'future-fixed',
+        title: 'Daily routine',
+        startDate: '2026-11-10',
+        dueAt: '2026-11-10',
+        recurrence: {
+          type: 'fixed_interval',
+          intervalValue: 1,
+          intervalUnit: 'days',
+          endOnDate: '2026-11-12',
+        },
+        completionHistory: [
+          completionTimestampForDate('2026-11-10'),
+          completionTimestampForDate('2026-11-20'), // future date from skewed clock
+        ],
+      });
+      const today = new Date(2026, 10, 12, 9, 0); // 2026-11-12
+      expect(getLatestOverdueOccurrenceDate(daily, today)).toBe('2026-11-11');
+      expect(getNextUncompletedOccurrenceDate(daily, today)).toBe('2026-11-12');
+      expect(isRecurrenceFinished(daily, today)).toBe(false);
+
+      const skippedToday = { ...daily, skippedDates: ['2026-11-12'] };
+      expect(getNextUncompletedOccurrenceDate(skippedToday, today)).toBe('2026-11-11');
+      expect(getLatestOverdueOccurrenceDate(skippedToday, today)).toBe('2026-11-11');
+      expect(isRecurrenceFinished(skippedToday, today)).toBe(false);
+
+      const weeklyWithFuture = recurringTask({
+        id: 'future-weekly',
+        title: 'Weekly routine',
+        startDate: '2026-11-05', // Thu
+        dueAt: '2026-11-05',
+        recurrence: { type: 'fixed_interval', intervalValue: 1, intervalUnit: 'weeks' },
+        completionHistory: [
+          completionTimestampForDate('2026-11-05'),
+          completionTimestampForDate('2026-11-26'),
+        ],
+      });
+      // Asking on Friday Nov 13: yesterday (Thu Nov 12) is overdue even with future completion on Nov 26
+      const friday = new Date(2026, 10, 13, 9, 0);
+      expect(getNextUncompletedOccurrenceDate(weeklyWithFuture, friday)).toBe('2026-11-12');
+    });
+
+    it('keeps today when open and still looks back past a skipped or completed today (Item E)', () => {
+      const base = recurringTask({
+        id: 'item-e-daily',
+        title: 'Daily vitamins',
+        startDate: '2026-11-10',
+        dueAt: '2026-11-10',
+        recurrence: { type: 'fixed_interval', intervalValue: 1, intervalUnit: 'days' },
+        completionHistory: [completionTimestampForDate('2026-11-10')],
+      });
+      const today = new Date(2026, 10, 12, 9, 0); // 2026-11-12
+
+      // Yesterday (Nov 11) and today (Nov 12) both open -> keep returning today
+      expect(getNextUncompletedOccurrenceDate(base, today)).toBe('2026-11-12');
+
+      // Today skipped -> look back and return yesterday
+      const todaySkipped = { ...base, skippedDates: ['2026-11-12'] };
+      expect(getNextUncompletedOccurrenceDate(todaySkipped, today)).toBe('2026-11-11');
+
+      // Today completed -> look back and return yesterday
+      const todayCompleted = {
+        ...base,
+        completionHistory: [
+          completionTimestampForDate('2026-11-10'),
+          completionTimestampForDate('2026-11-12'),
+        ],
+      };
+      expect(getNextUncompletedOccurrenceDate(todayCompleted, today)).toBe('2026-11-11');
+    });
+
+    it('keeps a daily series unfinished on endOnDate when yesterday is missed and today is completed or skipped', () => {
+      const base = recurringTask({
+        id: 'end-today-missed-yday',
+        title: 'Vitamins',
+        startDate: '2026-11-10',
+        dueAt: '2026-11-10',
+        recurrence: {
+          type: 'fixed_interval',
+          intervalValue: 1,
+          intervalUnit: 'days',
+          endOnDate: '2026-11-12',
+        },
+        completionHistory: [completionTimestampForDate('2026-11-10')],
+      });
+      const today = new Date(2026, 10, 12, 9, 0);
+
+      const todayDone = {
+        ...base,
+        completionHistory: [
+          completionTimestampForDate('2026-11-10'),
+          completionTimestampForDate('2026-11-12'),
+        ],
+      };
+      expect(isRecurrenceFinished(todayDone, today)).toBe(false);
+
+      const todaySkipped = {
+        ...base,
+        skippedDates: ['2026-11-12'],
+      };
+      expect(isRecurrenceFinished(todaySkipped, today)).toBe(false);
+
+      const allDone = {
+        ...base,
+        completionHistory: [
+          completionTimestampForDate('2026-11-10'),
+          completionTimestampForDate('2026-11-11'),
+          completionTimestampForDate('2026-11-12'),
+        ],
+      };
+      expect(isRecurrenceFinished(allDone, today)).toBe(true);
     });
   });
 });

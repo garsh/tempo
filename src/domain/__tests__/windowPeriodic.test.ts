@@ -6,7 +6,7 @@ import {
   getSkipOccurrenceDate,
   taskOccursOnDate,
 } from '../fixedRecurrence';
-import { formatRecurringDueSubtitle } from '../recurrenceLabels';
+import { formatLastDonePhrase, formatRecurringDueSubtitle } from '../recurrenceLabels';
 import { getWindowProgress, isWindowStopped } from '../windowProgress';
 import { parseSyncPayload } from '../../sync/syncPayload';
 import { completedTasksOnDate, tasksDueOnDate } from '../calendar';
@@ -691,5 +691,36 @@ describe('first open date for approximate tasks', () => {
     const last = getWindowProgress(task, july1)!;
     expect(last.stage).toBe('at_or_past_max');
     expect(last.daysUntilMax).toBe(0);
+  });
+
+  it('ignores future completion dates when computing approximate window progress and last-done label', () => {
+    const today = new Date(2026, 4, 20, 12, 0); // 2026-05-20
+    const pastDone = new Date(2026, 4, 10, 10, 0).getTime(); // 10 days ago
+    const futureDone = new Date(2026, 4, 27, 10, 0).getTime(); // 7 days ahead
+
+    const withPast = makeWindowTask(
+      'future-approx-past',
+      'Furnace filter',
+      { type: 'after_completion', intervalValue: 5, maxIntervalValue: 8, intervalUnit: 'days' },
+      [pastDone, futureDone]
+    );
+    const prog = getWindowProgress(withPast, today)!;
+    expect(prog.lastDoneMs).toBe(pastDone);
+    expect(prog.elapsedDays).toBe(10);
+    expect(prog.stage).toBe('at_or_past_max');
+    expect(prog.detailLabel).toContain('Last done 10 days ago');
+    expect(formatLastDonePhrase(withPast, today)).toBe('Last done 10 days ago');
+
+    const onlyFuture = makeWindowTask(
+      'future-approx-only',
+      'Air filter',
+      { type: 'after_completion', intervalValue: 5, maxIntervalValue: 8, intervalUnit: 'days' },
+      [futureDone]
+    );
+    const onlyProg = getWindowProgress(onlyFuture, today)!;
+    expect(onlyProg.lastDoneMs).toBeNull();
+    expect(onlyProg.stage).toBe('not_done_yet');
+    expect(onlyProg.detailLabel).toBe('Not done yet · every 5–8 days');
+    expect(formatLastDonePhrase(onlyFuture, today)).toBeNull();
   });
 });

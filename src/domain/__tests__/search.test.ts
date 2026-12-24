@@ -338,4 +338,49 @@ describe('domain/search', () => {
     expect(result.active[0]?.id).toBe('rec-10y');
     expect(result.active[0]?.jumpDateStr).toBe('2036-11-19');
   });
+
+  it('surfaces yesterday overdue occurrence in search when today is skipped or completed', () => {
+    const base = makeTask({
+      id: 'vitamins',
+      title: 'Take vitamins',
+      startDate: '2026-11-17',
+      dueAt: '2026-11-17',
+      recurrence: {
+        type: 'fixed_interval',
+        intervalValue: 1,
+        intervalUnit: 'days',
+      },
+      completionHistory: [new Date(2026, 10, 17, 9, 0, 0).getTime()],
+    });
+
+    const todaySkipped = { ...base, id: 'vit-skip', skippedDates: ['2026-11-19'] };
+    const skipRes = searchTasks([todaySkipped], 'vitamins', now);
+    expect(skipRes.active).toHaveLength(1);
+    expect(skipRes.active[0]?.jumpDateStr).toBe('2026-11-18');
+    expect(skipRes.active[0]?.task.dueAt).toBe('2026-11-18');
+
+    const todayCompleted = {
+      ...base,
+      id: 'vit-done',
+      completionHistory: [
+        new Date(2026, 10, 17, 9, 0, 0).getTime(),
+        new Date(2026, 10, 19, 9, 0, 0).getTime(),
+      ],
+    };
+    const doneRes = searchTasks([todayCompleted], 'vitamins', now);
+    expect(doneRes.active).toHaveLength(1);
+    expect(doneRes.active[0]?.jumpDateStr).toBe('2026-11-18');
+    expect(doneRes.active[0]?.task.dueAt).toBe('2026-11-18');
+
+    const endTodaySkipped = {
+      ...base,
+      id: 'vit-end-skip',
+      recurrence: { ...base.recurrence!, endOnDate: '2026-11-19' },
+      skippedDates: ['2026-11-19'],
+    };
+    const endRes = searchTasks([endTodaySkipped], 'vitamins', now);
+    expect(endRes.active).toHaveLength(1);
+    expect(endRes.completed).toHaveLength(0);
+    expect(endRes.active[0]?.jumpDateStr).toBe('2026-11-18');
+  });
 });

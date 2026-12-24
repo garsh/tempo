@@ -470,15 +470,263 @@ describe('driveSync prefs and edge cases', () => {
         success: true,
         staleReplaced: true,
         preservedNewTasksCount: 1,
-        discardedStaleEditsCount: 2,
+        discardedStaleEditsCount: 1,
       });
-      expect(stores.tasks.get('shared')?.title).toBe('From Drive');
+      expect(stores.tasks.get('shared')?.title).toBe('Local stale edit');
       expect(stores.tasks.get('new-task')?.title).toBe('Added before sync');
       expect(stores.tasks.has('old-edited')).toBe(false);
 
       const uploadedBody = JSON.parse(String((mockFetch.mock.calls[2][1] as RequestInit).body));
       expect(uploadedBody.tasks.map((t: Task) => t.id).sort()).toEqual(['new-task', 'shared']);
       expect(uploadedBody.prefs).toBeUndefined();
+    });
+
+    it('merges shared tasks with LWW and completion union during 30-day stale sync', async () => {
+      const now = 1_795_461_688_588;
+      vi.useFakeTimers();
+      vi.setSystemTime(now);
+      const lastSyncAt = now - TOMBSTONE_TTL_MS - 1000;
+      vi.stubGlobal(
+        'localStorage',
+        createMockStorage({
+          tempo_last_synced_at: String(lastSyncAt),
+          tempo_last_synced_file_id: 'drive-file-123',
+        })
+      );
+
+      const stores = wireMockDbTables({
+        tasks: [
+          {
+            id: 'shared-local-newer',
+            title: 'Local edit during outage',
+            completionHistory: [100, lastSyncAt + 5000],
+            createdAt: 10,
+            updatedAt: lastSyncAt + 6000,
+          },
+          {
+            id: 'shared-remote-newer',
+            title: 'Old local title',
+            completionHistory: [lastSyncAt + 2000],
+            createdAt: 10,
+            updatedAt: lastSyncAt + 2000,
+          },
+          {
+            id: 'new-local',
+            title: 'Brand new offline task',
+            completionHistory: [],
+            createdAt: lastSyncAt + 1000,
+            updatedAt: lastSyncAt + 1000,
+          },
+        ],
+      });
+
+      const mockFetch = vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ files: [{ id: 'drive-file-123' }] }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          headers: new Headers({ ETag: '"v1"' }),
+          text: async () =>
+            JSON.stringify({
+              version: SYNC_VERSION,
+              exportedAt: now - 1000,
+              tasks: [
+                {
+                  id: 'shared-local-newer',
+                  title: 'Old remote title',
+                  completionHistory: [100],
+                  createdAt: 10,
+                  updatedAt: 50,
+                },
+                {
+                  id: 'shared-remote-newer',
+                  title: 'Newer remote title',
+                  completionHistory: [200, now - 500],
+                  createdAt: 10,
+                  updatedAt: now - 500,
+                },
+              ],
+            }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          headers: new Headers({ ETag: '"v2"' }),
+        });
+      vi.stubGlobal('fetch', mockFetch);
+
+      const result = await syncWithGoogleDrive('token-123');
+      expect(result).toMatchObject({
+        success: true,
+        staleReplaced: true,
+        preservedNewTasksCount: 1,
+        discardedStaleEditsCount: 0,
+      });
+
+      expect(stores.tasks.get('shared-local-newer')?.title).toBe('Local edit during outage');
+      expect(stores.tasks.get('shared-local-newer')?.completionHistory).toEqual([100, lastSyncAt + 5000]);
+      expect(stores.tasks.get('shared-remote-newer')?.title).toBe('Newer remote title');
+      expect(stores.tasks.get('shared-remote-newer')?.completionHistory).toEqual([
+        200,
+        lastSyncAt + 2000,
+        now - 500,
+      ]);
+      expect(stores.tasks.get('new-local')?.title).toBe('Brand new offline task');
+
+      const uploadedBody = JSON.parse(String((mockFetch.mock.calls[2][1] as RequestInit).body));
+      expect(uploadedBody.tasks.map((t: Task) => t.id).sort()).toEqual([
+        'new-local',
+        'shared-local-newer',
+        'shared-remote-newer',
+      ]);
+    });
+
+    it('drops pre-existing edited task missing from Drive during 30-day stale sync', async () => {
+      const now = 1_795_461_688_588;
+      vi.useFakeTimers();
+      vi.setSystemTime(now);
+      const lastSyncAt = now - TOMBSTONE_TTL_MS - 1000;
+      vi.stubGlobal(
+        'localStorage',
+        createMockStorage({
+          tempo_last_synced_at: String(lastSyncAt),
+          tempo_last_synced_file_id: 'drive-file-123',
+        })
+      );
+
+      const stores = wireMockDbTables({
+        tasks: [
+          {
+            id: 'expired-remote-delete',
+            title: 'Edited locally after remote delete',
+            completionHistory: [now - 1000],
+            createdAt: 10,
+            updatedAt: now - 1000,
+          },
+        ],
+      });
+
+      const mockFetch = vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ files: [{ id: 'drive-file-123' }] }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          headers: new Headers({ ETag: '"v1"' }),
+          text: async () =>
+            JSON.stringify({
+              version: SYNC_VERSION,
+              exportedAt: now - 1000,
+              tasks: [],
+            }),
+        });
+      vi.stubGlobal('fetch', mockFetch);
+
+      const result = await syncWithGoogleDrive('token-123');
+      expect(result).toMatchObject({
+        success: true,
+        staleReplaced: true,
+        preservedNewTasksCount: 0,
+        discardedStaleEditsCount: 1,
+      });
+      expect(stores.tasks.has('expired-remote-delete')).toBe(false);
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+    });
+
+    it('propagates fresh local deletes on shared tasks while ignoring expired local tombstones during 30-day stale sync', async () => {
+      const now = 1_795_461_688_588;
+      vi.useFakeTimers();
+      vi.setSystemTime(now);
+      const lastSyncAt = now - TOMBSTONE_TTL_MS - 1000;
+      vi.stubGlobal(
+        'localStorage',
+        createMockStorage({
+          tempo_last_synced_at: String(lastSyncAt),
+          tempo_last_synced_file_id: 'drive-file-123',
+        })
+      );
+
+      const stores = wireMockDbTables({
+        tasks: [
+          {
+            id: 'deleted-during-outage',
+            title: 'Deleted offline',
+            completionHistory: [],
+            createdAt: 10,
+            updatedAt: lastSyncAt + 5000,
+            deletedAt: lastSyncAt + 5000,
+          },
+          {
+            id: 'stale-local-tombstone',
+            title: 'Old local delete',
+            completionHistory: [],
+            createdAt: 10,
+            updatedAt: lastSyncAt - 1000,
+            deletedAt: lastSyncAt - 1000,
+          },
+        ],
+      });
+
+      const mockFetch = vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ files: [{ id: 'drive-file-123' }] }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          headers: new Headers({ ETag: '"v1"' }),
+          text: async () =>
+            JSON.stringify({
+              version: SYNC_VERSION,
+              exportedAt: now - 1000,
+              tasks: [
+                {
+                  id: 'deleted-during-outage',
+                  title: 'Still on Drive',
+                  completionHistory: [],
+                  createdAt: 10,
+                  updatedAt: 50,
+                },
+                {
+                  id: 'stale-local-tombstone',
+                  title: 'Revived remotely',
+                  completionHistory: [],
+                  createdAt: 10,
+                  updatedAt: 50,
+                },
+              ],
+            }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          headers: new Headers({ ETag: '"v2"' }),
+        });
+      vi.stubGlobal('fetch', mockFetch);
+
+      const result = await syncWithGoogleDrive('token-123');
+      expect(result.success).toBe(true);
+      expect(result.staleReplaced).toBe(true);
+
+      expect(stores.tasks.get('deleted-during-outage')?.deletedAt).toBe(lastSyncAt + 5000);
+      expect(stores.tasks.get('stale-local-tombstone')?.deletedAt ?? null).toBeNull();
+      expect(stores.tasks.get('stale-local-tombstone')?.title).toBe('Revived remotely');
+
+      const uploadedBody = JSON.parse(String((mockFetch.mock.calls[2][1] as RequestInit).body));
+      const uploadedById = new Map<string, Task>(
+        uploadedBody.tasks.map((t: Task) => [t.id, t])
+      );
+      expect(uploadedById.get('deleted-during-outage')?.deletedAt).toBe(lastSyncAt + 5000);
+      expect(uploadedById.get('stale-local-tombstone')?.deletedAt ?? null).toBeNull();
     });
 
     it('does not upload localPrefs during 30-day stale replacement when remote omits prefs and there are no new tasks', async () => {

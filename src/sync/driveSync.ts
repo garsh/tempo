@@ -168,43 +168,60 @@ async function mergeRemoteIntoLocal(
 
     if (isCancelled?.()) throw new SyncCancelledError();
 
-    // A device that has not synced this file for 30 days adopts the downloaded snapshot,
-    // while preserving brand-new active tasks created locally after `localSyncedBefore`.
-    // Writes wait until the upload succeeds, so a failed sync keeps the local tasks.
+    // A device that has not synced this file for 30 days still merges tasks that exist on Drive
+    // (preserving newer local edits/completions and fresh local deletes) plus brand-new active
+    // local tasks created after `localSyncedBefore`. Pre-existing local tasks missing from Drive
+    // (expired remote deletes) and expired local tombstones are dropped. Writes wait until the
+    // upload succeeds, so a failed sync keeps the local tasks.
     if (remoteData !== null && localSyncedBefore != null && isLocalSnapshotStale(localSyncedBefore, now)) {
       const remoteIds = new Set(remoteTasks.map((task) => task.id));
-      const newlyCreatedLocal: Task[] = [];
-      const dropIds: string[] = [];
+      const localForMerge: Task[] = [];
+      let preservedNewTasksCount = 0;
       let discardedStaleEditsCount = 0;
 
       for (const task of localTasks) {
-        if (!remoteIds.has(task.id)) {
-          if (!task.deletedAt && task.createdAt > localSyncedBefore) {
-            newlyCreatedLocal.push(task);
-          } else {
-            dropIds.push(task.id);
-            if (task.createdAt <= localSyncedBefore && task.updatedAt > localSyncedBefore) {
-              discardedStaleEditsCount += 1;
-            }
-          }
-        } else if (task.createdAt <= localSyncedBefore && task.updatedAt > localSyncedBefore) {
+        if (task.deletedAt && task.deletedAt <= localSyncedBefore) {
+          continue;
+        }
+        if (remoteIds.has(task.id)) {
+          localForMerge.push(task);
+        } else if (!task.deletedAt && task.createdAt > localSyncedBefore) {
+          localForMerge.push(task);
+          preservedNewTasksCount += 1;
+        } else if (!task.deletedAt && task.createdAt <= localSyncedBefore && task.updatedAt > localSyncedBefore) {
           discardedStaleEditsCount += 1;
         }
       }
 
-      const nextTasks = [...remoteTasks, ...newlyCreatedLocal];
+      let stalePrunedBefore = remoteData.tombstonesPrunedBefore ?? 0;
+      const autoCutoff = now - TOMBSTONE_TTL_MS;
+      if (
+        autoCutoff > stalePrunedBefore &&
+        (hasExpiredTombstones(localForMerge, autoCutoff) ||
+          hasExpiredTombstones(remoteTasks, autoCutoff))
+      ) {
+        stalePrunedBefore = autoCutoff;
+      }
+
+      const nextTasks = mergeTasks(localForMerge, remoteTasks, {
+        prunedBefore: stalePrunedBefore,
+        localSyncedBefore: null,
+        hasRemote: true,
+      });
+      const dropIds = collectPrunedIds(localTasks, nextTasks);
+
       recordDiagEvent(
         'drive_sync_stale_replace',
-        `local=${localTasks.length} remote=${remoteTasks.length} drop=${dropIds.length} preservedNew=${newlyCreatedLocal.length} discardedEdits=${discardedStaleEditsCount}`
+        `local=${localTasks.length} remote=${remoteTasks.length} drop=${dropIds.length} preservedNew=${preservedNewTasksCount} discardedEdits=${discardedStaleEditsCount}`
       );
       const stalePrefs = remoteData.prefs !== undefined ? remoteData.prefs : undefined;
       return {
         tasks: nextTasks,
         ...(stalePrefs !== undefined ? { prefs: stalePrefs } : {}),
-        tombstonesPrunedBefore: remoteData.tombstonesPrunedBefore ?? 0,
+        tombstonesPrunedBefore: stalePrunedBefore,
         prunedIds: { tasks: dropIds },
         replaceLocal: true,
-        preservedNewTasksCount: newlyCreatedLocal.length,
+        preservedNewTasksCount,
         discardedStaleEditsCount,
       };
     }

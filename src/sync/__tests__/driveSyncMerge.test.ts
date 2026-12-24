@@ -347,7 +347,7 @@ describe('driveSync merge', () => {
       expect(Array.from(stores.tasks.keys())).toEqual(['kept-task', 'offline-edit']);
     });
 
-    it('replaces local tasks with the Drive snapshot when this file was last synced at least 30 days ago', async () => {
+    it('merges shared tasks and drops pre-existing local-only tasks when this file was last synced at least 30 days ago', async () => {
       const now = 1_795_461_688_588;
       vi.useFakeTimers();
       vi.setSystemTime(now);
@@ -411,15 +411,23 @@ describe('driveSync merge', () => {
                 },
               ],
             }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          headers: new Headers({ ETag: '"v2"' }),
         });
       vi.stubGlobal('fetch', mockFetch);
 
       const result = await syncWithGoogleDrive('token-123');
       expect(result.success).toBe(true);
       expect(result.tasksCount).toBe(2);
-      expect(mockFetch).toHaveBeenCalledTimes(2);
-      expect(stores.tasks.get('shared')).toMatchObject({ title: 'From Drive', updatedAt: 50 });
-      expect(stores.tasks.get('shared')?.notes).toBeUndefined();
+      expect(mockFetch).toHaveBeenCalledTimes(3);
+      expect(stores.tasks.get('shared')).toMatchObject({
+        title: 'Local edit',
+        notes: 'offline note',
+        updatedAt: now - 1000,
+      });
       expect(stores.tasks.has('local-only')).toBe(false);
       expect(stores.tasks.get('remote-only')?.title).toBe('Remote');
     });

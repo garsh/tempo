@@ -12,7 +12,7 @@ import {
   startOfDay,
 } from './dateUtils';
 import {
-  getLatestCompletionMs,
+  getLatestCompletionMsOnOrBefore,
   getWindowBounds,
   isAnnualWindow,
   isCompletedOnDate,
@@ -203,7 +203,7 @@ export function getWindowProgress(
   const { min, max, unit } = getWindowBounds(task.recurrence);
   const periodExpanded = formatExpandedPeriod(min, max, unit);
   const todayStr = formatDate(today);
-  const lastDoneMs = getLatestCompletionMs(task);
+  const lastDoneMs = getLatestCompletionMsOnOrBefore(task, todayStr);
   const doneToday = isCompletedOnDate(task, todayStr);
 
   if (isWindowStopped(task, now)) {

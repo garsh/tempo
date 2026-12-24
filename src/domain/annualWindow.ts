@@ -5,6 +5,7 @@ import {
   formatDate,
   formatExpandedElapsed,
   formatShortMonthDay,
+  getDayBoundsMs,
   localDaysBetween,
   MONTH_SHORT,
   startOfDay,
@@ -157,9 +158,11 @@ export function resolveAnnualProgress(
   const doneToday = isCompletedOnDate(task, todayStr);
 
   const history = task.completionHistory || [];
+  const [, todayEndMs] = getDayBoundsMs(todayStr);
   let minTs: number | null = null;
   let maxTs: number | null = null;
   for (const ts of history) {
+    if (ts >= todayEndMs) continue;
     if (minTs === null || ts < minTs) minTs = ts;
     if (maxTs === null || ts > maxTs) maxTs = ts;
   }

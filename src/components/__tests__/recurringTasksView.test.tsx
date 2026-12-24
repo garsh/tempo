@@ -398,5 +398,106 @@ afterEach(() => {
       expect(emptyDueView.container.textContent).toContain('No recurring tasks currently due');
       emptyDueView.unmount();
     });
+
+    it('surfaces yesterday overdue occurrence when today is skipped, completed, or endOnDate is today', () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date(2026, 10, 22, 12, 0)); // 2026-11-22
+
+      const todaySkipped = makeTask('vit-skip', 'Vitamins skipped today', {
+        startDate: '2026-11-20',
+        dueAt: '2026-11-20',
+        recurrence: { type: 'fixed_interval', intervalValue: 1, intervalUnit: 'days' },
+        completionHistory: [new Date(2026, 10, 20, 9, 0).getTime()],
+        skippedDates: ['2026-11-22'],
+      });
+      const todayDone = makeTask('vit-done', 'Vitamins done today', {
+        startDate: '2026-11-20',
+        dueAt: '2026-11-20',
+        recurrence: { type: 'fixed_interval', intervalValue: 1, intervalUnit: 'days' },
+        completionHistory: [
+          new Date(2026, 10, 20, 9, 0).getTime(),
+          new Date(2026, 10, 22, 9, 0).getTime(),
+        ],
+      });
+      const endTodaySkipped = makeTask('vit-end-skip', 'Vitamins ending today', {
+        startDate: '2026-11-20',
+        dueAt: '2026-11-20',
+        recurrence: {
+          type: 'fixed_interval',
+          intervalValue: 1,
+          intervalUnit: 'days',
+          endOnDate: '2026-11-22',
+        },
+        completionHistory: [new Date(2026, 10, 20, 9, 0).getTime()],
+        skippedDates: ['2026-11-22'],
+      });
+
+      const onEdit = vi.fn();
+      const view = mount(
+        <RecurringTasksView
+          tasks={[todaySkipped, todayDone, endTodaySkipped]}
+          showDetails={false}
+          onClose={vi.fn()}
+          onComplete={vi.fn()}
+          onEdit={onEdit}
+          onDelete={vi.fn()}
+        />
+      );
+
+      const list = view.container.querySelector('[data-testid="recurring-tasks-view"]')!;
+      expect(list.textContent).toContain('Vitamins skipped today');
+      expect(list.textContent).toContain('Vitamins done today');
+      expect(list.textContent).toContain('Vitamins ending today');
+      expect(list.textContent).toContain('1 day overdue');
+
+      // All three appear under the Due filter
+      const dueBtn = Array.from(
+        view.container.querySelectorAll<HTMLButtonElement>('div[aria-label="Filter recurring tasks"] button')
+      ).find((b) => b.textContent?.trim() === 'Due');
+      act(() => {
+        dueBtn!.click();
+      });
+      const titles = Array.from(list.querySelectorAll('[data-testid="task-title"]')).map(
+        (el) => el.textContent
+      );
+      expect(titles).toEqual([
+        'Vitamins done today',
+        'Vitamins ending today',
+        'Vitamins skipped today',
+      ]);
+
+      // Clicking a row projects yesterday's overdue date
+      act(() => {
+        (list.children[0] as HTMLElement).click();
+      });
+      expect(onEdit).toHaveBeenCalledWith(expect.objectContaining({ dueAt: '2026-11-21' }));
+      view.unmount();
+
+      // When both yesterday and today are open, Recurring stays on today
+      const bothOpen = makeTask('vit-both-open', 'Vitamins both open', {
+        startDate: '2026-11-20',
+        dueAt: '2026-11-20',
+        recurrence: { type: 'fixed_interval', intervalValue: 1, intervalUnit: 'days' },
+        completionHistory: [new Date(2026, 10, 20, 9, 0).getTime()],
+      });
+      const onEditBothOpen = vi.fn();
+      const bothOpenView = mount(
+        <RecurringTasksView
+          tasks={[bothOpen]}
+          showDetails={false}
+          onClose={vi.fn()}
+          onComplete={vi.fn()}
+          onEdit={onEditBothOpen}
+          onDelete={vi.fn()}
+        />
+      );
+      const bothOpenList = bothOpenView.container.querySelector('[data-testid="recurring-tasks-view"]')!;
+      expect(bothOpenList.textContent).not.toContain('overdue');
+      act(() => {
+        (bothOpenList.children[0] as HTMLElement).click();
+      });
+      expect(onEditBothOpen).toHaveBeenCalledWith(expect.objectContaining({ dueAt: '2026-11-22' }));
+      bothOpenView.unmount();
+    });
   });
 

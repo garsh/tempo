@@ -184,7 +184,7 @@ export function App() {
       const discarded = result.discardedStaleEditsCount ?? 0;
       if (preserved > 0 && discarded > 0) {
         showInfoToast(
-          `Synced latest tasks from Google Drive. Kept ${preserved} new task${preserved === 1 ? '' : 's'}; ${discarded} edit${discarded === 1 ? '' : 's'} to outdated tasks ${discarded === 1 ? 'was' : 'were'} replaced.`
+          `Synced latest tasks from Google Drive. Kept ${preserved} new task${preserved === 1 ? '' : 's'}; ${discarded} edit${discarded === 1 ? '' : 's'} to tasks removed on Drive ${discarded === 1 ? 'was' : 'were'} discarded.`
         );
       } else if (preserved > 0) {
         showInfoToast(
@@ -192,7 +192,7 @@ export function App() {
         );
       } else if (discarded > 0) {
         showInfoToast(
-          `Synced latest tasks from Google Drive (${discarded} edit${discarded === 1 ? '' : 's'} to outdated tasks ${discarded === 1 ? 'was' : 'were'} replaced).`
+          `Synced latest tasks from Google Drive (${discarded} edit${discarded === 1 ? '' : 's'} to tasks removed on Drive ${discarded === 1 ? 'was' : 'were'} discarded).`
         );
       }
     });
@@ -574,7 +574,7 @@ export function App() {
                     month: 'short',
                     year: 'numeric',
                   })}
-                  . Sync before editing existing tasks.
+                  . Tasks deleted on another device over 30 days ago won&apos;t be restored.
                 </span>
               </div>
               {pwaUpdateWaiting ? (

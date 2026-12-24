@@ -740,4 +740,31 @@ describe('Annual time-of-year db persistence', () => {
     });
     expect(cleared.firstOpenDate).toBeNull();
   });
+
+  it('ignores future completion dates when evaluating annual cycles', () => {
+    const today = localDay(2026, 10, 15);
+    const window = [{ startMonth: 10, startDay: 1, endMonth: 10, endDay: 31 }];
+
+    const futureThisYear = makeAnnualTask(
+      'annual-future-same-year',
+      'Winterize faucets',
+      window,
+      [tsOn(2025, 10, 10), tsOn(2026, 10, 25)],
+      { createdAt: tsOn(2025, 1, 1) }
+    );
+    const sameYearProg = getWindowProgress(futureThisYear, today)!;
+    expect(sameYearProg.stage).toBe('in_window');
+    expect(sameYearProg.lastDoneMs).toBe(tsOn(2025, 10, 10));
+
+    const futureManyYears = makeAnnualTask(
+      'annual-future-multi-year',
+      'Clean gutters',
+      window,
+      [tsOn(2030, 10, 15)],
+      { createdAt: tsOn(2025, 1, 1) }
+    );
+    const multiYearProg = getWindowProgress(futureManyYears, today)!;
+    expect(multiYearProg.stage).toBe('in_window');
+    expect(multiYearProg.lastDoneMs).toBeNull();
+  });
 });

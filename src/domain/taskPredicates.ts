@@ -71,6 +71,27 @@ export function getLatestCompletionMs(task: Pick<Task, 'completionHistory'>): nu
   return maxTs;
 }
 
+/**
+ * Latest completion timestamp falling on or before the local calendar date `maxDateStr` (YYYY-MM-DD).
+ * Ignores future-dated completion records so clock skew or timezone shifts do not skew schedules.
+ */
+export function getLatestCompletionMsOnOrBefore(
+  task: Pick<Task, 'completionHistory'>,
+  maxDateStr: string
+): number | null {
+  const history = task.completionHistory;
+  if (!history || history.length === 0) return null;
+  const [, dayEndMs] = getDayBoundsMs(maxDateStr);
+  let maxTs: number | null = null;
+  for (let i = 0; i < history.length; i++) {
+    const ts = history[i];
+    if (ts < dayEndMs && (maxTs === null || ts > maxTs)) {
+      maxTs = ts;
+    }
+  }
+  return maxTs;
+}
+
 /** Whether a fixed recurring task is currently inside an active snooze period (`todayStr < snoozedUntil`). */
 export function isFixedTaskActivelySnoozed(
   task: Pick<Task, 'recurrence' | 'snoozedUntil' | 'deletedAt'>,

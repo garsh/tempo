@@ -916,42 +916,8 @@ export function getNextUncompletedOccurrenceDate(
     return todayStr;
   }
 
-  const completedDates = getCompletedDateSet(task);
-  let latestCompletedStr: string | null = null;
-  for (const c of completedDates) {
-    if (!latestCompletedStr || c > latestCompletedStr) latestCompletedStr = c;
-  }
-
-  if (!isCompletedOnDate(task, todayStr) && !isSkippedOnDate(task, todayStr) && earliestStr < todayStr) {
-    const earliestDate = parseDate(earliestStr);
-    const minLookback = addDays(today, -365);
-    const windowStart = earliestDate > minLookback ? earliestDate : minLookback;
-    let stoppedOnCompletion = false;
-    for (let cursor = addDays(today, -1); cursor >= windowStart; cursor = addDays(cursor, -1)) {
-      const dStr = formatDate(cursor);
-      if (completedDates.has(dStr) || (latestCompletedStr && dStr <= latestCompletedStr)) {
-        stoppedOnCompletion = true;
-        break;
-      }
-      if (
-        !isCompletedOnDate(task, dStr) &&
-        !isSkippedOnDate(task, dStr) &&
-        !isFixedOccurrenceSnoozed(task, dStr) &&
-        taskOccursOnDate(task, dStr)
-      ) {
-        return dStr;
-      }
-    }
-    // A miss older than a year is outside this walk. That is normal for a
-    // multi-year interval, and for a short interval whose recent days are closed.
-    if (!stoppedOnCompletion) {
-      const notBeforeStr = latestCompletedStr
-        ? formatDate(addDays(parseDate(latestCompletedStr), 1))
-        : earliestStr;
-      const older = latestOpenOccurrenceBefore(task, notBeforeStr, formatDate(windowStart));
-      if (older) return older;
-    }
-  }
+  const overdue = getLatestOverdueOccurrenceDate(task, fromDate);
+  if (overdue) return overdue;
 
   const startForward = earliestStr > todayStr ? parseDate(earliestStr) : addDays(today, 1);
   return findNextUncompletedForward(task, startForward);
