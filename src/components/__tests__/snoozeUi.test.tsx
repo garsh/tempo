@@ -415,7 +415,7 @@ describe('Snooze UI Components', () => {
 
       expect(view.container.textContent).toContain('Snoozed (1)');
       const banner = view.container.querySelector('[data-testid="recurring-snoozed-banner"]')!;
-      expect(banner.textContent).toContain('1 routine snoozed');
+      expect(banner.textContent).toContain('1 task snoozed');
       const bannerUnsnoozeBtn = Array.from(banner.querySelectorAll('button')).find((b) =>
         b.textContent?.includes('Unsnooze all')
       )!;
@@ -474,7 +474,7 @@ describe('Snooze UI Components', () => {
       });
 
       const saveBtn = view.container.querySelector<HTMLButtonElement>(
-        '[aria-label="Save routine"]'
+        '[aria-label="Save task"]'
       )!;
       await act(async () => {
         saveBtn.click();

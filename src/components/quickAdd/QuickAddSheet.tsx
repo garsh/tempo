@@ -4,6 +4,7 @@ import {
   Calendar,
   Clock,
   ExternalLink,
+  Inbox,
   Moon,
   RefreshCw,
 } from 'lucide-react';
@@ -92,7 +93,7 @@ interface QuickAddSheetProps {
 }
 
 /**
- * Sleek bottom sheet / desktop inspector drawer for creating and editing routines.
+ * Sleek bottom sheet / desktop inspector drawer for creating and editing tasks.
  */
 export function QuickAddSheet({
   isOpen,
@@ -234,12 +235,16 @@ export function QuickAddSheet({
       ref={dateChipShowsMenu ? dateButtonRef : undefined}
     >
       <span className="inline-flex items-center gap-1.5 px-1 text-[14px] sm:text-[15px] font-semibold">
-        {!form.isEditingCompletedDate && !choosingStart && !form.isWindowMode && form.isSomeday ? (
-          <DawnIcon className="w-4 h-4 stroke-[2.2]" />
+        {!form.isEditingCompletedDate && !choosingStart && !form.isWindowMode && !form.dueAt ? (
+          form.isSomeday ? (
+            <DawnIcon className="w-4 h-4 stroke-[2.2]" data-testid="date-chip-icon-someday" />
+          ) : (
+            <Inbox className="w-4 h-4 stroke-[2.2]" aria-hidden="true" data-testid="date-chip-icon-soon" />
+          )
         ) : form.isEditingCompletedDate || choosingStart || !form.isWindowMode ? (
-          <Calendar className="w-4 h-4 stroke-[2.2]" />
+          <Calendar className="w-4 h-4 stroke-[2.2]" aria-hidden="true" data-testid="date-chip-icon-calendar" />
         ) : (
-          <Clock className="w-4 h-4 stroke-[2.2]" />
+          <Clock className="w-4 h-4 stroke-[2.2]" aria-hidden="true" data-testid="date-chip-icon-clock" />
         )}
         <span>{form.dateChipLabel}</span>
       </span>
@@ -483,7 +488,7 @@ export function QuickAddSheet({
     notesMinLines: string;
     notesRows: number;
   }) => {
-    const titlePlaceholder = form.isEditMode ? 'Routine title' : 'What would you like to do?';
+    const titlePlaceholder = 'Name';
     return (
       <>
         <div
@@ -493,8 +498,8 @@ export function QuickAddSheet({
         >
           <textarea
             ref={form.titleRef}
-            name="routine_title"
-            id="routine_title"
+            name="task_title"
+            id="task_title"
             rows={1}
             value={form.title}
             onChange={(e) => form.setTitle(e.target.value.replace(/[\r\n]+/g, ' '))}
@@ -502,8 +507,8 @@ export function QuickAddSheet({
             enterKeyHint="done"
             autoComplete="off"
             placeholder={titlePlaceholder}
-            aria-label="Routine title"
-            className="w-full bg-transparent text-ink placeholder:text-muted outline-none resize-none wrap-break-word"
+            aria-label="Task name"
+            className="w-full bg-transparent text-ink placeholder:text-muted/70 focus:placeholder:text-transparent focus:placeholder:opacity-0 outline-none resize-none wrap-break-word"
           />
         </div>
         <div
@@ -519,7 +524,7 @@ export function QuickAddSheet({
             placeholder="Description (optional)"
             aria-label="Description"
             rows={notesRows}
-            className="w-full bg-transparent text-ink placeholder:text-muted/70 outline-none resize-none wrap-break-word"
+            className="w-full bg-transparent text-ink placeholder:text-muted/70 focus:placeholder:text-transparent focus:placeholder:opacity-0 outline-none resize-none wrap-break-word"
           />
         </div>
         {detectedLinks.length > 0 && (

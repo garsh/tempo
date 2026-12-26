@@ -174,14 +174,14 @@ describe('QuickAddSheet date menu', () => {
       tomorrowAgain!.click();
     });
 
-    const title = view.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Routine title"]');
+    const title = view.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Task name"]');
     act(() => {
       const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')?.set;
       setter?.call(title, 'Water plants');
       title!.dispatchEvent(new Event('input', { bubbles: true }));
     });
     act(() => {
-      view.container.querySelector<HTMLButtonElement>('button[aria-label="Create routine"]')!.click();
+      view.container.querySelector<HTMLButtonElement>('button[aria-label="Create task"]')!.click();
     });
 
     const next = new Date();
@@ -250,14 +250,14 @@ describe('QuickAddSheet date menu', () => {
     act(() => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     });
-    const title = view.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Routine title"]')!;
+    const title = view.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Task name"]')!;
     act(() => {
       const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')?.set;
       setter?.call(title, 'Build greenhouse');
       title.dispatchEvent(new Event('input', { bubbles: true }));
     });
     act(() => {
-      view.container.querySelector<HTMLButtonElement>('button[aria-label="Create routine"]')!.click();
+      view.container.querySelector<HTMLButtonElement>('button[aria-label="Create task"]')!.click();
     });
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({ title: 'Build greenhouse', dueAt: null, someday: true }),
@@ -284,7 +284,7 @@ describe('QuickAddSheet date menu', () => {
     });
     expect(dateButton(editView.container).textContent?.trim()).toBe('Soon');
     act(() => {
-      editView.container.querySelector<HTMLButtonElement>('button[aria-label="Save routine"]')!.click();
+      editView.container.querySelector<HTMLButtonElement>('button[aria-label="Save task"]')!.click();
     });
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({ dueAt: null, someday: false }),
@@ -357,6 +357,104 @@ describe('QuickAddSheet date menu', () => {
     view.unmount();
   });
 
+  it('shows matching icons in DateChoiceMenu and updates the Date button icon for Calendar, Soon, and Someday', () => {
+    const view = mount(<QuickAddSheet isOpen={true} onSave={vi.fn()} onClose={vi.fn()} />);
+
+    // Default is Today -> Calendar icon
+    expect(dateButton(view.container).querySelector('[data-testid="date-chip-icon-calendar"]')).toBeTruthy();
+    expect(dateButton(view.container).querySelector('[data-testid="date-chip-icon-soon"]')).toBeNull();
+    expect(dateButton(view.container).querySelector('[data-testid="date-chip-icon-someday"]')).toBeNull();
+
+    // Verify every menu item in due mode renders an icon
+    openDateMenu(view.container);
+    const menu = view.container.querySelector('#date-choice-menu')!;
+    const allDueItems = Array.from(menu.querySelectorAll('[role="menuitemradio"], [role="menuitem"]'));
+    expect(allDueItems.map((el) => el.textContent?.trim())).toEqual([
+      'Today',
+      'Tomorrow',
+      'Select',
+      'Soon',
+      'Someday',
+    ]);
+    for (const item of allDueItems) {
+      expect(item.querySelector('svg')).toBeTruthy();
+    }
+    const soonItem = allDueItems.find((el) => el.textContent?.trim() === 'Soon') as HTMLButtonElement;
+
+    // Select Soon -> Inbox icon on button
+    act(() => {
+      soonItem.click();
+    });
+    expect(dateButton(view.container).textContent?.trim()).toBe('Soon');
+    expect(dateButton(view.container).querySelector('[data-testid="date-chip-icon-soon"]')).toBeTruthy();
+    expect(dateButton(view.container).querySelector('[data-testid="date-chip-icon-calendar"]')).toBeNull();
+
+    // Select Someday -> DawnIcon on button
+    openDateMenu(view.container);
+    const somedayBtn = Array.from(
+      view.container.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')
+    ).find((el) => el.textContent?.trim() === 'Someday')!;
+    act(() => {
+      somedayBtn.click();
+    });
+    expect(dateButton(view.container).textContent?.trim()).toBe('Someday');
+    expect(dateButton(view.container).querySelector('[data-testid="date-chip-icon-someday"]')).toBeTruthy();
+    expect(dateButton(view.container).querySelector('[data-testid="date-chip-icon-soon"]')).toBeNull();
+
+    // Select Tomorrow -> Calendar icon on button
+    openDateMenu(view.container);
+    const tomorrowBtn = Array.from(
+      view.container.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')
+    ).find((el) => el.textContent?.trim() === 'Tomorrow')!;
+    act(() => {
+      tomorrowBtn.click();
+    });
+    expect(dateButton(view.container).textContent?.trim()).toBe('Tomorrow');
+    expect(dateButton(view.container).querySelector('[data-testid="date-chip-icon-calendar"]')).toBeTruthy();
+
+    view.unmount();
+
+    // Completed mode Select item also renders a Calendar icon
+    const today = new Date();
+    const todayStr = formatDate(today);
+    const completedView = mount(
+      <QuickAddSheet
+        isOpen={true}
+        initialTask={{
+          id: 'done-icon-check',
+          title: 'Done task',
+          dueAt: todayStr,
+          completedAt: today.getTime(),
+          completionHistory: [],
+          recurrence: null,
+          createdAt: 1,
+          updatedAt: 1,
+        }}
+        onClose={vi.fn()}
+        onSave={vi.fn()}
+      />
+    );
+    const completedBtn = completedView.container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Completed date"]'
+    )!;
+    expect(completedBtn.querySelector('[data-testid="date-chip-icon-calendar"]')).toBeTruthy();
+    act(() => {
+      completedBtn.click();
+    });
+    const completedMenuItems = Array.from(
+      completedView.container.querySelectorAll('#date-choice-menu [role="menuitemradio"], #date-choice-menu [role="menuitem"]')
+    );
+    expect(completedMenuItems.map((el) => el.textContent?.trim())).toEqual([
+      'Today',
+      'Yesterday',
+      'Select',
+    ]);
+    for (const item of completedMenuItems) {
+      expect(item.querySelector('svg')).toBeTruthy();
+    }
+    completedView.unmount();
+  });
+
   it('edits completed date instead of due date when editing a completed overdue one-off task', async () => {
     const today = new Date();
     const todayStr = formatDate(today);
@@ -409,7 +507,7 @@ describe('QuickAddSheet date menu', () => {
     });
     expect(completedDateButton?.textContent?.trim()).toContain('Done: Yesterday');
 
-    const saveButton = view.container.querySelector<HTMLButtonElement>('button[aria-label="Save routine"]');
+    const saveButton = view.container.querySelector<HTMLButtonElement>('button[aria-label="Save task"]');
     act(() => {
       saveButton!.click();
     });
@@ -487,7 +585,7 @@ describe('QuickAddSheet date menu', () => {
       });
       expect(completedDateButton?.textContent?.trim()).toContain('Done: Yesterday');
 
-      const saveButton = view.container.querySelector<HTMLButtonElement>('button[aria-label="Save routine"]');
+      const saveButton = view.container.querySelector<HTMLButtonElement>('button[aria-label="Save task"]');
       act(() => {
         saveButton!.click();
       });

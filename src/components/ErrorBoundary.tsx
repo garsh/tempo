@@ -61,7 +61,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
           <div className="space-y-1.5">
             <h1 className="text-xl font-bold text-ink">Something went wrong</h1>
             <p className="text-sm text-secondary leading-relaxed">
-              Tempo hit an unexpected error. Your routines remain saved locally on this device.
+              Tempo hit an unexpected error. Your tasks remain saved locally on this device.
             </p>
           </div>
           <p className="text-xs font-mono text-overdue bg-overdue/10 px-3 py-2 rounded-lg break-words">

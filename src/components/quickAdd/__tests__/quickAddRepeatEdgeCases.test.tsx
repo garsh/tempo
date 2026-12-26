@@ -71,10 +71,10 @@ describe('QuickAddSheet recurrence UI (edge cases & controls)', () => {
       />
     );
 
-    expect(view.container.textContent).toContain('New Routine');
-    expect(view.container.textContent).not.toContain('Edit Routine');
-    expect(view.container.querySelector('button[aria-label="Delete routine"]')).toBeNull();
-    const createBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Create routine"]')!;
+    expect(view.container.textContent).toContain('New Task');
+    expect(view.container.textContent).not.toContain('Edit Task');
+    expect(view.container.querySelector('button[aria-label="Delete task"]')).toBeNull();
+    const createBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Create task"]')!;
     expect(createBtn).not.toBeNull();
     expect(createBtn.textContent).toContain('Create');
 
@@ -103,7 +103,7 @@ describe('QuickAddSheet recurrence UI (edge cases & controls)', () => {
       />
     );
 
-    const titleInput = view.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Routine title"]')!;
+    const titleInput = view.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Task name"]')!;
     act(() => {
       const setTA = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')?.set;
       setTA?.call(titleInput, 'Japanese IME title');
@@ -152,7 +152,7 @@ describe('QuickAddSheet recurrence UI (edge cases & controls)', () => {
         onRequestDelete={onRequestDelete}
       />
     );
-    const compactDel = compactView.container.querySelector<HTMLButtonElement>('button[aria-label="Delete routine"]')!;
+    const compactDel = compactView.container.querySelector<HTMLButtonElement>('button[aria-label="Delete task"]')!;
     expect(compactDel).not.toBeNull();
     act(() => compactDel.click());
     expect(onRequestDelete).toHaveBeenCalledWith(existing);
@@ -168,7 +168,7 @@ describe('QuickAddSheet recurrence UI (edge cases & controls)', () => {
         onRequestDelete={onRequestDelete}
       />
     );
-    const expandedDel = expandedView.container.querySelector<HTMLButtonElement>('button[aria-label="Delete routine"]')!;
+    const expandedDel = expandedView.container.querySelector<HTMLButtonElement>('button[aria-label="Delete task"]')!;
     expect(expandedDel).not.toBeNull();
     act(() => expandedDel.click());
     expect(onRequestDelete).toHaveBeenCalledTimes(2);
@@ -225,7 +225,7 @@ describe('QuickAddSheet recurrence UI (edge cases & controls)', () => {
     expect(monthDayInput.value).toBe('25');
 
     await act(async () => {
-      view.container.querySelector<HTMLButtonElement>('button[aria-label="Save routine"]')!.click();
+      view.container.querySelector<HTMLButtonElement>('button[aria-label="Save task"]')!.click();
     });
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -327,7 +327,7 @@ describe('QuickAddSheet recurrence UI (edge cases & controls)', () => {
         />
       );
 
-      const titleInput = view.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Routine title"]')!;
+      const titleInput = view.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Task name"]')!;
       act(() => {
         setTA?.call(titleInput, 'Flush water heater');
         titleInput.dispatchEvent(new Event('input', { bubbles: true }));
@@ -362,7 +362,7 @@ describe('QuickAddSheet recurrence UI (edge cases & controls)', () => {
         maxInput.dispatchEvent(new Event('input', { bubbles: true }));
       });
       await act(async () => {
-        view.container.querySelector<HTMLButtonElement>('button[aria-label="Create routine"]')!.click();
+        view.container.querySelector<HTMLButtonElement>('button[aria-label="Create task"]')!.click();
       });
 
       expect(onSave).toHaveBeenCalledTimes(1);
@@ -388,7 +388,7 @@ describe('QuickAddSheet recurrence UI (edge cases & controls)', () => {
       <QuickAddSheet isOpen={true} onSave={onSaveMinOnly} onClose={vi.fn()} defaultDueAt={null} />
     );
     act(() => {
-      const titleInput = viewMinOnly.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Routine title"]')!;
+      const titleInput = viewMinOnly.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Task name"]')!;
       setTA?.call(titleInput, 'Only min');
       titleInput.dispatchEvent(new Event('input', { bubbles: true }));
     });
@@ -399,7 +399,7 @@ describe('QuickAddSheet recurrence UI (edge cases & controls)', () => {
       minInput.dispatchEvent(new Event('input', { bubbles: true }));
     });
     await act(async () => {
-      viewMinOnly.container.querySelector<HTMLButtonElement>('button[aria-label="Create routine"]')!.click();
+      viewMinOnly.container.querySelector<HTMLButtonElement>('button[aria-label="Create task"]')!.click();
     });
     expect(onSaveMinOnly.mock.calls[0][0].recurrence).toEqual({
       type: 'after_completion',
@@ -416,7 +416,7 @@ describe('QuickAddSheet recurrence UI (edge cases & controls)', () => {
       <QuickAddSheet isOpen={true} onSave={onSaveMaxOnly} onClose={vi.fn()} defaultDueAt={null} />
     );
     act(() => {
-      const titleInput = viewMaxOnly.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Routine title"]')!;
+      const titleInput = viewMaxOnly.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Task name"]')!;
       setTA?.call(titleInput, 'Only max');
       titleInput.dispatchEvent(new Event('input', { bubbles: true }));
     });
@@ -427,7 +427,7 @@ describe('QuickAddSheet recurrence UI (edge cases & controls)', () => {
       maxInput.dispatchEvent(new Event('input', { bubbles: true }));
     });
     await act(async () => {
-      viewMaxOnly.container.querySelector<HTMLButtonElement>('button[aria-label="Create routine"]')!.click();
+      viewMaxOnly.container.querySelector<HTMLButtonElement>('button[aria-label="Create task"]')!.click();
     });
     expect(onSaveMaxOnly.mock.calls[0][0].recurrence).toEqual({
       type: 'after_completion',

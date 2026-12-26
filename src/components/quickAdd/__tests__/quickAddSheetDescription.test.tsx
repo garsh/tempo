@@ -140,18 +140,18 @@ describe('QuickAddSheet description auto-expand', () => {
     view.unmount();
   });
 
-  it('renders Routine title as a wrapping auto-grow textarea inside .autogrow-field', () => {
+  it('renders Task name as a wrapping auto-grow textarea inside .autogrow-field', () => {
     const view = mount(<QuickAddSheet isOpen={true} onSave={vi.fn()} onClose={vi.fn()} />);
 
-    expect(view.container.querySelector('input[aria-label="Routine title"]')).toBeNull();
-    const titleTextarea = view.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Routine title"]');
+    expect(view.container.querySelector('input[aria-label="Task name"]')).toBeNull();
+    const titleTextarea = view.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Task name"]');
     expect(titleTextarea).toBeTruthy();
     expect(Number(titleTextarea!.rows)).toBe(1);
     expect(titleTextarea!.className).toContain('wrap-break-word');
 
     const wrapper = titleTextarea!.closest<HTMLElement>('.autogrow-field');
     expect(wrapper).toBeTruthy();
-    expect(wrapper!.dataset.replicatedValue).toBe('What would you like to do?');
+    expect(wrapper!.dataset.replicatedValue).toBe('Name');
     expect(wrapper!.style.getPropertyValue('--autogrow-min')).toBe('1lh');
     expect(wrapper!.style.getPropertyValue('--autogrow-max')).toBe('8lh');
 
@@ -166,11 +166,43 @@ describe('QuickAddSheet description auto-expand', () => {
     view.unmount();
   });
 
-  it('strips newlines in Routine title, prevents Shift+Enter newline, and submits on Enter', async () => {
+  it('uses Name placeholder in both new and edit modes with muted contrast and hide-on-focus classes', () => {
+    const newView = mount(<QuickAddSheet isOpen={true} onSave={vi.fn()} onClose={vi.fn()} />);
+    const newTitle = newView.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Task name"]')!;
+    const newNotes = newView.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Description"]')!;
+
+    expect(newTitle.placeholder).toBe('Name');
+    expect(newTitle.className).toContain('placeholder:text-muted/70');
+    expect(newTitle.className).toContain('focus:placeholder:text-transparent');
+    expect(newTitle.className).toContain('focus:placeholder:opacity-0');
+
+    expect(newNotes.placeholder).toBe('Description (optional)');
+    expect(newNotes.className).toContain('placeholder:text-muted/70');
+    expect(newNotes.className).toContain('focus:placeholder:text-transparent');
+    expect(newNotes.className).toContain('focus:placeholder:opacity-0');
+    newView.unmount();
+
+    const editView = mount(
+      <QuickAddSheet
+        isOpen={true}
+        onSave={vi.fn()}
+        onClose={vi.fn()}
+        initialTask={taskWithNotes('')}
+      />
+    );
+    const editTitle = editView.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Task name"]')!;
+    expect(editTitle.placeholder).toBe('Name');
+    expect(editTitle.className).toContain('placeholder:text-muted/70');
+    expect(editTitle.className).toContain('focus:placeholder:text-transparent');
+    expect(editTitle.className).toContain('focus:placeholder:opacity-0');
+    editView.unmount();
+  });
+
+  it('strips newlines in Task name, prevents Shift+Enter newline, and submits on Enter', async () => {
     const onSave = vi.fn();
     const view = mount(<QuickAddSheet isOpen={true} onSave={onSave} onClose={vi.fn()} />);
 
-    const titleTextarea = view.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Routine title"]')!;
+    const titleTextarea = view.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Task name"]')!;
     act(() => {
       setDescription(titleTextarea, 'First line\nSecond line\r\nThird');
     });

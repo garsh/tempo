@@ -125,7 +125,7 @@ export function useTaskScheduleActions({
       const { updatedTasks, previousTasks } = await snoozeAllRecurringTasks(snoozedUntil, today);
       const dateLabel = formatShortSnoozeDate(snoozedUntil, parseDate(today));
       if (updatedTasks.length === 0) {
-        showInfoToast(`No recurring routines needed snoozing past ${dateLabel}`);
+        showInfoToast(`No recurring tasks needed snoozing past ${dateLabel}`);
         return;
       }
       scheduleSync();
@@ -135,7 +135,7 @@ export function useTaskScheduleActions({
         currentTask: updatedTasks[i],
       }));
       showUndoToast(
-        `Snoozed ${count} ${count === 1 ? 'routine' : 'routines'} until ${dateLabel}`,
+        `Snoozed ${count} ${count === 1 ? 'task' : 'tasks'} until ${dateLabel}`,
         async () => {
           await restoreTaskSnapshots(pairs);
           scheduleSync();
@@ -166,7 +166,7 @@ export function useTaskScheduleActions({
       currentTask: updatedTasks[i],
     }));
     showUndoToast(
-      `Unsnoozed ${count} ${count === 1 ? 'routine' : 'routines'}`,
+      `Unsnoozed ${count} ${count === 1 ? 'task' : 'tasks'}`,
       async () => {
         await restoreTaskSnapshots(pairs);
         scheduleSync();

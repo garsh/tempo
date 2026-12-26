@@ -86,7 +86,7 @@ function stubMatchMedia(predicate: (query: string) => boolean = () => false) {
 }
 
 function setTitleInput(container: HTMLElement, value: string) {
-  const titleEl = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Routine title"]');
+  const titleEl = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Task name"]');
   if (!titleEl) throw new Error('Title textarea not found');
   act(() => {
     const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')?.set;
@@ -374,7 +374,7 @@ describe('SomedayTasksView, TaskCard Someday actions & App integration', () => {
     ).toContain('Someday');
     setTitleInput(view.container, 'New Someday plan');
     await act(async () => {
-      view.container.querySelector<HTMLButtonElement>('button[aria-label="Create routine"]')!.click();
+      view.container.querySelector<HTMLButtonElement>('button[aria-label="Create task"]')!.click();
     });
     expect(mockDbState.tasks.some((t) => t.title === 'New Someday plan' && t.someday === true)).toBe(true);
 

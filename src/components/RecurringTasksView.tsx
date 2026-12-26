@@ -257,7 +257,7 @@ export function RecurringTasksView({
                   <span className="inline-flex items-center gap-1.5 font-medium text-ink">
                     <Moon className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
                     <span>
-                      {snoozedCount} {snoozedCount === 1 ? 'routine' : 'routines'} snoozed
+                      {snoozedCount} {snoozedCount === 1 ? 'task' : 'tasks'} snoozed
                     </span>
                   </span>
                   <button
@@ -325,7 +325,7 @@ export function RecurringTasksView({
         open={!!snoozeAllAnchor}
         anchorRect={snoozeAllAnchor}
         todayStr={todayKey}
-        headerLabel={`Snooze ${entries.length} ${entries.length === 1 ? 'routine' : 'routines'} until`}
+        headerLabel={`Snooze ${entries.length} ${entries.length === 1 ? 'task' : 'tasks'} until`}
         onClose={() => setSnoozeAllAnchor(null)}
         onSelectDate={(dateStr) => onSnoozeAllRecurring?.(dateStr)}
       />

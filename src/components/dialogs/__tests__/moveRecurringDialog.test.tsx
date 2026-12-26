@@ -318,7 +318,7 @@ describe('MoveRecurringDialog & entry-point wiring', () => {
     );
     mounted.push(view.unmount);
 
-    const saveBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Save routine"]')!;
+    const saveBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Save task"]')!;
     await act(async () => {
       saveBtn.click();
     });
@@ -465,7 +465,7 @@ describe('MoveRecurringDialog & entry-point wiring', () => {
     expect(banner).not.toBeNull();
     expect(banner.textContent).toContain('Repeats stay');
 
-    const saveBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Save routine"]')!;
+    const saveBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Save task"]')!;
     await act(async () => {
       saveBtn.click();
     });
@@ -524,7 +524,7 @@ describe('MoveRecurringDialog & entry-point wiring', () => {
     expect(banner.textContent).toContain('Change schedule to');
 
     await act(async () => {
-      view.container.querySelector<HTMLButtonElement>('button[aria-label="Save routine"]')!.click();
+      view.container.querySelector<HTMLButtonElement>('button[aria-label="Save task"]')!.click();
     });
 
     expect(onSave).toHaveBeenCalledWith(
@@ -541,7 +541,7 @@ describe('MoveRecurringDialog & entry-point wiring', () => {
     expect(view.container.querySelector('[data-testid="quick-add-recurring-move-banner"]')).toBeNull();
     onSave.mockClear();
     await act(async () => {
-      view.container.querySelector<HTMLButtonElement>('button[aria-label="Save routine"]')!.click();
+      view.container.querySelector<HTMLButtonElement>('button[aria-label="Save task"]')!.click();
     });
     expect(onSave).toHaveBeenCalledTimes(1);
     expect(onSave.mock.calls[0]).toHaveLength(1);
@@ -598,7 +598,7 @@ describe('MoveRecurringDialog & entry-point wiring', () => {
     expect(banner).not.toBeNull();
 
     await act(async () => {
-      view.container.querySelector<HTMLButtonElement>('button[aria-label="Save routine"]')!.click();
+      view.container.querySelector<HTMLButtonElement>('button[aria-label="Save task"]')!.click();
     });
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({

@@ -1,5 +1,5 @@
 import { useRef, type RefObject } from 'react';
-import { Check } from 'lucide-react';
+import { Calendar, CalendarCheck, CalendarOff, Check, Inbox } from 'lucide-react';
 import { DawnIcon } from '../ui/DawnIcon';
 import type { RecurringMoveScope } from '../../domain/moveRecurring';
 import { openNativeDateInput } from '../ui/openNativeDateInput';
@@ -29,7 +29,7 @@ interface DateChoiceMenuProps {
   onRecurringMoveScopeChange?: (scope: RecurringMoveScope) => void;
 }
 
-const MENU_WIDTH = 196;
+const MENU_WIDTH = 212;
 
 const row =
   'w-full h-[44px] flex items-center pl-[20px] pr-[16px] gap-3 text-left text-[17px] leading-none text-ink outline-none cursor-pointer hover:bg-hover focus-visible:bg-hover active:bg-hover';
@@ -160,7 +160,8 @@ export function DateChoiceMenu({
               className={row}
               onClick={choose(onToday)}
             >
-              Today
+              <Calendar className="h-4 w-4 shrink-0 text-secondary" strokeWidth={2} aria-hidden="true" />
+              <span>Today</span>
               {active === 'today' && <Check className="ml-auto h-4 w-4 shrink-0 text-accent" strokeWidth={2.5} />}
             </button>
             <button
@@ -170,11 +171,13 @@ export function DateChoiceMenu({
               className={row}
               onClick={choose(onTomorrow)}
             >
-              Tomorrow
+              <Calendar className="h-4 w-4 shrink-0 text-secondary" strokeWidth={2} aria-hidden="true" />
+              <span>Tomorrow</span>
               {active === 'tomorrow' && <Check className="ml-auto h-4 w-4 shrink-0 text-accent" strokeWidth={2.5} />}
             </button>
             <button type="button" role="menuitem" className={row} onClick={openDatePicker}>
-              Select
+              <Calendar className="h-4 w-4 shrink-0 text-secondary" strokeWidth={2} aria-hidden="true" />
+              <span>Select</span>
             </button>
             <button
               type="button"
@@ -183,11 +186,13 @@ export function DateChoiceMenu({
               className={row}
               onClick={choose(onNoDate)}
             >
-              No start date
+              <CalendarOff className="h-4 w-4 shrink-0 text-secondary" strokeWidth={2} aria-hidden="true" />
+              <span>No start date</span>
               {active === 'none' && <Check className="ml-auto h-4 w-4 shrink-0 text-accent" strokeWidth={2.5} />}
             </button>
             <button type="button" role="menuitem" className={row} onClick={() => onAlreadyDone?.()}>
-              Already done
+              <CalendarCheck className="h-4 w-4 shrink-0 text-secondary" strokeWidth={2} aria-hidden="true" />
+              <span>Already done</span>
             </button>
           </>
         ) : mode === 'last_done' ? (
@@ -199,7 +204,8 @@ export function DateChoiceMenu({
               className={row}
               onClick={choose(onNoDate)}
             >
-              Not done yet
+              <CalendarOff className="h-4 w-4 shrink-0 text-secondary" strokeWidth={2} aria-hidden="true" />
+              <span>Not done yet</span>
               {active === 'none' && <Check className="ml-auto h-4 w-4 shrink-0 text-accent" strokeWidth={2.5} />}
             </button>
             <button
@@ -209,7 +215,8 @@ export function DateChoiceMenu({
               className={row}
               onClick={choose(onToday)}
             >
-              Today
+              <Calendar className="h-4 w-4 shrink-0 text-secondary" strokeWidth={2} aria-hidden="true" />
+              <span>Today</span>
               {active === 'today' && <Check className="ml-auto h-4 w-4 shrink-0 text-accent" strokeWidth={2.5} />}
             </button>
             <button
@@ -218,7 +225,8 @@ export function DateChoiceMenu({
               className={row}
               onClick={openDatePicker}
             >
-              Select
+              <Calendar className="h-4 w-4 shrink-0 text-secondary" strokeWidth={2} aria-hidden="true" />
+              <span>Select</span>
             </button>
           </>
         ) : mode === 'completed' ? (
@@ -230,7 +238,8 @@ export function DateChoiceMenu({
               className={row}
               onClick={choose(onToday)}
             >
-              Today
+              <Calendar className="h-4 w-4 shrink-0 text-secondary" strokeWidth={2} aria-hidden="true" />
+              <span>Today</span>
               {active === 'today' && <Check className="ml-auto h-4 w-4 shrink-0 text-accent" strokeWidth={2.5} />}
             </button>
             <button
@@ -240,7 +249,8 @@ export function DateChoiceMenu({
               className={row}
               onClick={choose(onYesterday)}
             >
-              Yesterday
+              <Calendar className="h-4 w-4 shrink-0 text-secondary" strokeWidth={2} aria-hidden="true" />
+              <span>Yesterday</span>
               {active === 'yesterday' && <Check className="ml-auto h-4 w-4 shrink-0 text-accent" strokeWidth={2.5} />}
             </button>
             <button
@@ -249,7 +259,8 @@ export function DateChoiceMenu({
               className={row}
               onClick={openDatePicker}
             >
-              Select
+              <Calendar className="h-4 w-4 shrink-0 text-secondary" strokeWidth={2} aria-hidden="true" />
+              <span>Select</span>
             </button>
           </>
         ) : (
@@ -261,7 +272,8 @@ export function DateChoiceMenu({
               className={row}
               onClick={choose(onToday)}
             >
-              Today
+              <Calendar className="h-4 w-4 shrink-0 text-secondary" strokeWidth={2} aria-hidden="true" />
+              <span>Today</span>
               {active === 'today' && <Check className="ml-auto h-4 w-4 shrink-0 text-accent" strokeWidth={2.5} />}
             </button>
             {onTomorrow && (
@@ -272,7 +284,8 @@ export function DateChoiceMenu({
                 className={row}
                 onClick={choose(onTomorrow)}
               >
-                Tomorrow
+                <Calendar className="h-4 w-4 shrink-0 text-secondary" strokeWidth={2} aria-hidden="true" />
+                <span>Tomorrow</span>
                 {active === 'tomorrow' && <Check className="ml-auto h-4 w-4 shrink-0 text-accent" strokeWidth={2.5} />}
               </button>
             )}
@@ -282,7 +295,8 @@ export function DateChoiceMenu({
               className={row}
               onClick={openDatePicker}
             >
-              Select
+              <Calendar className="h-4 w-4 shrink-0 text-secondary" strokeWidth={2} aria-hidden="true" />
+              <span>Select</span>
             </button>
             {showHorizonDivider && (
               <div className="mx-[16px] my-[6px] h-px bg-menu-divider" role="separator" />
@@ -295,7 +309,8 @@ export function DateChoiceMenu({
                 className={row}
                 onClick={choose(onNoDate)}
               >
-                Soon
+                <Inbox className="h-4 w-4 shrink-0 text-secondary" strokeWidth={2} aria-hidden="true" />
+                <span>Soon</span>
                 {active === 'none' && <Check className="ml-auto h-4 w-4 shrink-0 text-accent" strokeWidth={2.5} />}
               </button>
             )}

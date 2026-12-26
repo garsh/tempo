@@ -47,7 +47,7 @@ function openRepeatChoice(
 }
 
 function setTitle(container: HTMLElement, value: string) {
-  const titleInput = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Routine title"]');
+  const titleInput = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Task name"]');
   expect(titleInput).toBeTruthy();
   act(() => {
     const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')?.set;
@@ -155,7 +155,7 @@ describe('Annual time-of-year UI', () => {
       'Every Oct 15 – Nov 15'
     );
 
-    const createBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Create routine"]')!;
+    const createBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Create task"]')!;
     await act(async () => {
       createBtn.click();
     });

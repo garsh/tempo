@@ -65,7 +65,7 @@ export const DeleteConfirmDialog: FC<DeleteConfirmDialogProps> = ({
             <div className="min-w-0">
               <h2 id="delete-dialog-title" className="text-xl sm:text-2xl font-bold text-ink truncate">
                 {canStopRepeating
-                  ? 'Stop or Delete Routine?'
+                  ? 'Stop or Delete Task?'
                   : recurring
                     ? 'Delete Recurring Task?'
                     : 'Delete Task?'}

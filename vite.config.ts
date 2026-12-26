@@ -27,10 +27,10 @@ export default defineConfig({
         'theme-init.js',
       ],
       manifest: {
-        name: 'Tempo - Routine & Task Manager',
+        name: 'Tempo - Task Manager',
         short_name: 'Tempo',
         description:
-          'Local-first PWA for managing periodic and recurring routines with calendar view and Google Drive sync.',
+          'Local-first PWA for managing dated, undated, and recurring tasks with calendar view and Google Drive sync.',
         theme_color: '#000000',
         background_color: '#000000',
         display: 'standalone',

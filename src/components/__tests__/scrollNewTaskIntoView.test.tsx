@@ -370,7 +370,7 @@ describe('App scroll new task into view integration', () => {
   });
 
   function setTitleInput(container: HTMLElement, value: string) {
-    const titleInput = container.querySelector<HTMLTextAreaElement>('#routine_title');
+    const titleInput = container.querySelector<HTMLTextAreaElement>('#task_title');
     expect(titleInput).toBeTruthy();
     act(() => {
       const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
@@ -425,7 +425,7 @@ describe('App scroll new task into view integration', () => {
     setTitleInput(view.container, 'Evening stretch');
 
     await act(async () => {
-      view.container.querySelector<HTMLButtonElement>('button[aria-label="Create routine"]')!.click();
+      view.container.querySelector<HTMLButtonElement>('button[aria-label="Create task"]')!.click();
     });
 
     expect(view.container.querySelector('[data-task-id="new-task-1"]')).toBeTruthy();
@@ -452,7 +452,7 @@ describe('App scroll new task into view integration', () => {
     setTitleInput(view.container, 'Top task');
 
     await act(async () => {
-      view.container.querySelector<HTMLButtonElement>('button[aria-label="Create routine"]')!.click();
+      view.container.querySelector<HTMLButtonElement>('button[aria-label="Create task"]')!.click();
     });
 
     expect(view.container.querySelector('[data-task-id="new-task-1"]')).toBeTruthy();
@@ -482,7 +482,7 @@ describe('App scroll new task into view integration', () => {
     setTitleInput(view.container, 'Morning walk updated');
 
     await act(async () => {
-      view.container.querySelector<HTMLButtonElement>('button[aria-label="Save routine"]')!.click();
+      view.container.querySelector<HTMLButtonElement>('button[aria-label="Save task"]')!.click();
     });
 
     expect(scrollToSpy).not.toHaveBeenCalled();
@@ -517,7 +517,7 @@ describe('App scroll new task into view integration', () => {
     });
 
     await act(async () => {
-      view.container.querySelector<HTMLButtonElement>('button[aria-label="Create routine"]')!.click();
+      view.container.querySelector<HTMLButtonElement>('button[aria-label="Create task"]')!.click();
     });
 
     expect(view.container.querySelector('[data-task-id="new-task-1"]')).toBeNull();
@@ -571,7 +571,7 @@ describe('App scroll new task into view integration', () => {
     });
 
     await act(async () => {
-      view.container.querySelector<HTMLButtonElement>('button[aria-label="Create routine"]')!.click();
+      view.container.querySelector<HTMLButtonElement>('button[aria-label="Create task"]')!.click();
     });
 
     expect(view.container.querySelector('[data-task-id="new-task-1"]')).toBeTruthy();

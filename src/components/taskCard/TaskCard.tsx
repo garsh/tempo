@@ -444,7 +444,7 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
           <SwipeActionButton
             icon={<Calendar className="w-4 h-4" />}
             label="Log Date"
-            explanation="Log Date: Record a completion date for this routine"
+            explanation="Log Date: Record a completion date for this task"
             colorClasses="bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white"
             onClick={(anchorEl) => {
               const rect = anchorEl?.getBoundingClientRect();
@@ -479,8 +479,8 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
             label={isSnoozed ? 'Snoozed' : 'Snooze'}
             explanation={
               isSnoozed
-                ? 'Snooze: Change snooze date or unsnooze this routine'
-                : 'Snooze: Pause this routine until a later date'
+                ? 'Snooze: Change snooze date or unsnooze this task'
+                : 'Snooze: Pause this task until a later date'
             }
             colorClasses="bg-indigo-500 hover:bg-indigo-600 active:bg-indigo-700 text-white"
             onClick={(anchorEl) => {
@@ -497,8 +497,8 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
               label={isSnoozed ? 'Snoozed' : 'Snooze'}
               explanation={
                 isSnoozed
-                  ? 'Snooze: Change snooze date or unsnooze this routine'
-                  : 'Snooze: Defer this routine until a later date'
+                  ? 'Snooze: Change snooze date or unsnooze this task'
+                  : 'Snooze: Defer this task until a later date'
               }
               colorClasses="bg-indigo-500 hover:bg-indigo-600 active:bg-indigo-700 text-white"
               onClick={(anchorEl) => {
@@ -515,9 +515,9 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
                 canSkip
                   ? "Skip Occurrence: Skip today's repeat and move to next occurrence"
                   : windowPeriodic
-                    ? 'Skip Occurrence: Not used for approximate window routines'
+                    ? 'Skip Occurrence: Not used for approximate window tasks'
                     : fixedSnoozed
-                      ? 'Skip Occurrence: Routine is snoozed'
+                      ? 'Skip Occurrence: Task is snoozed'
                       : fixedRecurring && completed
                         ? 'Skip Occurrence: Already completed for this date'
                         : 'Skip Occurrence: Not available for ended series'

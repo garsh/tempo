@@ -200,7 +200,7 @@ describe('QuickAddSheet recurrence UI (fixed & approximate setup)', () => {
       />
     );
 
-    const titleInput = view.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Routine title"]');
+    const titleInput = view.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Task name"]');
     act(() => {
       const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')?.set;
       setter?.call(titleInput, 'Gym workout');
@@ -236,7 +236,7 @@ describe('QuickAddSheet recurrence UI (fixed & approximate setup)', () => {
       endCountInput!.dispatchEvent(new Event('change', { bubbles: true }));
     });
 
-    const createBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Create routine"]');
+    const createBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Create task"]');
     await act(async () => {
       createBtn!.click();
     });
@@ -268,7 +268,7 @@ describe('QuickAddSheet recurrence UI (fixed & approximate setup)', () => {
       />
     );
 
-    const titleInput = view.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Routine title"]');
+    const titleInput = view.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Task name"]');
     act(() => {
       const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')?.set;
       setter?.call(titleInput, 'Mow lawn');
@@ -307,7 +307,7 @@ describe('QuickAddSheet recurrence UI (fixed & approximate setup)', () => {
       endDateInput.dispatchEvent(new Event('change', { bubbles: true }));
     });
 
-    const createBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Create routine"]')!;
+    const createBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Create task"]')!;
     await act(async () => {
       createBtn.click();
     });
@@ -335,7 +335,7 @@ describe('QuickAddSheet recurrence UI (fixed & approximate setup)', () => {
       <QuickAddSheet isOpen={true} onSave={onSave} onClose={vi.fn()} defaultDueAt={null} />
     );
 
-    const titleInput = view.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Routine title"]');
+    const titleInput = view.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Task name"]');
     act(() => {
       const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')?.set;
       setter?.call(titleInput, 'Replace filter');
@@ -382,7 +382,7 @@ describe('QuickAddSheet recurrence UI (fixed & approximate setup)', () => {
     expect(view.container.querySelector('button[aria-label="Starts"]')?.textContent).toContain('Jun 15');
 
     openRepeatChoice(view.container, 'On fixed interval');
-    const createBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Create routine"]')!;
+    const createBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Create task"]')!;
     await act(async () => {
       createBtn.click();
     });
@@ -401,7 +401,7 @@ describe('QuickAddSheet recurrence UI (fixed & approximate setup)', () => {
       <QuickAddSheet isOpen={true} onSave={onSave} onClose={vi.fn()} defaultDueAt={null} />
     );
 
-    const titleInput = view.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Routine title"]');
+    const titleInput = view.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Task name"]');
     act(() => {
       const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')?.set;
       setter?.call(titleInput, 'Replace filter');
@@ -423,7 +423,7 @@ describe('QuickAddSheet recurrence UI (fixed & approximate setup)', () => {
     const startsBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Starts"]')!;
     expect(startsBtn.textContent).toContain('Starts Jun 15');
 
-    const createBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Create routine"]')!;
+    const createBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Create task"]')!;
     await act(async () => {
       createBtn.click();
     });
@@ -443,7 +443,7 @@ describe('QuickAddSheet recurrence UI (fixed & approximate setup)', () => {
       <QuickAddSheet isOpen={true} onSave={onSave} onClose={vi.fn()} defaultDueAt="2026-06-20" />
     );
 
-    const titleInput = view.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Routine title"]');
+    const titleInput = view.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Task name"]');
     act(() => {
       const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')?.set;
       setter?.call(titleInput, 'Check salt');
@@ -454,7 +454,7 @@ describe('QuickAddSheet recurrence UI (fixed & approximate setup)', () => {
     const startsBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Starts"]')!;
     expect(startsBtn.textContent).toContain('Starts Jun 20');
 
-    const createBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Create routine"]')!;
+    const createBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Create task"]')!;
     await act(async () => {
       createBtn.click();
     });
@@ -474,7 +474,7 @@ describe('QuickAddSheet recurrence UI (fixed & approximate setup)', () => {
       <QuickAddSheet isOpen={true} onSave={onSave} onClose={vi.fn()} defaultDueAt={null} />
     );
 
-    const titleInput = view.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Routine title"]');
+    const titleInput = view.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Task name"]');
     act(() => {
       const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')?.set;
       setter?.call(titleInput, 'Descale brewer');
@@ -499,7 +499,7 @@ describe('QuickAddSheet recurrence UI (fixed & approximate setup)', () => {
     openRepeatChoice(view.container, 'Approximately');
     expect(view.container.querySelector('button[aria-label="Starts"]')?.textContent).toContain('Starts Jun 25');
 
-    const createBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Create routine"]')!;
+    const createBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Create task"]')!;
     await act(async () => {
       createBtn.click();
     });
@@ -521,7 +521,7 @@ describe('QuickAddSheet recurrence UI (fixed & approximate setup)', () => {
       />
     );
 
-    const titleInput = view.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Routine title"]')!;
+    const titleInput = view.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Task name"]')!;
     const notesInput = view.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Description"]')!;
     act(() => {
       const setTA = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')?.set;
@@ -578,7 +578,7 @@ describe('QuickAddSheet recurrence UI (fixed & approximate setup)', () => {
       />
     );
 
-    const titleInput = view.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Routine title"]')!;
+    const titleInput = view.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Task name"]')!;
     const minInput = view.container.querySelector<HTMLInputElement>('#repeat-min-input')!;
     const logInputBefore = view.container.querySelector<HTMLInputElement>('input[aria-label="Log past completion date"]')!;
     expect(logInputBefore.max).toBe('2026-11-23');

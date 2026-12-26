@@ -17,7 +17,7 @@ function QuickAddSubmitButton({
   return (
     <button
       type="button"
-      aria-label={isEditMode ? 'Save routine' : 'Create routine'}
+      aria-label={isEditMode ? 'Save task' : 'Create task'}
       disabled={!canSubmit || isSubmitting}
       onClick={onSubmit}
       className={`${variant === 'sheet' ? 'shrink-0 ' : ''}inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl ${
@@ -51,7 +51,7 @@ function QuickAddIconDeleteButton({
     <button
       type="button"
       onClick={onDelete}
-      aria-label="Delete routine"
+      aria-label="Delete task"
       className={`${sizeClass} flex items-center justify-center rounded-lg text-overdue hover:bg-red-500/10 transition-colors cursor-pointer`}
     >
       <Trash2 className="w-4 h-4" />
@@ -141,8 +141,8 @@ export function QuickAddFrame({
   repeatPanel: ReactNode;
   choiceMenus: ReactNode;
 }) {
-  const heading = isEditMode ? 'Edit Routine' : 'New Routine';
-  const dialogLabel = isEditMode ? 'Edit routine' : 'Add routine';
+  const heading = isEditMode ? 'Edit Task' : 'New Task';
+  const dialogLabel = isEditMode ? 'Edit task' : 'Add task';
 
   if (presentation === 'drawer') {
     return (
