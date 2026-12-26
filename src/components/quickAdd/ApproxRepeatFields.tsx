@@ -3,12 +3,14 @@ import { Trash2 } from 'lucide-react';
 import {
   completionTimestampForDate,
   formatDate,
-  parseDate,
+  formatLocaleDate,
+  localDaysBetween,
   startOfDay,
 } from '../../domain/dateUtils';
 import type { IntervalUnit, RecurrenceType } from '../../types/task';
 import { openNativeDateInput } from '../ui/openNativeDateInput';
 import type { EndRepeatState } from './FixedRepeatFields';
+import { RepeatEndFields } from './RepeatEndFields';
 
 export interface ApproxRepeatState {
   intervalValue: number;
@@ -165,50 +167,14 @@ export function WindowEndAndHistoryFields({
   if (count >= 2 && recurrenceType === 'after_completion') {
     const firstDay = startOfDay(new Date(sortedDesc[count - 1]));
     const lastDay = startOfDay(new Date(sortedDesc[0]));
-    const span = Math.max(0, Math.round((lastDay.getTime() - firstDay.getTime()) / 86400000));
+    const span = Math.max(0, localDaysBetween(firstDay, lastDay));
     const avg = Math.round(span / (count - 1));
     avgText = ` · Avg every ${avg}d`;
   }
 
   return (
     <>
-      {/* Ends (Never or On specific date) */}
-      <div className="pt-2 border-t border-line/80">
-        <label
-          htmlFor="end-mode-select"
-          className="block text-base sm:text-[17px] font-bold text-ink mb-1"
-        >
-          Ends
-        </label>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-center">
-          <select
-            id="end-mode-select"
-            value={end.endMode === 'on_date' ? 'on_date' : 'never'}
-            onChange={(e) => {
-              const mode = e.target.value as 'never' | 'on_date';
-              end.setEndMode(mode);
-              if (mode === 'never') {
-                end.setEndOnDate('');
-              }
-            }}
-            className="w-full h-11 sm:h-12 px-3.5 bg-elevated border border-line rounded-xl text-ink text-base sm:text-[17px] font-semibold outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors cursor-pointer"
-          >
-            <option value="never">Never (repeats indefinitely)</option>
-            <option value="on_date">On specific date</option>
-          </select>
-
-          {end.endMode === 'on_date' && (
-            <input
-              id="end-on-date-input"
-              type="date"
-              aria-label="End date"
-              value={end.endOnDate}
-              onChange={(e) => end.setEndOnDate(e.target.value)}
-              className="w-full h-11 sm:h-12 px-3.5 bg-elevated border border-line rounded-xl text-ink text-base sm:text-[17px] font-semibold outline-none focus:border-accent focus:ring-1 focus:ring-accent"
-            />
-          )}
-        </div>
-      </div>
+      <RepeatEndFields end={end} allowAfterCount={false} />
 
       {/* Completion History Panel (when editing) */}
       {initialTaskId && (
@@ -261,7 +227,7 @@ export function WindowEndAndHistoryFields({
                 const label =
                   dStr === todayStr
                     ? 'Today'
-                    : parseDate(dStr).toLocaleDateString(undefined, {
+                    : formatLocaleDate(dStr, {
                         month: 'short',
                         day: 'numeric',
                         year: 'numeric',

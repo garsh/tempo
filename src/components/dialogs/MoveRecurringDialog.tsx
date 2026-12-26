@@ -3,7 +3,7 @@ import { useLatest } from '../../hooks/useLatest';
 import { useTodayKey } from '../../hooks/useTodayKey';
 import { ArrowRight, Calendar, CalendarClock, RefreshCw, X } from 'lucide-react';
 import type { Task } from '../../types/task';
-import { addDays, formatDate, parseDate, startOfDay } from '../../domain/dateUtils';
+import { addDays, formatDate, formatLocaleDate, parseDate, startOfDay } from '../../domain/dateUtils';
 import { isFixedRecurring } from '../../domain/taskPredicates';
 import {
   analyzeRecurringDateMove,
@@ -25,7 +25,7 @@ interface MoveRecurringDialogProps {
 }
 
 function formatShortDate(dateStr: string, includeYear: boolean): string {
-  return parseDate(dateStr).toLocaleDateString(undefined, {
+  return formatLocaleDate(dateStr, {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
@@ -436,5 +436,3 @@ export function MoveRecurringDialog({
     </ModalDialog>
   );
 }
-
-export default MoveRecurringDialog;

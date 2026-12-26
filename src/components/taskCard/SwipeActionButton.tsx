@@ -269,5 +269,3 @@ export const SwipeActionButton: React.FC<SwipeActionButtonProps> = ({
     </div>
   );
 };
-
-export default SwipeActionButton;

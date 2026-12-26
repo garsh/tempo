@@ -44,7 +44,7 @@ interface MoveRecurringResult {
 
 /**
  * Move only a single occurrence of a fixed-interval recurring task from `fromDate` to `toDate`
- * while preserving the rest of the series (Decision A2 + Decision D1).
+ * while preserving the rest of the series.
  */
 export async function moveRecurringOccurrenceOnly(params: {
   id: string;
@@ -292,7 +292,7 @@ export async function moveRecurringOccurrenceOnly(params: {
 
 /**
  * Move the recurring task's schedule forward/backward to `toDate` while preserving all historical
- * occurrences on their original dates via `scheduleHistory` (Decision B3-Single-Task + Decision C1).
+ * occurrences on their original dates via `scheduleHistory`.
  */
 export async function moveRecurringSeries(params: {
   id: string;

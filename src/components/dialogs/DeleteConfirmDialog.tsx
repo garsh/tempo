@@ -170,5 +170,3 @@ export const DeleteConfirmDialog: FC<DeleteConfirmDialogProps> = ({
     </ModalDialog>
   );
 };
-
-export default DeleteConfirmDialog;

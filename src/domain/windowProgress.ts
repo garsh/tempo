@@ -185,8 +185,8 @@ function applyWindowSnooze(
 }
 
 /**
- * Compute continuous progress, Soon-list visibility, sort score, and radial ring fill
- * for an approximate min–max periodic task or annual time-of-year window task.
+ * Compute continuous progress, Custom-view visibility, sort score, and radial ring fill
+ * for an approximate min–max periodic task or an annual window task.
  * Returns null for non-window tasks.
  */
 export function getWindowProgress(

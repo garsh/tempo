@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useLatest } from '../hooks/useLatest';
-import { ArrowLeft, BellOff, Moon } from 'lucide-react';
+import { BellOff, Moon } from 'lucide-react';
+import { ViewPageHeader } from './shell/ViewPageHeader';
 import type { Task } from '../types/task';
 import { parseDate } from '../domain/dateUtils';
 import {
@@ -220,32 +221,20 @@ export function RecurringTasksView({
 
   return (
     <>
-      <header className="shrink-0 flex items-center justify-between gap-2 h-14 sm:h-16 compact-landscape:h-12 desktop:h-14 px-2.5 sm:px-5 bg-canvas desktop:bg-surface border-b border-line text-ink z-20">
-        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-          {headerLeft ??
-            (!embedded && onClose ? (
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Back"
-                title="Back"
-                className="shrink-0 w-9 h-9 sm:w-10 sm:h-10 compact-landscape:w-8 compact-landscape:h-8 flex items-center justify-center rounded-lg text-secondary hover:text-ink hover:bg-sidebar transition-colors cursor-pointer"
-              >
-                <ArrowLeft className="w-5 h-5" strokeWidth={2} />
-              </button>
-            ) : null)}
-          <h1 className="text-[20px] sm:text-[22px] compact-landscape:text-[18px] desktop:text-[18px] font-bold tracking-tight text-ink truncate">
-            Recurring
-          </h1>
-        </div>
-
-        {(headerRight || (!compactHeader && entries.length > 0)) && (
-          <div className="shrink-0 flex items-center gap-1 sm:gap-2 min-w-0">
-            {!compactHeader && entries.length > 0 && renderFilterPills()}
-            {headerRight}
-          </div>
-        )}
-      </header>
+      <ViewPageHeader
+        title="Recurring"
+        headerLeft={headerLeft}
+        embedded={embedded}
+        onClose={onClose}
+        trailing={
+          headerRight || (!compactHeader && entries.length > 0) ? (
+            <>
+              {!compactHeader && entries.length > 0 && renderFilterPills()}
+              {headerRight}
+            </>
+          ) : null
+        }
+      />
 
       {compactHeader && entries.length > 0 && (
         <div className="shrink-0 px-2.5 sm:px-5 py-1.5 bg-canvas border-b border-line">

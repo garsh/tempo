@@ -7,7 +7,7 @@ export function isRecurring(task: Pick<Task, 'recurrence'>): boolean {
 
 /**
  * Annual calendar-window routine. It stays off the calendar grid.
- * Tasks lists it under Recurring while the window is open; Recurring lists it with the other routines.
+ * Custom lists it under Recurring while the window is open; Recurring lists it with the other routines.
  * Matches `type === 'annual_window'` with at least one configured annual window.
  */
 export function isAnnualWindow(task: Pick<Task, 'recurrence'>): boolean {
@@ -22,7 +22,7 @@ export function isAnnualWindow(task: Pick<Task, 'recurrence'>): boolean {
 
 /**
  * Approximate periodic routine. It stays off the calendar grid.
- * Tasks lists it under Recurring while the window is open; Recurring lists it with the other routines.
+ * Custom lists it under Recurring while the window is open; Recurring lists it with the other routines.
  * Matches `type === 'after_completion'` (legacy rules normalized to a tight [N, N] window),
  * `type === 'annual_window'`, or any rule with `maxIntervalValue >= intervalValue`.
  */

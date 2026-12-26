@@ -7,6 +7,7 @@ import {
   addInterval,
   completionTimestampForDate,
   formatDate,
+  formatLocaleDate,
   getDueDatePart,
   parseDate,
 } from '../../domain/dateUtils';
@@ -55,8 +56,7 @@ interface UseQuickAddFormParams {
 }
 
 function formatShortDate(dStr: string): string {
-  const [y, m, d] = dStr.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return formatLocaleDate(dStr, { month: 'short', day: 'numeric' });
 }
 
 export function useQuickAddForm({
@@ -332,10 +332,9 @@ export function useQuickAddForm({
   const formatStartChip = (dStr: string) => {
     if (dStr === todayStr) return 'Today';
     if (dStr === tomorrowStr) return 'Tomorrow';
-    const [y, m, d] = dStr.split('-').map(Number);
     const opts: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' };
-    if (y !== Number(todayStr.slice(0, 4))) opts.year = 'numeric';
-    return new Date(y, m - 1, d).toLocaleDateString(undefined, opts);
+    if (Number(dStr.slice(0, 4)) !== Number(todayStr.slice(0, 4))) opts.year = 'numeric';
+    return formatLocaleDate(dStr, opts);
   };
 
   const datePart = dueAt ? dueAt.slice(0, 10) : '';

@@ -84,7 +84,8 @@ interface OverflowMenuProps {
 
 /**
  * Three-dot "⋮" menu: rounded card anchored to the button.
- * Current-view display toggles (Tasks / Calendar) and Undo.
+ * Custom shows Calendar, Recurring, Soon, Overdue, and Completed.
+ * Calendar shows Completed and Overdue. Both include Undo.
  */
 export function OverflowMenu(props: OverflowMenuProps) {
   const { open, anchor, onClose } = props;

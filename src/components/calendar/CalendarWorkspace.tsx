@@ -4,7 +4,7 @@ import { shiftMonth } from '../../domain/calendar';
 import { type CalendarMonthHandle, CalendarMonthView } from './CalendarMonthView';
 import { type CalendarSwipeEvent, calendarHeaderTitle, shiftWeek } from './calendarNav';
 import type { ActiveMainView } from './calendarStorage';
-import { addDays, formatDate } from '../../domain/dateUtils';
+import { addDays, formatDate, formatLocaleDate } from '../../domain/dateUtils';
 import type { LayoutMode } from '../../hooks/useLayoutMode';
 import type { Task } from '../../types/task';
 import { RecurringTasksSection } from '../RecurringTasksSection';
@@ -116,27 +116,23 @@ export function CalendarWorkspace({
     monthTitleRef.current?.applySwipe(event);
   }, []);
 
+  const tomorrowKey = formatDate(addDays(todayDate, 1));
+  const yesterdayKey = formatDate(addDays(todayDate, -1));
+  const weekdayLabel = (dateStr: string) =>
+    formatLocaleDate(dateStr, { weekday: 'short', month: 'short', day: 'numeric' });
+
   const formatCalendarDayHeading = (dateStr: string): string => {
     if (dateStr === todayKey) return 'Today';
-    if (dateStr === formatDate(addDays(todayDate, 1))) return 'Tomorrow';
-    if (dateStr === formatDate(addDays(todayDate, -1))) return 'Yesterday';
-    const [y, m, d] = dateStr.split('-').map(Number);
-    return new Date(y, m - 1, d).toLocaleDateString(undefined, {
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric',
-    });
+    if (dateStr === tomorrowKey) return 'Tomorrow';
+    if (dateStr === yesterdayKey) return 'Yesterday';
+    return weekdayLabel(dateStr);
   };
 
   const formatSelectedDaySubtitle = (dateStr: string): string | null => {
-    const [y, m, d] = dateStr.split('-').map(Number);
-    const formatted = new Date(y, m - 1, d).toLocaleDateString(undefined, {
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric',
-    });
+    const formatted = weekdayLabel(dateStr);
     if (formatted === formatCalendarDayHeading(dateStr)) {
-      return y !== todayDate.getFullYear() ? String(y) : null;
+      const year = Number(dateStr.slice(0, 4));
+      return year !== todayDate.getFullYear() ? String(year) : null;
     }
     return formatted;
   };

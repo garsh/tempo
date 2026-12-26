@@ -149,5 +149,3 @@ export const SkipOccurrenceDialog: FC<SkipOccurrenceDialogProps> = ({
     </ModalDialog>
   );
 };
-
-export default SkipOccurrenceDialog;

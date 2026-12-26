@@ -26,7 +26,7 @@ import {
 /**
  * Complete a task.
  * - Window periodic: logs completion in completionHistory while keeping dueAt and completedAt null.
- * - Fixed recurring: marks occurrence date completed in completionHistory; resets subtasks.
+ * - Fixed recurring: marks the occurrence date completed in completionHistory and clears stored legacy subtask checks.
  * - One-off: sets completedAt; if undated, sets dueAt to the completion date so it converts into a completed calendar task.
  */
 export async function completeTask(id: string, dateStr?: string): Promise<Task | null> {

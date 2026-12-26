@@ -1,5 +1,5 @@
 import { shiftMonth, startOfWeek, type CalendarDayCell } from '../../domain/calendar';
-import { addDays, formatDate } from '../../domain/dateUtils';
+import { addDays, formatDate, parseDate } from '../../domain/dateUtils';
 import type { NewTaskDefaultDate } from '../../prefs/prefs';
 import type { ActiveMainView } from './calendarStorage';
 
@@ -31,8 +31,8 @@ export function jumpToToday(now: Date = new Date()): JumpToTodayResult {
 }
 
 /**
- * Build the dueAt for a task created from the calendar FAB.
- * Date-only (YYYY-MM-DD); keeps an existing time if the chip was edited to one.
+ * Due date for a task created from the calendar.
+ * Always `YYYY-MM-DD`, or today when no day is selected.
  */
 export function dueAtForSelectedDay(
   selectedDateStr: string | null | undefined,
@@ -155,8 +155,7 @@ export function buildWeekCells(
   weekStart: number = 0,
   todayStr?: string
 ): CalendarDayCell[] {
-  const [y, m, d] = centerDateStr.split('-').map(Number);
-  const monday = startOfWeek(new Date(y, m - 1, d), weekStart);
+  const monday = startOfWeek(parseDate(centerDateStr), weekStart);
   const currentTodayStr = todayStr ?? formatDate(new Date());
 
   const cells: CalendarDayCell[] = [];

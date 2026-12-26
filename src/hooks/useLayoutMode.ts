@@ -113,7 +113,7 @@ function sameLayoutMode(a: LayoutMode, b: LayoutMode): boolean {
 /**
  * Tracks Tempo's responsive layout tier across Mobile Portrait, Compact Mobile Landscape,
  * Medium Split (tablets / narrow windows), Desktop (1024–1279px), Wide Desktop (1280px+),
- * and Three-Pane Tasks dashboard (1440px+).
+ * and the three-pane Custom dashboard (1440px+).
  */
 export function useLayoutMode(): LayoutMode {
   const [mode, setMode] = useState<LayoutMode>(readMatchMediaSnapshot);

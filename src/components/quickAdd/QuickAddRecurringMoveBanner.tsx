@@ -1,4 +1,4 @@
-import { parseDate } from '../../domain/dateUtils';
+import { formatLocaleDate } from '../../domain/dateUtils';
 import type { RecurringMoveScope } from '../../domain/moveRecurring';
 
 interface RecurringMoveBannerAnalysis {
@@ -26,7 +26,7 @@ export function QuickAddRecurringMoveBanner({
 }) {
   const includeYear = initialFromDate.slice(0, 4) !== targetDatePart.slice(0, 4);
   const formatMoveDate = (dateStr: string) =>
-    parseDate(dateStr).toLocaleDateString(undefined, {
+    formatLocaleDate(dateStr, {
       weekday: 'short',
       month: 'short',
       day: 'numeric',

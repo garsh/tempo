@@ -1,4 +1,4 @@
-import { formatDate } from '../../domain/dateUtils';
+import { formatDate, parseDate } from '../../domain/dateUtils';
 import {
   readLocalStorage,
   writeLocalStorage,
@@ -60,10 +60,7 @@ export const CALENDAR_SELECTED_TODAY_SENTINEL = 'today';
 
 function isValidIsoDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const [y, m, d] = value.split('-').map(Number);
-  if (y < 100) return false;
-  const dt = new Date(y, m - 1, d);
-  return !Number.isNaN(dt.getTime()) && formatDate(dt) === value;
+  return formatDate(parseDate(value)) === value;
 }
 
 export function readStoredCalendarSelectedDate(

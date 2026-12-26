@@ -65,7 +65,7 @@ function resolveFirstOpenDate(
 }
 
 interface SaveTaskOptions {
-  /** Where to place a newly created task or a task moved into a different date/list when `task.sortOrder` is not explicitly provided. Defaults to `'bottom'`. */
+  /** Where to place a newly created task, or one moved to a different Soon, Someday, or calendar day, when `task.sortOrder` is not set. Defaults to `'bottom'`. */
   newTaskPosition?: NewTaskPosition;
 }
 

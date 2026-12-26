@@ -31,6 +31,11 @@ export function parseDate(dateStr: string): Date {
   return new Date(year, month - 1, day);
 }
 
+/** Format a `YYYY-MM-DD` calendar date in the user's locale. */
+export function formatLocaleDate(dateStr: string, options: Intl.DateTimeFormatOptions): string {
+  return parseDate(dateStr).toLocaleDateString(undefined, options);
+}
+
 export function getDueDatePart(dueAt: string): string {
   const tIdx = dueAt.indexOf('T');
   return tIdx === -1 ? dueAt : dueAt.slice(0, tIdx);

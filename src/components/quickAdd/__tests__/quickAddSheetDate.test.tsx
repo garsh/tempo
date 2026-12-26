@@ -197,14 +197,16 @@ describe('QuickAddSheet date menu', () => {
 
     const dateInput = view.container.querySelector<HTMLInputElement>('input[aria-label="Select"]');
     expect(dateInput?.type).toBe('date');
+    // A new task already defaults to today, and React skips onChange when the value does not change.
+    const picked = formatDate(addDays(new Date(), 40));
     act(() => {
       const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
-      setter?.call(dateInput, '2026-12-25');
+      setter?.call(dateInput, picked);
       dateInput!.dispatchEvent(new Event('input', { bubbles: true }));
     });
 
     expect(view.container.querySelector('#date-choice-menu')).toBeNull();
-    const expected = new Date(2026, 11, 25).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    const expected = parseDate(picked).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
     expect(dateButton(view.container).textContent?.trim()).toBe(expected);
 
     view.unmount();

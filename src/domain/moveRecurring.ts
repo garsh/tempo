@@ -7,7 +7,7 @@ import type {
 } from '../types/task';
 import { WEEKDAY_LABELS } from '../types/task';
 import { annualWindowsEqual } from './annualWindow';
-import { addDays, formatDate, parseDate, startOfDay } from './dateUtils';
+import { addDays, formatDate, formatLocaleDate, localDaysBetween, parseDate, startOfDay } from './dateUtils';
 import {
   findRescheduledOrigin,
   getRecurrenceAnchor,
@@ -122,7 +122,7 @@ export function buildSeriesMoveRule(
 
   let endDateExtendedTo: string | null = null;
   if (nextRule.endOnDate && toDate > nextRule.endOnDate) {
-    const deltaDays = Math.round((toDateObj.getTime() - fromDateObj.getTime()) / 86400000);
+    const deltaDays = localDaysBetween(fromDateObj, toDateObj);
     const shifted = deltaDays > 0 ? formatDate(addDays(parseDate(nextRule.endOnDate), deltaDays)) : toDate;
     const extended = shifted >= toDate ? shifted : toDate;
     nextRule.endOnDate = extended;
@@ -194,7 +194,7 @@ function formatSchedulePreview(rule: RecurrenceRule, anchorDateStr: string): str
   }
 
   if (rule.intervalUnit === 'years') {
-    const monthDayStr = anchor.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    const monthDayStr = formatLocaleDate(anchorDateStr, { month: 'short', day: 'numeric' });
     const base = value === 1 ? `Yearly on ${monthDayStr}` : `Every ${value} years on ${monthDayStr}`;
     return appendEndSuffix(base, rule);
   }

@@ -149,5 +149,3 @@ export function ChangeDatePicker({
     />
   );
 }
-
-export default ChangeDatePicker;
