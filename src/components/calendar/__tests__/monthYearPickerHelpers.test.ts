@@ -6,7 +6,7 @@ import {
   buildPickerYears,
   pickerDefaultScrollYear,
   shortMonthNames,
-} from '../MonthYearPickerDialog';
+} from '../monthYearPickerHelpers';
 
 describe('month/year picker helpers', () => {
   it('shortMonthNames returns 12 localized month names', () => {

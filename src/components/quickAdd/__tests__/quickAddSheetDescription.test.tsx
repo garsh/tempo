@@ -6,7 +6,7 @@ import { QuickAddSheet } from '../QuickAddSheet';
 import {
   LONG_DESCRIPTION_MIN_LENGTH,
   descriptionExpandsDialog,
-} from '../QuickAddSheet';
+} from '../quickAddDescription';
 import type { Task } from '../../../types/task';
 
 function mount(ui: ReactElement) {
@@ -236,5 +236,39 @@ describe('QuickAddSheet description auto-expand', () => {
     expect(submitButtons[0]?.textContent?.trim()).toBe('Save');
 
     view.unmount();
+  });
+
+  it('shows clickable external link chips when title or notes contain URLs', () => {
+    const emptyView = mount(
+      <QuickAddSheet
+        isOpen={true}
+        onSave={vi.fn()}
+        onClose={vi.fn()}
+        initialTask={taskWithNotes('No links here')}
+      />
+    );
+    expect(emptyView.container.querySelector('[data-testid="quick-add-links"]')).toBeNull();
+    emptyView.unmount();
+
+    const task: Task = {
+      id: 't2',
+      title: 'Read https://tempo.bot.nu',
+      notes: 'Also check https://example.com/docs and https://tempo.bot.nu/',
+      completionHistory: [],
+      createdAt: 1,
+      updatedAt: 1,
+    };
+    const linkView = mount(
+      <QuickAddSheet isOpen={true} onSave={vi.fn()} onClose={vi.fn()} initialTask={task} />
+    );
+    const links = linkView.container.querySelectorAll<HTMLAnchorElement>(
+      '[data-testid="quick-add-links"] a'
+    );
+    expect(links).toHaveLength(2);
+    expect(links[0].getAttribute('href')).toBe('https://tempo.bot.nu/');
+    expect(links[0].getAttribute('target')).toBe('_blank');
+    expect(links[0].getAttribute('rel')).toBe('noopener noreferrer');
+    expect(links[1].getAttribute('href')).toBe('https://example.com/docs');
+    linkView.unmount();
   });
 });

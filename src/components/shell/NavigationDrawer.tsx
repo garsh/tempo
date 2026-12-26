@@ -1,10 +1,11 @@
 import { useRef, type RefObject } from 'react';
 import { Menu, X } from 'lucide-react';
 import { ModalDialog } from '../ui/ModalDialog';
-import { syncAttentionDotClass, TempoBrandIcon, type NavSyncAttention } from './navShared';
+import { syncAttentionDotClass, type NavSyncAttention } from './navAttention';
 import {
   SharedFooterUtilityItems,
   SharedMainNavItems,
+  TempoBrandIcon,
   type NavShellProps,
 } from './navShared';
 

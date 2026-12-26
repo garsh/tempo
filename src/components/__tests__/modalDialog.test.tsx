@@ -187,10 +187,9 @@ describe('ModalDialog', () => {
     vi.spyOn(HTMLDialogElement.prototype, 'close').mockImplementation(function (
       this: HTMLDialogElement,
     ) {
-      const dialog = this;
-      dialog.open = false;
+      this.open = false;
       queueMicrotask(() => {
-        dialog.dispatchEvent(new Event('close'));
+        this.dispatchEvent(new Event('close'));
       });
     });
 

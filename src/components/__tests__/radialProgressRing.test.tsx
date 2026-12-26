@@ -3,7 +3,7 @@ import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RadialProgressRing, RadialProgressRingWithTooltip } from '../RadialProgressRing';
-import { ringColorForProgress } from '../RadialProgressRing';
+import { ringColorForProgress } from '../radialProgressColor';
 import { getWindowProgress } from '../../domain/windowProgress';
 import type { Task } from '../../types/task';
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

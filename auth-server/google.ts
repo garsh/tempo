@@ -8,13 +8,13 @@ export interface GoogleOAuthConfig {
   clientSecret: string;
 }
 
-export interface GoogleTokenResult {
+interface GoogleTokenResult {
   accessToken: string;
   expiresIn: number;
   refreshToken?: string;
 }
 
-export type ProxyErrorCode =
+type ProxyErrorCode =
   | 'interaction_required'
   | 'invalid_request'
   | 'upstream_unavailable';

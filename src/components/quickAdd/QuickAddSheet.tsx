@@ -1,12 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BellOff,
   Calendar,
   Clock,
+  ExternalLink,
   Moon,
   RefreshCw,
 } from 'lucide-react';
 import { formatShortSnoozeDate, parseDate } from '../../domain/dateUtils';
+import { extractLinks, formatLinkLabel } from '../../domain/linkify';
 import type { RecurringMoveScope } from '../../domain/moveRecurring';
 import { getMinimumSnoozeDate } from '../../domain/windowProgress';
 import { readKeyboardInset, subscribeKeyboardInset } from '../../hooks/useKeyboardInset';
@@ -15,22 +17,11 @@ import { DateChoiceMenu } from '../menu/DateChoiceMenu';
 import { RepeatChoiceMenu } from '../menu/RepeatChoiceMenu';
 import { SnoozeChoiceMenu } from '../menu/SnoozeChoiceMenu';
 import { DawnIcon } from '../ui/DawnIcon';
+import { descriptionExpandsDialog } from './quickAddDescription';
 import { QuickAddFrame } from './QuickAddFrame';
 import { QuickAddRecurringMoveBanner } from './QuickAddRecurringMoveBanner';
 import { RepeatPanel } from './RepeatPanel';
 import { useQuickAddForm } from './useQuickAddForm';
-
-/**
- * A description this long no longer fits comfortably in the one-line field,
- * so the create/edit dialog switches to the expanded layout.
- */
-export const LONG_DESCRIPTION_MIN_LENGTH = 100;
-
-/** True when notes contain a line break or are long enough to need the expanded dialog. */
-export function descriptionExpandsDialog(notes: string): boolean {
-  if (notes.includes('\n')) return true;
-  return notes.trim().length >= LONG_DESCRIPTION_MIN_LENGTH;
-}
 
 function ToolButton({
   label,
@@ -161,6 +152,11 @@ export function QuickAddSheet({
     const t = window.setTimeout(() => form.titleRef.current?.focus({ preventScroll: true }), 60);
     return () => window.clearTimeout(t);
   }, [isOpen, initialTask, form.titleRef]);
+
+  const detectedLinks = useMemo(
+    () => extractLinks(`${form.title}\n${form.notes}`),
+    [form.title, form.notes]
+  );
 
   if (!isOpen) return null;
 
@@ -526,6 +522,23 @@ export function QuickAddSheet({
             className="w-full bg-transparent text-ink placeholder:text-muted/70 outline-none resize-none wrap-break-word"
           />
         </div>
+        {detectedLinks.length > 0 && (
+          <div data-testid="quick-add-links" className="flex flex-wrap gap-1.5 pt-1">
+            {detectedLinks.map((href) => (
+              <a
+                key={href}
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={href}
+                className="inline-flex items-center gap-1 max-w-full px-2 py-0.5 rounded-md text-xs font-medium text-accent bg-accent-soft hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+                <span className="truncate">{formatLinkLabel(href)}</span>
+              </a>
+            ))}
+          </div>
+        )}
       </>
     );
   };

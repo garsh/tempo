@@ -1,4 +1,4 @@
-import { memo, useEffect, useId, useState } from 'react';
+import { Fragment, memo, useEffect, useId, useState } from 'react';
 import type { Task, TaskUrgency } from '../../types/task';
 import { getDueDatePart, getTaskUrgency, parseDate } from '../../domain/dateUtils';
 import {
@@ -10,6 +10,7 @@ import {
   isWindowPeriodic,
 } from '../../domain/taskPredicates';
 import { getWindowProgress } from '../../domain/windowProgress';
+import { splitTextWithLinks } from '../../domain/linkify';
 import { splitHighlightSegments } from '../../domain/searchText';
 import { useTodayKey } from '../../hooks/useTodayKey';
 import {
@@ -99,6 +100,31 @@ function renderHighlighted(text: string, tokens?: string[]) {
       </mark>
     ) : (
       seg.text
+    )
+  );
+}
+
+function renderLinkedText(text: string, tokens?: string[]) {
+  const linkSegments = splitTextWithLinks(text);
+  if (linkSegments.length === 1 && linkSegments[0].type === 'text') {
+    return renderHighlighted(text, tokens);
+  }
+  return linkSegments.map((seg, idx) =>
+    seg.type === 'link' && seg.href ? (
+      <a
+        key={idx}
+        href={seg.href}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
+        onTouchStart={(e) => e.stopPropagation()}
+        className="text-accent underline decoration-accent/50 hover:decoration-accent underline-offset-2 break-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-xs"
+      >
+        {renderHighlighted(seg.text, tokens)}
+      </a>
+    ) : (
+      <Fragment key={idx}>{renderHighlighted(seg.text, tokens)}</Fragment>
     )
   );
 }
@@ -586,7 +612,7 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
                 completed ? 'text-secondary line-through' : 'text-ink'
               }`}
             >
-              {renderHighlighted(task.title, highlightTokens)}
+              {renderLinkedText(task.title, highlightTokens)}
             </span>
           </div>
           {subtitle && (
@@ -605,7 +631,7 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
               }`}
               data-testid="task-notes-preview"
             >
-              {renderHighlighted(notesPreview, highlightTokens)}
+              {renderLinkedText(notesPreview, highlightTokens)}
             </p>
           )}
         </div>

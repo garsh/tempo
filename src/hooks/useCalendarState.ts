@@ -146,6 +146,13 @@ export function useCalendarState({ todayKey, isSplit }: UseCalendarStateParams) 
     setCollapsedGroups((prev) => ({ ...prev, [id]: !prev[id] }));
   }, []);
 
+  const readCalScrollTop = useCallback(() => calScrollRef.current?.scrollTop ?? null, []);
+  const restoreCalScrollTop = useCallback((scrollTop: number) => {
+    if (calScrollRef.current) {
+      calScrollRef.current.scrollTop = scrollTop;
+    }
+  }, []);
+
   return {
     calSelectedDate,
     setCalSelectedDate,
@@ -160,6 +167,8 @@ export function useCalendarState({ todayKey, isSplit }: UseCalendarStateParams) 
     setIsMonthYearPickerOpen,
     monthViewRef,
     calScrollRef,
+    readCalScrollTop,
+    restoreCalScrollTop,
     collapsedGroups,
     setCollapsedGroups,
     toggleGroup,

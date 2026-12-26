@@ -320,3 +320,45 @@ describe('RecurringTasksView showDetails wrapping', () => {
     viewFalse.unmount();
   });
 });
+
+describe('TaskCard clickable URLs', () => {
+  it('renders HTTP(S) URLs in title and notes as safe external links without triggering row select', () => {
+    const onSelect = vi.fn();
+    const task = makeTask('task-links', 'Check https://tempo.bot.nu/docs today', {
+      notes: 'Reference: https://example.com/guide?tab=1.',
+    });
+    const view = mount(
+      <TaskCard
+        task={task}
+        showDetails={true}
+        highlightTokens={['guide']}
+        onSelect={onSelect}
+        onComplete={vi.fn()}
+      />
+    );
+
+    const titleLink = view.container.querySelector<HTMLAnchorElement>(
+      '[data-testid="task-title"] a'
+    );
+    expect(titleLink).toBeTruthy();
+    expect(titleLink!.getAttribute('href')).toBe('https://tempo.bot.nu/docs');
+    expect(titleLink!.getAttribute('target')).toBe('_blank');
+    expect(titleLink!.getAttribute('rel')).toBe('noopener noreferrer');
+
+    const notesLink = view.container.querySelector<HTMLAnchorElement>(
+      '[data-testid="task-notes-preview"] a'
+    );
+    expect(notesLink).toBeTruthy();
+    expect(notesLink!.getAttribute('href')).toBe('https://example.com/guide?tab=1');
+    expect(notesLink!.getAttribute('target')).toBe('_blank');
+    expect(notesLink!.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(notesLink!.querySelector('mark.search-mark')?.textContent).toBe('guide');
+
+    act(() => {
+      notesLink!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    });
+    expect(onSelect).not.toHaveBeenCalled();
+
+    view.unmount();
+  });
+});

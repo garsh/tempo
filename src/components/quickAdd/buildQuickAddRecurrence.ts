@@ -1,7 +1,7 @@
 import { sanitizeAnnualWindow } from '../../domain/annualWindow';
 import type { IntervalUnit, RecurrenceRule, RecurrenceType, Weekday } from '../../types/task';
 
-export interface QuickAddRecurrenceInput {
+interface QuickAddRecurrenceInput {
   isRecurring: boolean;
   recurrenceType: RecurrenceType;
   intervalValue: number;
@@ -20,7 +20,7 @@ export interface QuickAddRecurrenceInput {
   maxInput: string;
 }
 
-export interface QuickAddRecurrenceBuild {
+interface QuickAddRecurrenceBuild {
   draftFixedRecurrence: RecurrenceRule;
   recurrence: RecurrenceRule | null;
 }

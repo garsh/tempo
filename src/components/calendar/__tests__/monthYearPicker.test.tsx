@@ -3,7 +3,7 @@ import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MonthYearPickerDialog } from '../MonthYearPickerDialog';
-import { pickerDefaultScrollYear } from '../MonthYearPickerDialog';
+import { pickerDefaultScrollYear } from '../monthYearPickerHelpers';
 import { calendarHeaderTitle } from '../calendarNav';
 function mount(ui: ReactElement) {
   const container = document.createElement('div');
