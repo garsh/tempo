@@ -601,4 +601,52 @@ describe('Tasks and Calendar visibility toggles & inline sections', () => {
     expect(findGroupHeader(view.container, 'Completed')).not.toBeNull();
     expect(view.container.textContent).toContain('Pay rent');
   });
+
+  it('keeps Today non-collapsible in pure Calendar view while preserving Custom view collapse state', async () => {
+    const todayKey = formatDate(new Date());
+    const now = Date.now();
+    mockDbState.tasks = [
+      makeTask('1', 'Overdue Task', { dueAt: '2026-01-01' }),
+      makeTask('2', 'Today Task', { dueAt: todayKey }),
+      makeTask('3', 'Completed Task', { dueAt: todayKey, completedAt: now }),
+    ];
+
+    const view = mount(<App />);
+    mounted.push(view.unmount);
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    // Collapse Today in Custom view
+    const customTodayBtn = findGroupHeader(view.container, 'Today');
+    expect(customTodayBtn).not.toBeNull();
+    act(() => customTodayBtn!.click());
+    expect(customTodayBtn!.getAttribute('aria-expanded')).toBe('false');
+    expect(view.container.textContent).not.toContain('Today Task');
+
+    // Switch to pure Calendar view: Today is non-collapsible and its tasks are visible
+    act(() => view.container.querySelector<HTMLButtonElement>('button[aria-label="Open menu"]')!.click());
+    const calNavBtn = Array.from(
+      view.container.querySelectorAll<HTMLButtonElement>('[data-testid="navigation-drawer"] button')
+    ).find((b) => b.textContent?.trim() === 'Calendar');
+    act(() => calNavBtn!.click());
+
+    expect(findGroupHeader(view.container, 'Today')).toBeNull();
+    expect(view.container.textContent).toContain('Today');
+    expect(view.container.textContent).toContain('Today Task');
+    expect(findGroupHeader(view.container, 'Overdue')).not.toBeNull();
+    expect(findGroupHeader(view.container, 'Completed')).not.toBeNull();
+
+    // Switching back to Custom view preserves Today's collapsed state
+    act(() => view.container.querySelector<HTMLButtonElement>('button[aria-label="Open menu"]')!.click());
+    const customNavBtn = Array.from(
+      view.container.querySelectorAll<HTMLButtonElement>('[data-testid="navigation-drawer"] button')
+    ).find((b) => b.textContent?.trim() === 'Custom');
+    act(() => customNavBtn!.click());
+
+    const restoredCustomTodayBtn = findGroupHeader(view.container, 'Today');
+    expect(restoredCustomTodayBtn).not.toBeNull();
+    expect(restoredCustomTodayBtn!.getAttribute('aria-expanded')).toBe('false');
+    expect(view.container.textContent).not.toContain('Today Task');
+  });
 });

@@ -237,19 +237,42 @@ describe('Performance, diagnostics, and header polish', () => {
     const collapsedIconClass = collapsedBtn.children[1]?.getAttribute('class') ?? '';
     expect(collapsedIconClass).not.toContain('rotate-180');
 
+    const onExpandedToggle = vi.fn();
     const expandedView = mount(
-      <TaskGroupHeader label="Completed" collapsed={false} onToggle={vi.fn()} />
+      <TaskGroupHeader label="Completed" collapsed={false} onToggle={onExpandedToggle} />
     );
     mounted.push(expandedView.unmount);
+
+    const expandedWrapper = expandedView.container.firstElementChild as HTMLElement;
+    expect(expandedWrapper.tagName.toLowerCase()).toBe('div');
+    expect(expandedWrapper.className).toContain('justify-between');
+    expect(expandedWrapper.children[0]?.getAttribute('aria-hidden')).toBe('true');
+    expect(expandedWrapper.children[0]?.textContent).toBe('Completed');
 
     const expandedBtn = expandedView.container.querySelector<HTMLButtonElement>('button[aria-expanded]')!;
     expect(expandedBtn.getAttribute('aria-expanded')).toBe('true');
     expect(expandedBtn.textContent).toBe('Completed');
-    expect(expandedBtn.className).toContain('justify-between');
-    expect(expandedBtn.children[0]?.tagName.toLowerCase()).toBe('span');
-    expect(expandedBtn.children[1]?.tagName.toLowerCase()).toBe('svg');
-    const expandedIconClass = expandedBtn.children[1]?.getAttribute('class') ?? '';
-    expect(expandedIconClass).toContain('rotate-180');
+    expect(expandedBtn.className).toContain('justify-end');
+    expect(expandedBtn.className).toContain('left-[45px]');
+    expect(expandedBtn.className).toContain('sm:left-[49px]');
+    expect(expandedBtn.className).toContain('desktop:left-[47px]');
+    expect(expandedBtn.className).toContain('right-0');
+    const expandedIcon = expandedBtn.querySelector('svg');
+    expect(expandedIcon?.getAttribute('class') ?? '').toContain('rotate-180');
+
+    act(() => expandedWrapper.click());
+    expect(onExpandedToggle).not.toHaveBeenCalled();
+    act(() => expandedBtn.click());
+    expect(onExpandedToggle).toHaveBeenCalledTimes(1);
+
+    const staticView = mount(
+      <TaskGroupHeader label="Today" collapsible={false} />
+    );
+    mounted.push(staticView.unmount);
+    expect(staticView.container.textContent).toBe('Today');
+    expect(staticView.container.querySelector('button')).toBeNull();
+    expect(staticView.container.querySelector('[aria-expanded]')).toBeNull();
+    expect(staticView.container.querySelector('svg')).toBeNull();
   });
 
   it('TaskGroupHeader renders a closed tray surface and count pill when collapsed with count', () => {
@@ -295,12 +318,13 @@ describe('Performance, diagnostics, and header polish', () => {
     );
     mounted.push(expandedView.unmount);
 
+    const expandedWrapper = expandedView.container.firstElementChild as HTMLElement;
     const expandedBtn = expandedView.container.querySelector<HTMLButtonElement>('button[aria-expanded]')!;
     expect(expandedBtn.hasAttribute('aria-label')).toBe(false);
-    expect(expandedBtn.querySelector('[data-testid="task-group-count"]')).toBeNull();
-    expect(expandedBtn.className).toContain('border-transparent');
-    expect(expandedBtn.className).not.toContain('border-line');
-    expect(expandedBtn.className).not.toContain('bg-elevated');
+    expect(expandedWrapper.querySelector('[data-testid="task-group-count"]')).toBeNull();
+    expect(expandedWrapper.className).toContain('border-transparent');
+    expect(expandedWrapper.className).not.toContain('border-line');
+    expect(expandedWrapper.className).not.toContain('bg-elevated');
   });
 
   it('DesktopSidebar and NavigationDrawer place Sync Now before Update App and show the syncing blue dot on Sync Now instead of Settings', () => {

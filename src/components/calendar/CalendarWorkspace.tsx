@@ -294,6 +294,8 @@ export function CalendarWorkspace({
     const hasRecurring = recurringList.length > 0;
     const hasInlineSoon = inlineSoonList.length > 0;
     const isToday = selectedDate === todayKey;
+    const isDayCollapsible = mode === 'custom';
+    const isDayCollapsed = isDayCollapsible && !!collapsedGroups['cal-day'];
     const hasPrimaryContent =
       isToday ||
       displayedTasks.length > 0 ||
@@ -344,11 +346,12 @@ export function CalendarWorkspace({
             <TaskGroupHeader
               label={formatCalendarDayHeading(selectedDate)}
               count={displayedTasks.length}
-              collapsed={!!collapsedGroups['cal-day']}
-              onToggle={() => toggleGroup('cal-day')}
+              collapsible={isDayCollapsible}
+              collapsed={isDayCollapsed}
+              onToggle={isDayCollapsible ? () => toggleGroup('cal-day') : undefined}
               sticky={false}
             />
-            {!collapsedGroups['cal-day'] &&
+            {!isDayCollapsed &&
               (displayedTasks.length > 0 ? (
                 renderTaskRows(displayedTasks, true, undefined, handleCalendarDayReorder)
               ) : (

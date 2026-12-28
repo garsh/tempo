@@ -211,6 +211,11 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
         : undefined;
   const activate = () => onSelect?.(task);
 
+  // Matches TaskGroupHeader's expanded left dead-zone widths (45px / sm:49px / desktop:47px).
+  const checkboxTapZoneClass = reorderEnabled
+    ? "after:absolute after:content-[''] after:-top-[15px] after:-bottom-[15px] desktop:after:-top-[9px] desktop:after:-bottom-[12px] after:-left-3 sm:after:-left-4 hover-pointer:after:-left-1.5 after:-right-3 desktop:after:-right-2.5"
+    : "after:absolute after:content-[''] after:-top-[15px] after:-bottom-[15px] desktop:after:-top-[9px] desktop:after:-bottom-[12px] after:-left-3 sm:after:-left-4 after:-right-3 desktop:after:-right-2.5";
+
   const contentOpacityClass = completed ? 'opacity-60' : justCompleted ? 'opacity-50' : '';
 
   const showSkipAction = recurring;
@@ -579,7 +584,7 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
           onTouchStart={(e) => e.stopPropagation()}
           disabled={completed && !onUncomplete}
           title={completed ? 'Mark incomplete' : recurring ? 'Complete this occurrence' : 'Complete'}
-          className={`relative flex-shrink-0 w-[21px] h-[21px] mt-[2.5px] desktop:mt-[1px] rounded-[5px] border-[1.5px] flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:ring-offset-surface after:absolute after:-inset-2 after:content-[''] ${contentOpacityClass}`}
+          className={`relative flex-shrink-0 w-[21px] h-[21px] mt-[2.5px] desktop:mt-[1px] rounded-[5px] border-[1.5px] flex items-center justify-center transition-colors cursor-pointer disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-1 focus-visible:ring-offset-surface ${checkboxTapZoneClass} ${contentOpacityClass}`}
           style={{
             borderColor: completed || justCompleted ? 'var(--success)' : borderColor,
             backgroundColor: completed || justCompleted ? 'var(--success)' : 'transparent',

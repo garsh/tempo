@@ -362,3 +362,36 @@ describe('TaskCard clickable URLs', () => {
     view.unmount();
   });
 });
+
+describe('TaskCard checkbox touch target', () => {
+  it('enlarges the checkbox hit target across the left column and avoids the drag handle when reorderable', () => {
+    const task = makeTask('task-tap', 'Water plants');
+    const normalView = mount(<TaskCard task={task} onComplete={vi.fn()} />);
+    const normalClasses = classTokens(
+      normalView.container.querySelector<HTMLButtonElement>('button[role="checkbox"]')
+    );
+    expect(normalClasses).toContain('after:-left-3');
+    expect(normalClasses).toContain('sm:after:-left-4');
+    expect(normalClasses).toContain('after:-right-3');
+    expect(normalClasses).toContain('desktop:after:-right-2.5');
+    expect(normalClasses).toContain('after:-top-[15px]');
+    expect(normalClasses).toContain('after:-bottom-[15px]');
+    expect(normalClasses).toContain('desktop:after:-top-[9px]');
+    expect(normalClasses).toContain('desktop:after:-bottom-[12px]');
+    expect(normalClasses).not.toContain('hover-pointer:after:-left-1.5');
+    normalView.unmount();
+
+    const reorderView = mount(
+      <TaskCard task={task} reorderEnabled={true} onComplete={vi.fn()} />
+    );
+    const reorderClasses = classTokens(
+      reorderView.container.querySelector<HTMLButtonElement>('button[role="checkbox"]')
+    );
+    expect(reorderClasses).toContain('hover-pointer:after:-left-1.5');
+    expect(reorderClasses).toContain('after:-left-3');
+    expect(reorderClasses).toContain('sm:after:-left-4');
+    expect(reorderClasses).toContain('after:-right-3');
+    expect(reorderClasses).toContain('desktop:after:-right-2.5');
+    reorderView.unmount();
+  });
+});
