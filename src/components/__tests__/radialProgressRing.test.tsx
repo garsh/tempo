@@ -138,13 +138,13 @@ afterEach(() => {
       expect(ringColorForProgress(lateInWindow)).toBe('var(--progress-green)');
 
       const atMax = getWindowProgress(
-        makeTask('max-amber', 'At max', {
+        makeTask('max-green', 'At max', {
           recurrence: rule,
           completionHistory: [new Date(2026, 4, 10, 12, 0).getTime()], // day 10
         }),
         now
       )!;
-      expect(ringColorForProgress(atMax)).toBe('var(--progress-amber)');
+      expect(ringColorForProgress(atMax)).toBe('var(--progress-green)');
 
       const slightlyPastMax = getWindowProgress(
         makeTask('past-orange', 'Past max 2d', {

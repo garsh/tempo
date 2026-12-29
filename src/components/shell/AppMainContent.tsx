@@ -66,6 +66,7 @@ interface AppMainContentProps {
   calOverdueTasks: Task[];
   customOverdueTasks: Task[];
   customRecurringTasks: Task[];
+  customRecurringSubtitles: ReadonlyMap<string, string>;
   customSoonTasks: Task[];
   customCompletedTasks: Task[];
   soonTasks: Task[];
@@ -124,6 +125,7 @@ export function AppMainContent({
   calOverdueTasks,
   customOverdueTasks,
   customRecurringTasks,
+  customRecurringSubtitles,
   customSoonTasks,
   customCompletedTasks,
   soonTasks,
@@ -337,6 +339,7 @@ export function AppMainContent({
       calOverdueTasks={calOverdueTasks}
       customOverdueTasks={customOverdueTasks}
       customRecurringTasks={customRecurringTasks}
+      customRecurringSubtitles={customRecurringSubtitles}
       customSoonTasks={customSoonTasks}
       collapsedGroups={collapsedGroups}
       toggleGroup={toggleGroup}

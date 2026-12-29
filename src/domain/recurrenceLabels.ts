@@ -1,6 +1,7 @@
 import {
   WEEKDAY_LABELS,
   type IntervalUnit,
+  type NextWindowRange,
   type RecurrenceRule,
   type RecurrenceType,
   type Task,
@@ -84,6 +85,27 @@ export function formatRecurrenceLabel(
   if (rule.endAfterCount) ends.push(`${rule.endAfterCount}x`);
   if (ends.length) return `${base} (${ends.join(', ')})`;
   return base;
+}
+
+/**
+ * Concise future-date subtitle explaining why an approximate or time-of-year task appears
+ * inside a selected future day's range.
+ */
+export function formatNextWindowRangeSubtitle(
+  task: Pick<Task, 'recurrence'>,
+  range: NextWindowRange,
+  now: Date = new Date()
+): string {
+  if (isAnnualWindow(task) && range.annualWindow && !range.snoozeClipped && !range.endClipped) {
+    return `Due ${formatAnnualWindowRange(range.annualWindow)}`;
+  }
+  const refYear = startOfDay(now).getFullYear();
+  const startLabel = formatShortMonthDay(parseDate(range.startStr), refYear);
+  if (range.startStr === range.endStr) {
+    return `Due ${startLabel}`;
+  }
+  const endLabel = formatShortMonthDay(parseDate(range.endStr), refYear);
+  return `Due ${startLabel} – ${endLabel}`;
 }
 
 /**

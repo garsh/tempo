@@ -7,7 +7,7 @@ import {
   taskOccursOnDate,
 } from '../fixedRecurrence';
 import { formatLastDonePhrase, formatRecurringDueSubtitle } from '../recurrenceLabels';
-import { getWindowProgress, isWindowStopped } from '../windowProgress';
+import { getNextWindowRange, getWindowProgress, isWindowStopped } from '../windowProgress';
 import { parseSyncPayload } from '../../sync/syncPayload';
 import { completedTasksOnDate, tasksDueOnDate } from '../calendar';
 import { sortManuallyOrderedTasks, sortWindowTasks } from '../sorting';
@@ -722,5 +722,189 @@ describe('first open date for approximate tasks', () => {
     expect(onlyProg.stage).toBe('not_done_yet');
     expect(onlyProg.detailLabel).toBe('Not done yet · every 5–8 days');
     expect(formatLastDonePhrase(onlyFuture, today)).toBeNull();
+  });
+
+  describe('getNextWindowRange (approximate tasks)', () => {
+    const today = new Date(2026, 11, 28, 12, 0); // 2026-12-28
+
+    it('returns [lastDone + min, lastDone + max] when before_min', () => {
+      const task = makeWindowTask(
+        'approx-before',
+        'Swap water filter',
+        { type: 'after_completion', intervalValue: 14, maxIntervalValue: 21, intervalUnit: 'days' },
+        [new Date(2026, 11, 20, 10, 0).getTime()]
+      );
+      expect(getNextWindowRange(task, today)).toEqual({
+        startStr: '2027-01-03',
+        endStr: '2027-01-10',
+      });
+    });
+
+    it('returns the full current window when currently in_window or on max day', () => {
+      const inWindow = makeWindowTask(
+        'approx-in',
+        'Clean kettle',
+        { type: 'after_completion', intervalValue: 10, maxIntervalValue: 20, intervalUnit: 'days' },
+        [new Date(2026, 11, 15, 10, 0).getTime()]
+      );
+      expect(getNextWindowRange(inWindow, today)).toEqual({
+        startStr: '2026-12-25',
+        endStr: '2027-01-04',
+      });
+
+      const onMaxDay = makeWindowTask(
+        'approx-max',
+        'Wipe counter',
+        { type: 'after_completion', intervalValue: 5, maxIntervalValue: 10, intervalUnit: 'days' },
+        [new Date(2026, 11, 18, 10, 0).getTime()]
+      );
+      expect(getNextWindowRange(onMaxDay, today)).toEqual({
+        startStr: '2026-12-23',
+        endStr: '2026-12-28',
+      });
+    });
+
+    it('returns a single-day range when min === max', () => {
+      const task = makeWindowTask(
+        'approx-single',
+        'Check tires',
+        { type: 'after_completion', intervalValue: 10, maxIntervalValue: 10, intervalUnit: 'days' },
+        [new Date(2026, 11, 25, 10, 0).getTime()]
+      );
+      expect(getNextWindowRange(task, today)).toEqual({
+        startStr: '2027-01-04',
+        endStr: '2027-01-04',
+      });
+    });
+
+    it('supports firstOpenDate before and during the first cycle', () => {
+      const beforeFirst = makeWindowTask(
+        'approx-first-before',
+        'Clean oven',
+        { type: 'after_completion', intervalValue: 1, maxIntervalValue: 3, intervalUnit: 'weeks' },
+        [],
+        { firstOpenDate: '2027-01-05' }
+      );
+      expect(getNextWindowRange(beforeFirst, today)).toEqual({
+        startStr: '2027-01-05',
+        endStr: '2027-01-19',
+      });
+
+      const duringFirst = makeWindowTask(
+        'approx-first-in',
+        'Wash curtains',
+        { type: 'after_completion', intervalValue: 1, maxIntervalValue: 2, intervalUnit: 'weeks' },
+        [],
+        { firstOpenDate: '2026-12-24' }
+      );
+      expect(getNextWindowRange(duringFirst, today)).toEqual({
+        startStr: '2026-12-24',
+        endStr: '2026-12-31',
+      });
+    });
+
+    it('returns null when not_done_yet or already overdue', () => {
+      const notDoneYet = makeWindowTask('approx-ndy', 'Air ducts', {
+        type: 'after_completion',
+        intervalValue: 3,
+        maxIntervalValue: 6,
+        intervalUnit: 'months',
+      });
+      expect(getNextWindowRange(notDoneYet, today)).toBeNull();
+
+      const overdue = makeWindowTask(
+        'approx-overdue',
+        'Change oil',
+        { type: 'after_completion', intervalValue: 2, maxIntervalValue: 4, intervalUnit: 'days' },
+        [new Date(2026, 11, 20, 10, 0).getTime()]
+      );
+      expect(getNextWindowRange(overdue, today)).toBeNull();
+    });
+
+    it('clips or excludes range based on endOnDate', () => {
+      const clipped = makeWindowTask(
+        'approx-end-clip',
+        'Water seedlings',
+        {
+          type: 'after_completion',
+          intervalValue: 5,
+          maxIntervalValue: 15,
+          intervalUnit: 'days',
+          endOnDate: '2027-01-06',
+        },
+        [new Date(2026, 11, 26, 10, 0).getTime()]
+      );
+      expect(getNextWindowRange(clipped, today)).toEqual({
+        startStr: '2026-12-31',
+        endStr: '2027-01-06',
+        endClipped: true,
+      });
+
+      const pastEnd = makeWindowTask(
+        'approx-end-past',
+        'Water seedlings 2',
+        {
+          type: 'after_completion',
+          intervalValue: 10,
+          maxIntervalValue: 15,
+          intervalUnit: 'days',
+          endOnDate: '2027-01-04',
+        },
+        [new Date(2026, 11, 26, 10, 0).getTime()]
+      );
+      expect(getNextWindowRange(pastEnd, today)).toBeNull();
+
+      const stopped = makeWindowTask(
+        'approx-stopped',
+        'Ended task',
+        {
+          type: 'after_completion',
+          intervalValue: 2,
+          maxIntervalValue: 5,
+          intervalUnit: 'days',
+          endOnDate: '2026-12-27',
+        },
+        [new Date(2026, 11, 26, 10, 0).getTime()]
+      );
+      expect(getNextWindowRange(stopped, today)).toBeNull();
+    });
+
+    it('handles snoozedUntil before start, inside range, on endStr, and past endStr', () => {
+      const baseHistory = [new Date(2026, 11, 20, 10, 0).getTime()]; // range 2027-01-03 .. 2027-01-10
+      const baseRule = {
+        type: 'after_completion' as const,
+        intervalValue: 14,
+        maxIntervalValue: 21,
+        intervalUnit: 'days' as const,
+      };
+
+      expect(
+        getNextWindowRange(
+          makeWindowTask('s-before', 'Before', baseRule, baseHistory, { snoozedUntil: '2027-01-01' }),
+          today
+        )
+      ).toEqual({ startStr: '2027-01-03', endStr: '2027-01-10' });
+
+      expect(
+        getNextWindowRange(
+          makeWindowTask('s-inside', 'Inside', baseRule, baseHistory, { snoozedUntil: '2027-01-06' }),
+          today
+        )
+      ).toEqual({ startStr: '2027-01-06', endStr: '2027-01-10', snoozeClipped: true });
+
+      expect(
+        getNextWindowRange(
+          makeWindowTask('s-on-end', 'On end', baseRule, baseHistory, { snoozedUntil: '2027-01-10' }),
+          today
+        )
+      ).toEqual({ startStr: '2027-01-10', endStr: '2027-01-10', snoozeClipped: true });
+
+      expect(
+        getNextWindowRange(
+          makeWindowTask('s-past-end', 'Past end', baseRule, baseHistory, { snoozedUntil: '2027-01-11' }),
+          today
+        )
+      ).toBeNull();
+    });
   });
 });

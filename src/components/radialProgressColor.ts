@@ -12,7 +12,7 @@ export function ringColorForProgress(progress: WindowProgress): string {
     case 'at_or_past_max':
       if (progress.overdueIntensity >= 0.35) return 'var(--progress-overdue)';
       if (progress.overdueIntensity > 0) return 'var(--progress-orange)';
-      return 'var(--progress-amber)';
+      return 'var(--progress-green)';
     case 'stopped':
     default:
       return 'var(--progress-muted)';

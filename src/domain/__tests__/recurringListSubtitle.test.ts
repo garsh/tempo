@@ -3,6 +3,7 @@ import {
   formatFixedRecurringListSubtitle,
   formatFixedSnoozedSubtitle,
   formatLastDonePhrase,
+  formatNextWindowRangeSubtitle,
   formatRecurringListSubtitle,
 } from '../recurrenceLabels';
 describe('Recurring list subtitles', () => {
@@ -71,5 +72,83 @@ describe('Recurring list subtitles', () => {
 
   it('formatFixedSnoozedSubtitle: Snoozed until May 25 (in 5 days) · Last done 4 days ago · Every day', () => {
     expect(formatFixedSnoozedSubtitle({ recurrence: daily, snoozedUntil: '2026-05-25', completionHistory: [new Date(2026, 4, 16, 8, 0).getTime()] }, now)).toBe('Snoozed until May 25 (in 5 days) · Last done 4 days ago · Every day');
+  });
+
+  describe('formatNextWindowRangeSubtitle', () => {
+    const approx = {
+      type: 'after_completion' as const,
+      intervalValue: 2,
+      maxIntervalValue: 4,
+      intervalUnit: 'weeks' as const,
+    };
+    const spring = { startMonth: 3, startDay: 1, endMonth: 5, endDay: 31 };
+    const annual = {
+      type: 'annual_window' as const,
+      intervalValue: 1,
+      intervalUnit: 'years' as const,
+      annualWindows: [spring],
+    };
+
+    it('formats same-year, cross-year, and single-day approximate ranges', () => {
+      expect(
+        formatNextWindowRangeSubtitle(
+          { recurrence: approx },
+          { startStr: '2026-06-01', endStr: '2026-06-15' },
+          now
+        )
+      ).toBe('Due Jun 1 – Jun 15');
+
+      expect(
+        formatNextWindowRangeSubtitle(
+          { recurrence: approx },
+          { startStr: '2026-12-28', endStr: '2027-01-12' },
+          now
+        )
+      ).toBe('Due Dec 28 – Jan 12, 2027');
+
+      expect(
+        formatNextWindowRangeSubtitle(
+          { recurrence: approx },
+          { startStr: '2026-06-10', endStr: '2026-06-10' },
+          now
+        )
+      ).toBe('Due Jun 10');
+    });
+
+    it('formats unclipped annual windows cleanly and switches to date range when clipped', () => {
+      expect(
+        formatNextWindowRangeSubtitle(
+          { recurrence: annual },
+          { startStr: '2026-03-01', endStr: '2026-05-31', annualWindow: spring },
+          now
+        )
+      ).toBe('Due Mar–May');
+
+      expect(
+        formatNextWindowRangeSubtitle(
+          { recurrence: annual },
+          {
+            startStr: '2026-04-10',
+            endStr: '2026-05-31',
+            annualWindow: spring,
+            snoozeClipped: true,
+          },
+          now
+        )
+      ).toBe('Due Apr 10 – May 31');
+
+      expect(
+        formatNextWindowRangeSubtitle(
+          { recurrence: annual },
+          {
+            startStr: '2026-03-01',
+            endStr: '2026-05-15',
+            annualWindow: spring,
+            endClipped: true,
+          },
+          now
+        )
+      ).toBe('Due Mar 1 – May 15');
+    });
   });
 });

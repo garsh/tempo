@@ -1,4 +1,4 @@
-import type { AnnualWindow, Task, WindowProgress } from '../types/task';
+import type { AnnualWindow, NextWindowRange, Task, WindowProgress } from '../types/task';
 import {
   addDays,
   clampMonthDay,
@@ -146,11 +146,26 @@ function leadInStartStr(cycles: AnnualCycleInstance[], idx: number): string {
   return formatDate(addDays(currStart, -leadInDays));
 }
 
-export function resolveAnnualProgress(
+interface ResolvedAnnualCycles {
+  scheduleLabel: string;
+  today: Date;
+  todayStr: string;
+  doneToday: boolean;
+  lastDoneMs: number | null;
+  elapsedDays: number | null;
+  endOnDate: string | null;
+  stopped: boolean;
+  cycles: AnnualCycleInstance[];
+  lastStartedIdx: number;
+  currActive: boolean;
+  nextIdx: number;
+}
+
+function resolveAnnualCycles(
   task: Pick<Task, 'recurrence' | 'completionHistory'> &
     Partial<Pick<Task, 'completedAt' | 'dueAt' | 'createdAt'>>,
   now: Date
-): WindowProgress {
+): ResolvedAnnualCycles {
   const windows = task.recurrence!.annualWindows!;
   const scheduleLabel = windows.map(formatAnnualWindowRange).join(', ');
   const today = startOfDay(now);
@@ -176,21 +191,18 @@ export function resolveAnnualProgress(
   const endOnDate = task.recurrence?.endOnDate ?? null;
   if (endOnDate && (todayStr > endOnDate || (todayStr === endOnDate && doneToday))) {
     return {
-      stage: 'stopped',
-      visibleInCustom: false,
-      sortScore: -2,
-      ringFill: 0,
-      overdueIntensity: 0,
-      elapsedDays,
-      minDays: 1,
-      maxDays: 1,
-      lastDoneMs,
+      scheduleLabel,
+      today,
+      todayStr,
       doneToday,
-      detailLabel: `Stopped · every ${scheduleLabel}`,
-      daysUntilOpen: null,
-      daysUntilMax: null,
-      nextOpenDateStr: null,
-      snoozedUntil: null,
+      lastDoneMs,
+      elapsedDays,
+      endOnDate,
+      stopped: true,
+      cycles: [],
+      lastStartedIdx: -1,
+      currActive: false,
+      nextIdx: -1,
     };
   }
 
@@ -218,6 +230,104 @@ export function resolveAnnualProgress(
 
   const currEligible = lastStartedIdx >= 0 && cycles[lastStartedIdx].endStr >= effectiveStartStr;
   const currActive = currEligible && !isCycleSatisfied(lastStartedIdx);
+
+  let nextIdx = cycles.length - 1;
+  if (!currActive) {
+    for (let i = Math.max(0, lastStartedIdx + 1); i < cycles.length; i++) {
+      if (!isCycleSatisfied(i)) {
+        nextIdx = i;
+        break;
+      }
+    }
+  }
+
+  return {
+    scheduleLabel,
+    today,
+    todayStr,
+    doneToday,
+    lastDoneMs,
+    elapsedDays,
+    endOnDate,
+    stopped: false,
+    cycles,
+    lastStartedIdx,
+    currActive,
+    nextIdx,
+  };
+}
+
+/**
+ * Resolve the active (non-overdue) or next upcoming annual window range before snooze clipping.
+ * Returns null when stopped, overdue, or when `endOnDate` excludes the next cycle.
+ */
+export function getNextAnnualWindowRange(
+  task: Pick<Task, 'recurrence' | 'completionHistory'> &
+    Partial<Pick<Task, 'completedAt' | 'dueAt' | 'createdAt'>>,
+  now: Date = new Date()
+): NextWindowRange | null {
+  const resolved = resolveAnnualCycles(task, now);
+  if (resolved.stopped || resolved.cycles.length === 0) return null;
+
+  let cycle: AnnualCycleInstance;
+  if (resolved.currActive) {
+    cycle = resolved.cycles[resolved.lastStartedIdx];
+    if (resolved.todayStr > cycle.endStr) return null;
+  } else {
+    cycle = resolved.cycles[resolved.nextIdx];
+    if (resolved.endOnDate && cycle.startStr > resolved.endOnDate) return null;
+  }
+
+  const endClipped = !!(resolved.endOnDate && cycle.endStr > resolved.endOnDate);
+  const endStr = endClipped ? resolved.endOnDate! : cycle.endStr;
+  return {
+    startStr: cycle.startStr,
+    endStr,
+    annualWindow: cycle.window,
+    ...(endClipped ? { endClipped: true } : {}),
+  };
+}
+
+export function resolveAnnualProgress(
+  task: Pick<Task, 'recurrence' | 'completionHistory'> &
+    Partial<Pick<Task, 'completedAt' | 'dueAt' | 'createdAt'>>,
+  now: Date
+): WindowProgress {
+  const resolved = resolveAnnualCycles(task, now);
+  const {
+    scheduleLabel,
+    today,
+    todayStr,
+    doneToday,
+    lastDoneMs,
+    elapsedDays,
+    endOnDate,
+    stopped,
+    cycles,
+    lastStartedIdx,
+    currActive,
+    nextIdx,
+  } = resolved;
+
+  if (stopped) {
+    return {
+      stage: 'stopped',
+      visibleInCustom: false,
+      sortScore: -2,
+      ringFill: 0,
+      overdueIntensity: 0,
+      elapsedDays,
+      minDays: 1,
+      maxDays: 1,
+      lastDoneMs,
+      doneToday,
+      detailLabel: `Stopped · every ${scheduleLabel}`,
+      daysUntilOpen: null,
+      daysUntilMax: null,
+      nextOpenDateStr: null,
+      snoozedUntil: null,
+    };
+  }
 
   if (currActive) {
     const curr = cycles[lastStartedIdx];
@@ -289,13 +399,6 @@ export function resolveAnnualProgress(
     };
   }
 
-  let nextIdx = cycles.length - 1;
-  for (let i = Math.max(0, lastStartedIdx + 1); i < cycles.length; i++) {
-    if (!isCycleSatisfied(i)) {
-      nextIdx = i;
-      break;
-    }
-  }
   const next = cycles[nextIdx];
 
   if (endOnDate && next.startStr > endOnDate) {

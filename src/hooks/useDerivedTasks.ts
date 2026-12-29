@@ -13,7 +13,8 @@ import {
   isSoonTask,
   isWindowPeriodic,
 } from '../domain/taskPredicates';
-import { getWindowProgress } from '../domain/windowProgress';
+import { getNextWindowRange, getWindowProgress } from '../domain/windowProgress';
+import { formatNextWindowRangeSubtitle } from '../domain/recurrenceLabels';
 import type { WindowProgress } from '../types/task';
 import {
   sortManuallyOrderedTasks,
@@ -22,6 +23,8 @@ import {
 } from '../domain/sorting';
 import type { Prefs } from '../prefs/prefs';
 import type { Task } from '../types/task';
+
+const EMPTY_SUBTITLES: ReadonlyMap<string, string> = new Map();
 
 export function isWindowProgressOverdue(progress: WindowProgress | null | undefined): boolean {
   return progress?.stage === 'at_or_past_max' && (progress.daysUntilMax ?? 0) < 0;
@@ -141,16 +144,65 @@ export function useDerivedTasks({
     return [...todayDatedOverdueTasks, ...overdueRecurringTasks];
   }, [prefs.showOverdue, customIsOnSelectedToday, todayDatedOverdueTasks, overdueRecurringTasks]);
 
+  const isCustomFutureDate =
+    prefs.showDated && calSelectedDate != null && calSelectedDate > todayKey;
+
+  const futureCustomRecurring = useMemo(() => {
+    if (!isCustomFutureDate || !prefs.showRecurring || !calSelectedDate) {
+      return { tasks: [] as Task[], subtitles: EMPTY_SUBTITLES };
+    }
+    const matches: Array<{ task: Task; startStr: string; endStr: string; subtitle: string }> = [];
+    for (const t of activeTasks) {
+      if (t.deletedAt || !isWindowPeriodic(t)) continue;
+      const range = getNextWindowRange(t, todayDate);
+      if (range && range.startStr <= calSelectedDate && calSelectedDate <= range.endStr) {
+        matches.push({
+          task: t,
+          startStr: range.startStr,
+          endStr: range.endStr,
+          subtitle: formatNextWindowRangeSubtitle(t, range, todayDate),
+        });
+      }
+    }
+    matches.sort((a, b) => {
+      if (a.endStr !== b.endStr) return a.endStr.localeCompare(b.endStr);
+      if (a.startStr !== b.startStr) return a.startStr.localeCompare(b.startStr);
+      const createdA = a.task.createdAt ?? 0;
+      const createdB = b.task.createdAt ?? 0;
+      if (createdA !== createdB) return createdA - createdB;
+      return a.task.title.localeCompare(b.task.title);
+    });
+    const subtitles = new Map<string, string>();
+    const tasks: Task[] = [];
+    for (const m of matches) {
+      tasks.push(m.task);
+      subtitles.set(m.task.id, m.subtitle);
+    }
+    return { tasks, subtitles };
+  }, [isCustomFutureDate, prefs.showRecurring, calSelectedDate, activeTasks, todayDate]);
+
   const customRecurringTasks = useMemo(() => {
-    if (!prefs.showRecurring || !customIsOnSelectedToday) return [];
-    return prefs.showOverdue ? nonOverdueRecurringTasks : visibleRecurringTasks;
+    if (!prefs.showRecurring) return [];
+    if (customIsOnSelectedToday) {
+      return prefs.showOverdue ? nonOverdueRecurringTasks : visibleRecurringTasks;
+    }
+    if (isCustomFutureDate) {
+      return futureCustomRecurring.tasks;
+    }
+    return [];
   }, [
     prefs.showRecurring,
     customIsOnSelectedToday,
+    isCustomFutureDate,
     prefs.showOverdue,
     nonOverdueRecurringTasks,
     visibleRecurringTasks,
+    futureCustomRecurring.tasks,
   ]);
+
+  const customRecurringSubtitles = isCustomFutureDate
+    ? futureCustomRecurring.subtitles
+    : EMPTY_SUBTITLES;
 
   const customSoonTasks = useMemo(() => {
     if (!prefs.showUndated) return [];
@@ -177,6 +229,7 @@ export function useDerivedTasks({
     calOverdueTasks,
     customOverdueTasks,
     customRecurringTasks,
+    customRecurringSubtitles,
     customSoonTasks,
     customCompletedTasks,
     soonTasks,

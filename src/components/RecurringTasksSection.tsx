@@ -8,6 +8,8 @@ interface RecurringTasksSectionProps extends TaskCardActionCallbacks {
   showDetails: boolean;
   collapsed: boolean;
   surfaceClassName?: string;
+  subtitlesById?: ReadonlyMap<string, string>;
+  previewDateStr?: string;
   onToggle: () => void;
 }
 
@@ -15,6 +17,8 @@ function renderRecurringTasks({
   recurringTasks,
   selectedTaskId = null,
   showDetails,
+  subtitlesById,
+  previewDateStr,
   onSelect,
   onComplete,
   onUncomplete,
@@ -28,6 +32,8 @@ function renderRecurringTasks({
   | 'recurringTasks'
   | 'selectedTaskId'
   | 'showDetails'
+  | 'subtitlesById'
+  | 'previewDateStr'
   | 'onSelect'
   | 'onComplete'
   | 'onUncomplete'
@@ -43,6 +49,8 @@ function renderRecurringTasks({
       task={t}
       selected={selectedTaskId === t.id}
       showDetails={showDetails}
+      subtitle={subtitlesById?.get(t.id)}
+      previewDateStr={previewDateStr}
       onSelect={onSelect}
       onComplete={onComplete}
       onUncomplete={onUncomplete}
@@ -62,6 +70,8 @@ export function RecurringTasksSection({
   collapsed,
   selectedTaskId = null,
   surfaceClassName,
+  subtitlesById,
+  previewDateStr,
   onToggle,
   onSelect,
   onComplete,
@@ -88,6 +98,8 @@ export function RecurringTasksSection({
           recurringTasks,
           selectedTaskId,
           showDetails,
+          subtitlesById,
+          previewDateStr,
           onSelect,
           onComplete,
           onUncomplete,

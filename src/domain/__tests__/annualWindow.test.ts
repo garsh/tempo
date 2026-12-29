@@ -7,7 +7,7 @@ import { completionTimestampForDate } from '../dateUtils';
 import { taskOccursOnDate } from '../fixedRecurrence';
 import { isAnnualWindow, isFixedRecurring, isWindowPeriodic } from '../taskPredicates';
 import { formatRecurrenceLabel, formatRecurringDueSubtitle } from '../recurrenceLabels';
-import { getWindowProgress, isWindowStopped } from '../windowProgress';
+import { getNextWindowRange, getWindowProgress, isWindowStopped } from '../windowProgress';
 import { parseSyncPayload } from '../../sync/syncPayload';
 import { completedTasksOnDate, tasksDueOnDate } from '../calendar';
 import { sortWindowTasks } from '../sorting';
@@ -766,5 +766,146 @@ describe('Annual time-of-year db persistence', () => {
     const multiYearProg = getWindowProgress(futureManyYears, today)!;
     expect(multiYearProg.stage).toBe('in_window');
     expect(multiYearProg.lastDoneMs).toBeNull();
+  });
+
+  describe('getNextWindowRange (annual tasks)', () => {
+    it('returns the upcoming single annual window and handles multi-window cycles', () => {
+      const today = localDay(2026, 2, 10);
+      const springOnly = makeAnnualTask('an-spring', 'Aerate lawn', [
+        { startMonth: 3, startDay: 1, endMonth: 5, endDay: 31 },
+      ]);
+      expect(getNextWindowRange(springOnly, today)).toEqual({
+        startStr: '2026-03-01',
+        endStr: '2026-05-31',
+        annualWindow: { startMonth: 3, startDay: 1, endMonth: 5, endDay: 31 },
+      });
+
+      const springAndFall = makeAnnualTask(
+        'an-both',
+        'Clean gutters',
+        [
+          { startMonth: 3, startDay: 1, endMonth: 5, endDay: 31 },
+          { startMonth: 9, startDay: 1, endMonth: 11, endDay: 30 },
+        ],
+        [tsOn(2026, 4, 15)],
+        { createdAt: tsOn(2025, 1, 1) }
+      );
+      expect(getNextWindowRange(springAndFall, localDay(2026, 6, 15))).toEqual({
+        startStr: '2026-09-01',
+        endStr: '2026-11-30',
+        annualWindow: { startMonth: 9, startDay: 1, endMonth: 11, endDay: 30 },
+      });
+    });
+
+    it('handles year-wrapping winter windows and currently in-window cycles', () => {
+      const winter = makeAnnualTask('an-winter', 'Check chimney', [
+        { startMonth: 12, startDay: 1, endMonth: 2, endDay: 29 },
+      ], [], { createdAt: tsOn(2026, 1, 1) });
+      expect(getNextWindowRange(winter, localDay(2026, 12, 28))).toEqual({
+        startStr: '2026-12-01',
+        endStr: '2027-02-28',
+        annualWindow: { startMonth: 12, startDay: 1, endMonth: 2, endDay: 29 },
+      });
+    });
+
+    it('returns null when overdue, advances after completion today, and respects lead-in', () => {
+      const window = [{ startMonth: 10, startDay: 1, endMonth: 10, endDay: 31 }];
+      const overdue = makeAnnualTask('an-overdue', 'Winterize faucets', window, [], {
+        createdAt: tsOn(2026, 1, 1),
+      });
+      expect(getNextWindowRange(overdue, localDay(2026, 11, 5))).toBeNull();
+
+      const completedToday = makeAnnualTask(
+        'an-done-today',
+        'Test sump pump',
+        [{ startMonth: 12, startDay: 1, endMonth: 12, endDay: 31 }],
+        [tsOn(2026, 12, 28)],
+        { createdAt: tsOn(2025, 1, 1) }
+      );
+      expect(getNextWindowRange(completedToday, localDay(2026, 12, 28))).toEqual({
+        startStr: '2027-12-01',
+        endStr: '2027-12-31',
+        annualWindow: { startMonth: 12, startDay: 1, endMonth: 12, endDay: 31 },
+      });
+
+      const leadInDone = makeAnnualTask(
+        'an-lead-in',
+        'Service AC',
+        [{ startMonth: 5, startDay: 1, endMonth: 5, endDay: 31 }],
+        [tsOn(2026, 4, 20)],
+        { createdAt: tsOn(2025, 1, 1) }
+      );
+      expect(getNextWindowRange(leadInDone, localDay(2026, 5, 10))).toEqual({
+        startStr: '2027-05-01',
+        endStr: '2027-05-31',
+        annualWindow: { startMonth: 5, startDay: 1, endMonth: 5, endDay: 31 },
+      });
+    });
+
+    it('clips with endOnDate and snoozedUntil and returns null when stopped or snoozed past end', () => {
+      const clipped = makeAnnualTask(
+        'an-end-clip',
+        'Pool chemicals',
+        [{ startMonth: 6, startDay: 1, endMonth: 8, endDay: 31 }],
+        [],
+        {
+          createdAt: tsOn(2026, 1, 1),
+          recurrence: {
+            type: 'annual_window',
+            intervalValue: 1,
+            intervalUnit: 'years',
+            annualWindows: [{ startMonth: 6, startDay: 1, endMonth: 8, endDay: 31 }],
+            endOnDate: '2026-07-15',
+          },
+        }
+      );
+      expect(getNextWindowRange(clipped, localDay(2026, 5, 1))).toEqual({
+        startStr: '2026-06-01',
+        endStr: '2026-07-15',
+        annualWindow: { startMonth: 6, startDay: 1, endMonth: 8, endDay: 31 },
+        endClipped: true,
+      });
+
+      const stopped = makeAnnualTask(
+        'an-stopped',
+        'Old seasonal',
+        [{ startMonth: 6, startDay: 1, endMonth: 8, endDay: 31 }],
+        [],
+        {
+          createdAt: tsOn(2026, 1, 1),
+          recurrence: {
+            type: 'annual_window',
+            intervalValue: 1,
+            intervalUnit: 'years',
+            annualWindows: [{ startMonth: 6, startDay: 1, endMonth: 8, endDay: 31 }],
+            endOnDate: '2026-05-15',
+          },
+        }
+      );
+      expect(getNextWindowRange(stopped, localDay(2026, 5, 1))).toBeNull();
+
+      const snoozedInside = makeAnnualTask(
+        'an-snz-in',
+        'Prune shrubs',
+        [{ startMonth: 1, startDay: 1, endMonth: 1, endDay: 31 }],
+        [],
+        { createdAt: tsOn(2026, 12, 1), snoozedUntil: '2027-01-12' }
+      );
+      expect(getNextWindowRange(snoozedInside, localDay(2026, 12, 28))).toEqual({
+        startStr: '2027-01-12',
+        endStr: '2027-01-31',
+        annualWindow: { startMonth: 1, startDay: 1, endMonth: 1, endDay: 31 },
+        snoozeClipped: true,
+      });
+
+      const snoozedPast = makeAnnualTask(
+        'an-snz-past',
+        'Prune shrubs 2',
+        [{ startMonth: 1, startDay: 1, endMonth: 1, endDay: 31 }],
+        [],
+        { createdAt: tsOn(2026, 12, 1), snoozedUntil: '2027-02-01' }
+      );
+      expect(getNextWindowRange(snoozedPast, localDay(2026, 12, 28))).toBeNull();
+    });
   });
 });

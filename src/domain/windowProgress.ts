@@ -1,4 +1,4 @@
-import { type IntervalUnit, type Task, type WindowProgress } from '../types/task';
+import { type IntervalUnit, type NextWindowRange, type Task, type WindowProgress } from '../types/task';
 import {
   addDays,
   addInterval,
@@ -18,7 +18,7 @@ import {
   isCompletedOnDate,
   isWindowPeriodic,
 } from './taskPredicates';
-import { resolveAnnualProgress } from './annualWindow';
+import { getNextAnnualWindowRange, resolveAnnualProgress } from './annualWindow';
 
 const UNIT_SINGULAR: Record<IntervalUnit, string> = {
   days: 'day',
@@ -339,6 +339,73 @@ export function getWindowProgress(
     task.snoozedUntil,
     today
   );
+}
+
+/**
+ * Compute the effective inclusive due-date range `[startStr, endStr]` for a window-periodic
+ * task's current (if still open and not overdue) or next upcoming cycle, applying `endOnDate`
+ * and active `snoozedUntil` clipping. Returns null if not applicable, stopped, overdue,
+ * `not_done_yet` (no `firstOpenDate`), or snoozed past the entire range.
+ */
+export function getNextWindowRange(
+  task: Pick<Task, 'recurrence' | 'completionHistory'> &
+    Partial<Pick<Task, 'completedAt' | 'dueAt' | 'createdAt' | 'firstOpenDate' | 'snoozedUntil'>>,
+  now: Date = new Date()
+): NextWindowRange | null {
+  if (!isWindowPeriodic(task) || !task.recurrence) return null;
+  const today = startOfDay(now);
+  if (isWindowStopped(task, today)) return null;
+  const todayStr = formatDate(today);
+
+  let range: NextWindowRange | null;
+  if (isAnnualWindow(task)) {
+    range = getNextAnnualWindowRange(task, today);
+  } else {
+    const { min, max, unit } = getWindowBounds(task.recurrence);
+    const lastDoneMs = getLatestCompletionMsOnOrBefore(task, todayStr);
+    let startStr: string;
+    let endStr: string;
+    if (lastDoneMs != null) {
+      const anchor = startOfDay(new Date(lastDoneMs));
+      startStr = formatDate(addInterval(anchor, min, unit));
+      endStr = formatDate(addInterval(anchor, max, unit));
+    } else {
+      const firstOpen = normalizeFirstOpenDate(task.firstOpenDate);
+      if (!firstOpen) return null;
+      startStr = firstOpen;
+      endStr = formatDate(addInterval(parseDate(firstOpen), Math.max(0, max - min), unit));
+    }
+
+    if (todayStr > endStr) return null;
+
+    const endOnDate = task.recurrence.endOnDate ?? null;
+    if (endOnDate && startStr > endOnDate) return null;
+    const endClipped = !!(endOnDate && endStr > endOnDate);
+    if (endClipped) {
+      endStr = endOnDate!;
+    }
+    range = {
+      startStr,
+      endStr,
+      ...(endClipped ? { endClipped: true } : {}),
+    };
+  }
+
+  if (!range) return null;
+
+  const snoozedUntil = normalizeSnoozedDate(task.snoozedUntil);
+  if (snoozedUntil && snoozedUntil > todayStr) {
+    if (snoozedUntil > range.endStr) return null;
+    if (snoozedUntil > range.startStr) {
+      range = {
+        ...range,
+        startStr: snoozedUntil,
+        snoozeClipped: true,
+      };
+    }
+  }
+
+  return range;
 }
 
 /** Earliest valid snooze date (`YYYY-MM-DD`) for `task`, respecting natural `before_min` open dates. */

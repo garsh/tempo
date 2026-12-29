@@ -173,3 +173,11 @@ export interface WindowProgress {
   /** Active snooze boundary (YYYY-MM-DD) when stage === 'snoozed', otherwise null. */
   snoozedUntil: string | null;
 }
+
+export interface NextWindowRange {
+  startStr: string;
+  endStr: string;
+  annualWindow?: AnnualWindow;
+  snoozeClipped?: boolean;
+  endClipped?: boolean;
+}

@@ -49,6 +49,8 @@ interface TaskCardProps {
   notesSnippet?: string;
   /** Occurrence calendar date (YYYY-MM-DD) when rendered inside a specific Calendar date section. */
   occurrenceDateStr?: string;
+  /** Future date (YYYY-MM-DD) when previewing a window-periodic task's upcoming cycle. */
+  previewDateStr?: string;
   /** Normalized search tokens highlighted inside title and notes preview. */
   highlightTokens?: string[];
   /** Drag-to-reorder support. Uses a long press on the row, or mouse drag via the grip handle. */
@@ -141,6 +143,7 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
   subtitle,
   notesSnippet,
   occurrenceDateStr,
+  previewDateStr,
   highlightTokens,
   reorderEnabled = false,
   isDragging = false,
@@ -167,11 +170,16 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
   const windowPeriodic = isWindowPeriodic(task);
   const fixedRecurring = isFixedRecurring(task);
   const recurring = isRecurring(task);
-  const progress = windowPeriodic ? getWindowProgress(task, parseDate(todayKey)) : null;
+  const todayProgress = windowPeriodic ? getWindowProgress(task, parseDate(todayKey)) : null;
+  const progress =
+    windowPeriodic && previewDateStr
+      ? getWindowProgress(task, parseDate(previewDateStr))
+      : todayProgress;
   const fixedSnoozed = fixedRecurring && isFixedTaskActivelySnoozed(task, todayKey);
-  const isSnoozed = (windowPeriodic && progress?.stage === 'snoozed') || fixedSnoozed;
+  const isSnoozed = (windowPeriodic && todayProgress?.stage === 'snoozed') || fixedSnoozed;
   const completed = windowPeriodic
-    ? task.completedAt != null || (occurrenceDateStr == null && progress?.doneToday === true)
+    ? task.completedAt != null ||
+      (!previewDateStr && occurrenceDateStr == null && todayProgress?.doneToday === true)
     : isCompleted(task);
   const someday = isSomedayTask(task) && !completed;
   const showMoveToSoonAction = someday && !!onMoveToSoon;

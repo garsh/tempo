@@ -175,6 +175,7 @@ export function App() {
     calOverdueTasks,
     customOverdueTasks,
     customRecurringTasks,
+    customRecurringSubtitles,
     customSoonTasks,
     customCompletedTasks,
     soonTasks,
@@ -513,6 +514,7 @@ export function App() {
             calOverdueTasks={calOverdueTasks}
             customOverdueTasks={customOverdueTasks}
             customRecurringTasks={customRecurringTasks}
+            customRecurringSubtitles={customRecurringSubtitles}
             customSoonTasks={customSoonTasks}
             customCompletedTasks={customCompletedTasks}
             soonTasks={soonTasks}

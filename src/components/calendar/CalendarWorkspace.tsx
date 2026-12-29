@@ -52,6 +52,7 @@ interface CalendarWorkspaceProps {
   calOverdueTasks: Task[];
   customOverdueTasks: Task[];
   customRecurringTasks: Task[];
+  customRecurringSubtitles?: ReadonlyMap<string, string>;
   customSoonTasks: Task[];
   collapsedGroups: Record<string, boolean>;
   toggleGroup: (id: string) => void;
@@ -97,6 +98,7 @@ export function CalendarWorkspace({
   calOverdueTasks,
   customOverdueTasks,
   customRecurringTasks,
+  customRecurringSubtitles,
   customSoonTasks,
   collapsedGroups,
   toggleGroup,
@@ -368,6 +370,8 @@ export function CalendarWorkspace({
               recurringTasks={recurringList}
               showDetails={showDetails}
               collapsed={!!collapsedGroups['cal-undated-periodic']}
+              subtitlesById={selectedDate > todayKey ? customRecurringSubtitles : undefined}
+              previewDateStr={selectedDate > todayKey ? selectedDate : undefined}
               onToggle={() => toggleGroup('cal-undated-periodic')}
               {...taskCardActions}
             />

@@ -649,4 +649,143 @@ describe('Tasks and Calendar visibility toggles & inline sections', () => {
     expect(restoredCustomTodayBtn!.getAttribute('aria-expanded')).toBe('false');
     expect(view.container.textContent).not.toContain('Today Task');
   });
+
+  it('shows upcoming approximate and annual tasks on future dates within their range in Custom view', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 10, 10, 12, 0, 0)); // Tue Nov 10, 2026
+
+    const todayDoneMs = new Date(2026, 10, 10, 9, 0, 0).getTime();
+    mockDbState.tasks = [
+      // Completed today; next window is Nov 15 .. Nov 18
+      makeTask('approx-next', 'Descale espresso', {
+        recurrence: {
+          type: 'after_completion',
+          intervalValue: 5,
+          maxIntervalValue: 8,
+          intervalUnit: 'days',
+        },
+        completionHistory: [todayDoneMs],
+      }),
+      // Annual window Nov 12 .. Nov 25 (created today so 2025 cycle is not overdue)
+      makeTask('annual-next', 'Check weather stripping', {
+        recurrence: {
+          type: 'annual_window',
+          intervalValue: 1,
+          intervalUnit: 'years',
+          annualWindows: [{ startMonth: 11, startDay: 12, endMonth: 11, endDay: 25 }],
+        },
+        createdAt: todayDoneMs,
+      }),
+      // Snoozed into middle of its window (window Nov 12 .. Nov 20, snoozed until Nov 16)
+      makeTask('approx-snoozed-in', 'Wash dog bed', {
+        recurrence: {
+          type: 'after_completion',
+          intervalValue: 10,
+          maxIntervalValue: 18,
+          intervalUnit: 'days',
+        },
+        completionHistory: [new Date(2026, 10, 2, 9, 0, 0).getTime()],
+        snoozedUntil: '2026-11-16',
+      }),
+      // Snoozed past entire window (window Nov 12 .. Nov 18, snoozed until Nov 20)
+      makeTask('approx-snoozed-past', 'Vacuum vents', {
+        recurrence: {
+          type: 'after_completion',
+          intervalValue: 10,
+          maxIntervalValue: 16,
+          intervalUnit: 'days',
+        },
+        completionHistory: [new Date(2026, 10, 2, 9, 0, 0).getTime()],
+        snoozedUntil: '2026-11-20',
+      }),
+    ];
+
+    const view = mount(<App />);
+    mounted.push(view.unmount);
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    const clickDate = (dateStr: string) => {
+      const btn = view.container.querySelector<HTMLButtonElement>(`button[data-date="${dateStr}"]`);
+      expect(btn).not.toBeNull();
+      act(() => btn!.click());
+    };
+
+    // Past date hides upcoming window tasks
+    clickDate('2026-11-09');
+    expect(view.container.querySelector('[data-testid="tasks-day-recurring"]')).toBeNull();
+
+    // Future date outside all ranges (Nov 11) hides them
+    clickDate('2026-11-11');
+    expect(view.container.querySelector('[data-testid="tasks-day-recurring"]')).toBeNull();
+
+    // Nov 14: inside annual window only; snoozed-in starts Nov 16; snoozed-past hidden
+    clickDate('2026-11-14');
+    let rec = view.container.querySelector('[data-testid="tasks-day-recurring"]');
+    expect(rec?.textContent).toContain('Check weather stripping');
+    expect(rec?.textContent).toContain('Due Nov 12 – Nov 25');
+    expect(rec?.textContent).not.toContain('Descale espresso');
+    expect(rec?.textContent).not.toContain('Wash dog bed');
+    expect(rec?.textContent).not.toContain('Vacuum vents');
+
+    // Nov 16: shows Descale espresso (unchecked despite done today!), Check weather stripping, and Wash dog bed
+    clickDate('2026-11-16');
+    rec = view.container.querySelector('[data-testid="tasks-day-recurring"]');
+    expect(rec?.textContent).toContain('Descale espresso');
+    expect(rec?.textContent).toContain('Due Nov 15 – Nov 18');
+    expect(rec?.textContent).toContain('Check weather stripping');
+    expect(rec?.textContent).toContain('Wash dog bed');
+    expect(rec?.textContent).toContain('Due Nov 16 – Nov 20');
+    expect(rec?.textContent).not.toContain('Vacuum vents');
+
+    const espressoCheckbox = rec?.querySelector<HTMLButtonElement>(
+      'button[role="checkbox"][aria-label*="Descale espresso"]'
+    );
+    expect(espressoCheckbox?.getAttribute('aria-checked')).toBe('false');
+
+    // Radial progress rings reflect the selected future date's position within each range
+    const getRing = (titleSubstring: string) => {
+      const card = Array.from(rec?.querySelectorAll<HTMLElement>('[data-testid="task-card"]') ?? []).find(
+        (el) => el.textContent?.includes(titleSubstring)
+      );
+      return card?.querySelector('[data-testid="radial-progress-ring"]');
+    };
+    // Descale espresso: window Nov 15–18, selected Nov 16 -> 1/3 = 0.33, in_window
+    expect(getRing('Descale espresso')?.getAttribute('data-stage')).toBe('in_window');
+    expect(getRing('Descale espresso')?.getAttribute('data-fill')).toBe('0.33');
+    // Check weather stripping: window Nov 12–25, selected Nov 16 -> 4/13 = 0.31, in_window
+    expect(getRing('Check weather stripping')?.getAttribute('data-stage')).toBe('in_window');
+    expect(getRing('Check weather stripping')?.getAttribute('data-fill')).toBe('0.31');
+    // Wash dog bed: natural window Nov 12–20 (snoozed until Nov 16), selected Nov 16 -> 4/8 = 0.50, in_window
+    expect(getRing('Wash dog bed')?.getAttribute('data-stage')).toBe('in_window');
+    expect(getRing('Wash dog bed')?.getAttribute('data-fill')).toBe('0.50');
+
+    // Nov 18 (last day of Descale espresso's Nov 15–18 window) -> full amber ring
+    clickDate('2026-11-18');
+    rec = view.container.querySelector('[data-testid="tasks-day-recurring"]');
+    expect(getRing('Descale espresso')?.getAttribute('data-stage')).toBe('at_or_past_max');
+    expect(getRing('Descale espresso')?.getAttribute('data-fill')).toBe('1.00');
+    // Check weather stripping advances to 6/13 = 0.46
+    expect(getRing('Check weather stripping')?.getAttribute('data-fill')).toBe('0.46');
+
+    // Toggling Recurring OFF hides them on future dates
+    act(() => view.container.querySelector<HTMLButtonElement>('button[aria-label="More options"]')!.click());
+    act(() => findMenuItem(view.container, 'Recurring')!.click());
+    act(() => view.container.querySelector<HTMLElement>('[data-testid="overflow-menu-layer"]')?.click());
+    expect(view.container.querySelector('[data-testid="tasks-day-recurring"]')).toBeNull();
+
+    // Turn Recurring back ON and switch to pure Calendar view -> hidden
+    act(() => view.container.querySelector<HTMLButtonElement>('button[aria-label="More options"]')!.click());
+    act(() => findMenuItem(view.container, 'Recurring')!.click());
+    act(() => view.container.querySelector<HTMLElement>('[data-testid="overflow-menu-layer"]')?.click());
+    expect(view.container.querySelector('[data-testid="tasks-day-recurring"]')).not.toBeNull();
+
+    act(() => view.container.querySelector<HTMLButtonElement>('button[aria-label="Open menu"]')!.click());
+    const calNavBtn = Array.from(
+      view.container.querySelectorAll<HTMLButtonElement>('[data-testid="navigation-drawer"] button')
+    ).find((b) => b.textContent?.trim() === 'Calendar');
+    act(() => calNavBtn!.click());
+    expect(view.container.querySelector('[data-testid="tasks-day-recurring"]')).toBeNull();
+  });
 });
