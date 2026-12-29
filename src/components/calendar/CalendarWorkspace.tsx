@@ -1,10 +1,13 @@
 import { useCallback, useRef, type ReactNode, type RefObject } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { shiftMonth } from '../../domain/calendar';
-import { type CalendarMonthHandle, CalendarMonthView } from './CalendarMonthView';
+import { CalendarMonthView } from './CalendarMonthView';
 import { type CalendarSwipeEvent, calendarHeaderTitle, shiftWeek } from './calendarNav';
 import type { ActiveMainView } from './calendarStorage';
 import { addDays, formatDate, formatLocaleDate } from '../../domain/dateUtils';
+import type { useCalendarPullGesture } from '../../hooks/useCalendarPullGesture';
+import type { useCalendarState } from '../../hooks/useCalendarState';
+import type { useDerivedTasks } from '../../hooks/useDerivedTasks';
 import type { LayoutMode } from '../../hooks/useLayoutMode';
 import type { Task } from '../../types/task';
 import { RecurringTasksSection } from '../RecurringTasksSection';
@@ -21,6 +24,10 @@ import {
 } from './SwipeableMonthTitle';
 import { TodayCalendarIcon } from './TodayCalendarIcon';
 
+type CalendarState = ReturnType<typeof useCalendarState>;
+type DerivedTaskLists = ReturnType<typeof useDerivedTasks>;
+type AreaPointerProps = ReturnType<typeof useCalendarPullGesture>['areaPointerProps'];
+
 interface CalendarWorkspaceProps {
   layout: LayoutMode;
   activeView: ActiveMainView;
@@ -30,32 +37,9 @@ interface CalendarWorkspaceProps {
   todayKey: string;
   todayDate: Date;
   calAreaRef: RefObject<HTMLDivElement | null>;
-  monthViewRef: RefObject<CalendarMonthHandle | null>;
-  calScrollRef: RefObject<HTMLDivElement | null>;
-  areaPointerProps: Record<string, unknown>;
-  calSelectedDate: string | null;
-  setCalSelectedDate: (dateStr: string | null) => void;
-  calYear: number;
-  setCalYear: (year: number) => void;
-  calMonth: number;
-  setCalMonth: (month: number) => void;
-  setCalExpanded: React.Dispatch<React.SetStateAction<boolean>>;
-  effectiveExpanded: boolean;
-  isMonthYearPickerOpen: boolean;
-  setIsMonthYearPickerOpen: (open: boolean) => void;
-  handleStepCalendar: (delta: -1 | 1) => void;
-  handleJumpToToday: () => void;
-  handleSelectMonthYear: (year: number, monthIndex: number) => void;
-  activeTasks: Task[];
-  displayedTasks: Task[];
-  calCompletedTasks: Task[];
-  calOverdueTasks: Task[];
-  customOverdueTasks: Task[];
-  customRecurringTasks: Task[];
-  customRecurringSubtitles?: ReadonlyMap<string, string>;
-  customSoonTasks: Task[];
-  collapsedGroups: Record<string, boolean>;
-  toggleGroup: (id: string) => void;
+  areaPointerProps: AreaPointerProps;
+  calendar: CalendarState;
+  lists: DerivedTaskLists;
   showDetails: boolean;
   selectedTaskId: string | null;
   taskCardActions: TaskCardActionCallbacks;
@@ -76,32 +60,9 @@ export function CalendarWorkspace({
   todayKey,
   todayDate,
   calAreaRef,
-  monthViewRef,
-  calScrollRef,
   areaPointerProps,
-  calSelectedDate,
-  setCalSelectedDate,
-  calYear,
-  setCalYear,
-  calMonth,
-  setCalMonth,
-  setCalExpanded,
-  effectiveExpanded,
-  isMonthYearPickerOpen,
-  setIsMonthYearPickerOpen,
-  handleStepCalendar,
-  handleJumpToToday,
-  handleSelectMonthYear,
-  activeTasks,
-  displayedTasks,
-  calCompletedTasks,
-  calOverdueTasks,
-  customOverdueTasks,
-  customRecurringTasks,
-  customRecurringSubtitles,
-  customSoonTasks,
-  collapsedGroups,
-  toggleGroup,
+  calendar,
+  lists,
   showDetails,
   selectedTaskId,
   taskCardActions,
@@ -112,6 +73,35 @@ export function CalendarWorkspace({
   renderOverflowButton,
   renderPureSoonList,
 }: CalendarWorkspaceProps) {
+  const {
+    calSelectedDate,
+    setCalSelectedDate,
+    calYear,
+    setCalYear,
+    calMonth,
+    setCalMonth,
+    setCalExpanded,
+    effectiveExpanded,
+    isMonthYearPickerOpen,
+    setIsMonthYearPickerOpen,
+    monthViewRef,
+    calScrollRef,
+    collapsedGroups,
+    toggleGroup,
+    handleStepCalendar,
+    handleJumpToToday,
+    handleSelectMonthYear,
+  } = calendar;
+  const {
+    activeTasks,
+    displayedTasks,
+    calCompletedTasks,
+    calOverdueTasks,
+    customOverdueTasks,
+    customRecurringTasks,
+    customRecurringSubtitles,
+    customSoonTasks,
+  } = lists;
   const monthTitleRef = useRef<SwipeableMonthTitleHandle>(null);
 
   const handleCalendarSwipeProgress = useCallback((event: CalendarSwipeEvent) => {
@@ -397,6 +387,17 @@ export function CalendarWorkspace({
     );
   };
 
+  const renderSelectedDayScroller = (className: string, listClassName?: string) => {
+    if (!calSelectedDate) return null;
+    return (
+      <div ref={calScrollRef} data-task-scroll-container="true" className={className}>
+        {listClassName !== undefined
+          ? renderSelectedDayListContent(calSelectedDate, undefined, listClassName)
+          : renderSelectedDayListContent(calSelectedDate)}
+      </div>
+    );
+  };
+
   const renderDesktopCalendarMonthPane = (className: string) => (
     <section
       aria-label="Calendar month"
@@ -439,18 +440,9 @@ export function CalendarWorkspace({
           {includeOverflow && renderOverflowButton('desktop')}
         </div>
 
-        {calSelectedDate && (
-          <div
-            ref={calScrollRef}
-            data-task-scroll-container="true"
-            className="flex-1 overflow-y-auto overscroll-y-contain scroll-stable min-h-0 px-4 pt-2 pb-20"
-          >
-            {renderSelectedDayListContent(
-              calSelectedDate,
-              undefined,
-              isThreePaneDashboard ? undefined : 'max-w-3xl mx-auto w-full'
-            )}
-          </div>
+        {renderSelectedDayScroller(
+          'flex-1 overflow-y-auto overscroll-y-contain scroll-stable min-h-0 px-4 pt-2 pb-20',
+          isThreePaneDashboard ? undefined : 'max-w-3xl mx-auto w-full'
         )}
       </section>
     );
@@ -514,13 +506,9 @@ export function CalendarWorkspace({
                     />
                   </div>
                   {calSelectedDate ? (
-                    <div
-                      ref={calScrollRef}
-                      data-task-scroll-container="true"
-                      className="min-h-0 overflow-y-auto overscroll-y-contain scroll-stable px-3 sm:px-4 pt-2 pb-20"
-                    >
-                      {renderSelectedDayListContent(calSelectedDate)}
-                    </div>
+                    renderSelectedDayScroller(
+                      'min-h-0 overflow-y-auto overscroll-y-contain scroll-stable px-3 sm:px-4 pt-2 pb-20'
+                    )
                   ) : (
                     <div />
                   )}
@@ -543,14 +531,8 @@ export function CalendarWorkspace({
                     }
                   />
                 </div>
-                {calSelectedDate && (
-                  <div
-                    ref={calScrollRef}
-                    data-task-scroll-container="true"
-                    className="flex-1 overflow-y-auto overscroll-y-contain min-h-0 border-t border-line px-3 sm:px-5 pt-2 pb-20"
-                  >
-                    {renderSelectedDayListContent(calSelectedDate)}
-                  </div>
+                {renderSelectedDayScroller(
+                  'flex-1 overflow-y-auto overscroll-y-contain min-h-0 border-t border-line px-3 sm:px-5 pt-2 pb-20'
                 )}
               </div>
             </div>

@@ -118,6 +118,40 @@ export function useQuickAddForm({
   const defaultDueAtRef = useLatest(defaultDueAt);
   const defaultSomedayRef = useLatest(defaultSomeday);
 
+  const resetFixedOnlyFields = useCallback(() => {
+    setWeekdays([]);
+    setUseMonthDay(false);
+    setMonthDay(1);
+  }, []);
+
+  const applyEndOnDateOrNever = useCallback((endOnDateValue: string | null | undefined) => {
+    if (endOnDateValue) {
+      setEndMode('on_date');
+      setEndOnDate(endOnDateValue);
+    } else {
+      setEndMode('never');
+      setEndOnDate('');
+    }
+    setEndAfterCount('');
+  }, []);
+
+  const resetRepeatDefaults = useCallback(() => {
+    setIsRecurring(false);
+    setRecurrenceType('fixed_interval');
+    setIntervalValue(1);
+    setMaxIntervalValue(2);
+    setMinInput('1');
+    setMaxInput('');
+    setIntervalUnit('days');
+    resetFixedOnlyFields();
+    const curMonth = new Date().getMonth() + 1;
+    setAnnualStartMonth(curMonth);
+    setAnnualStartDay(1);
+    setAnnualEndMonth(curMonth);
+    setAnnualEndDay(daysInAnnualMonth(curMonth));
+    applyEndOnDateOrNever(null);
+  }, [applyEndOnDateOrNever, resetFixedOnlyFields]);
+
   const applyCreateDefaults = useCallback(
     (
       currentDefaultDueAt: string | null | undefined,
@@ -133,24 +167,7 @@ export function useQuickAddForm({
           : dueAtForSelectedDay(currentDefaultDueAt, currentTodayStr)
       );
       setCompletedDate(null);
-      setIsRecurring(false);
-      setRecurrenceType('fixed_interval');
-      setIntervalValue(1);
-      setMaxIntervalValue(2);
-      setMinInput('1');
-      setMaxInput('');
-      setIntervalUnit('days');
-      setWeekdays([]);
-      setUseMonthDay(false);
-      setMonthDay(1);
-      const curMonth = new Date().getMonth() + 1;
-      setAnnualStartMonth(curMonth);
-      setAnnualStartDay(1);
-      setAnnualEndMonth(curMonth);
-      setAnnualEndDay(daysInAnnualMonth(curMonth));
-      setEndMode('never');
-      setEndOnDate('');
-      setEndAfterCount('');
+      resetRepeatDefaults();
       setInitialLastDoneDate(null);
       setFirstOpenDate(null);
       setAlreadyDoneMenu(false);
@@ -163,7 +180,7 @@ export function useQuickAddForm({
       setDateMenuOpen(false);
       setRepeatMenuOpen(false);
     },
-    []
+    [resetRepeatDefaults]
   );
 
   const resetForm = useCallback(
@@ -224,17 +241,8 @@ export function useQuickAddForm({
           setMinInput('1');
           setMaxInput('');
           setIntervalUnit('years');
-          setWeekdays([]);
-          setUseMonthDay(false);
-          setMonthDay(1);
-          if (r.endOnDate) {
-            setEndMode('on_date');
-            setEndOnDate(r.endOnDate);
-          } else {
-            setEndMode('never');
-            setEndOnDate('');
-          }
-          setEndAfterCount('');
+          resetFixedOnlyFields();
+          applyEndOnDateOrNever(r.endOnDate);
         } else if (isApproxTask) {
           const { min, max, unit } = getWindowBounds(r);
           setRecurrenceType('after_completion');
@@ -244,17 +252,8 @@ export function useQuickAddForm({
           setMinInput(String(min));
           setMaxInput(String(max));
           setIntervalUnit(unit);
-          setWeekdays([]);
-          setUseMonthDay(false);
-          setMonthDay(1);
-          if (r.endOnDate) {
-            setEndMode('on_date');
-            setEndOnDate(r.endOnDate);
-          } else {
-            setEndMode('never');
-            setEndOnDate('');
-          }
-          setEndAfterCount('');
+          resetFixedOnlyFields();
+          applyEndOnDateOrNever(r.endOnDate);
         } else {
           setRecurrenceType('fixed_interval');
           setDueAt(initialTask.dueAt ? getDueDatePart(initialTask.dueAt) : null);
@@ -267,17 +266,13 @@ export function useQuickAddForm({
           setUseMonthDay(r.monthDay != null);
           setMonthDay(r.monthDay ?? 1);
           if (r.endOnDate) {
-            setEndMode('on_date');
-            setEndOnDate(r.endOnDate);
-            setEndAfterCount('');
+            applyEndOnDateOrNever(r.endOnDate);
           } else if (r.endAfterCount != null && r.endAfterCount > 0) {
             setEndMode('after_count');
             setEndAfterCount(String(r.endAfterCount));
             setEndOnDate('');
           } else {
-            setEndMode('never');
-            setEndOnDate('');
-            setEndAfterCount('');
+            applyEndOnDateOrNever(null);
           }
         }
       } else {
@@ -295,23 +290,7 @@ export function useQuickAddForm({
                   : dueAtForSelectedDay(defaultDueAt, formatDate(new Date()))
                 : null
         );
-        setRecurrenceType('fixed_interval');
-        setIntervalValue(1);
-        setMaxIntervalValue(2);
-        setMinInput('1');
-        setMaxInput('');
-        setIntervalUnit('days');
-        setWeekdays([]);
-        setUseMonthDay(false);
-        setMonthDay(1);
-        const curMonth = new Date().getMonth() + 1;
-        setAnnualStartMonth(curMonth);
-        setAnnualStartDay(1);
-        setAnnualEndMonth(curMonth);
-        setAnnualEndDay(daysInAnnualMonth(curMonth));
-        setEndMode('never');
-        setEndOnDate('');
-        setEndAfterCount('');
+        resetRepeatDefaults();
       }
       const openRepeatByDefault = !!initialTask.recurrence;
       setPanel(openRepeatByDefault ? 'repeat' : 'none');

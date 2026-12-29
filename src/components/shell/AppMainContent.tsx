@@ -1,6 +1,5 @@
-import type { Dispatch, MouseEvent, RefObject, SetStateAction } from 'react';
+import type { MouseEvent, RefObject } from 'react';
 import { MoreVertical } from 'lucide-react';
-import type { CalendarMonthHandle } from '../calendar/CalendarMonthView';
 import type { ActiveMainView } from '../calendar/calendarStorage';
 import { CalendarWorkspace } from '../calendar/CalendarWorkspace';
 import { CustomOffCalendarView } from '../CustomView';
@@ -8,14 +7,19 @@ import { RecurringTasksView } from '../RecurringTasksView';
 import { TaskSearchView } from '../search/TaskSearchView';
 import { SomedayTasksView } from '../SomedayTasksView';
 import { SoonView } from '../soon/SoonView';
+import type { useCalendarPullGesture } from '../../hooks/useCalendarPullGesture';
+import type { useCalendarState } from '../../hooks/useCalendarState';
+import type { useDerivedTasks } from '../../hooks/useDerivedTasks';
 import type { useLayoutMode } from '../../hooks/useLayoutMode';
 import type { useTaskActions } from '../../hooks/useTaskActions';
-import type { Task } from '../../types/task';
 import type { NavSyncAttention } from './navAttention';
 import { NavMenuButton } from './NavigationDrawer';
 
 type LayoutState = ReturnType<typeof useLayoutMode>;
 type TaskActionsState = ReturnType<typeof useTaskActions>;
+type CalendarState = ReturnType<typeof useCalendarState>;
+type DerivedTaskLists = ReturnType<typeof useDerivedTasks>;
+type AreaPointerProps = ReturnType<typeof useCalendarPullGesture>['areaPointerProps'];
 
 interface AppMainContentProps {
   layout: LayoutState;
@@ -42,35 +46,9 @@ interface AppMainContentProps {
   moreButtonRef: RefObject<HTMLButtonElement | null>;
   searchInputRef: RefObject<HTMLInputElement | null>;
   calAreaRef: RefObject<HTMLDivElement | null>;
-  monthViewRef: RefObject<CalendarMonthHandle | null>;
-  calScrollRef: RefObject<HTMLDivElement | null>;
-  areaPointerProps: Record<string, unknown>;
-  calSelectedDate: string | null;
-  setCalSelectedDate: (date: string | null) => void;
-  calYear: number;
-  setCalYear: (year: number) => void;
-  calMonth: number;
-  setCalMonth: (month: number) => void;
-  setCalExpanded: Dispatch<SetStateAction<boolean>>;
-  effectiveExpanded: boolean;
-  isMonthYearPickerOpen: boolean;
-  setIsMonthYearPickerOpen: (open: boolean) => void;
-  handleStepCalendar: (delta: -1 | 1) => void;
-  handleJumpToToday: () => void;
-  handleSelectMonthYear: (year: number, monthIndex: number) => void;
-  collapsedGroups: Record<string, boolean>;
-  toggleGroup: (id: string) => void;
-  activeTasks: Task[];
-  displayedTasks: Task[];
-  calCompletedTasks: Task[];
-  calOverdueTasks: Task[];
-  customOverdueTasks: Task[];
-  customRecurringTasks: Task[];
-  customRecurringSubtitles: ReadonlyMap<string, string>;
-  customSoonTasks: Task[];
-  customCompletedTasks: Task[];
-  soonTasks: Task[];
-  somedayTasks: Task[];
+  areaPointerProps: AreaPointerProps;
+  calendar: CalendarState;
+  lists: DerivedTaskLists;
   actions: TaskActionsState;
   handleDragActiveChange: (active: boolean) => void;
 }
@@ -101,38 +79,22 @@ export function AppMainContent({
   moreButtonRef,
   searchInputRef,
   calAreaRef,
-  monthViewRef,
-  calScrollRef,
   areaPointerProps,
-  calSelectedDate,
-  setCalSelectedDate,
-  calYear,
-  setCalYear,
-  calMonth,
-  setCalMonth,
-  setCalExpanded,
-  effectiveExpanded,
-  isMonthYearPickerOpen,
-  setIsMonthYearPickerOpen,
-  handleStepCalendar,
-  handleJumpToToday,
-  handleSelectMonthYear,
-  collapsedGroups,
-  toggleGroup,
-  activeTasks,
-  displayedTasks,
-  calCompletedTasks,
-  calOverdueTasks,
-  customOverdueTasks,
-  customRecurringTasks,
-  customRecurringSubtitles,
-  customSoonTasks,
-  customCompletedTasks,
-  soonTasks,
-  somedayTasks,
+  calendar,
+  lists,
   actions,
   handleDragActiveChange,
 }: AppMainContentProps) {
+  const { collapsedGroups, toggleGroup } = calendar;
+  const {
+    activeTasks,
+    customOverdueTasks,
+    customRecurringTasks,
+    customSoonTasks,
+    customCompletedTasks,
+    soonTasks,
+    somedayTasks,
+  } = lists;
   const renderNavMenuButton = () => (
     <NavMenuButton
       buttonRef={navMenuButtonRef}
@@ -317,32 +279,9 @@ export function AppMainContent({
       todayKey={todayKey}
       todayDate={todayDate}
       calAreaRef={calAreaRef}
-      monthViewRef={monthViewRef}
-      calScrollRef={calScrollRef}
       areaPointerProps={areaPointerProps}
-      calSelectedDate={calSelectedDate}
-      setCalSelectedDate={setCalSelectedDate}
-      calYear={calYear}
-      setCalYear={setCalYear}
-      calMonth={calMonth}
-      setCalMonth={setCalMonth}
-      setCalExpanded={setCalExpanded}
-      effectiveExpanded={effectiveExpanded}
-      isMonthYearPickerOpen={isMonthYearPickerOpen}
-      setIsMonthYearPickerOpen={setIsMonthYearPickerOpen}
-      handleStepCalendar={handleStepCalendar}
-      handleJumpToToday={handleJumpToToday}
-      handleSelectMonthYear={handleSelectMonthYear}
-      activeTasks={activeTasks}
-      displayedTasks={displayedTasks}
-      calCompletedTasks={calCompletedTasks}
-      calOverdueTasks={calOverdueTasks}
-      customOverdueTasks={customOverdueTasks}
-      customRecurringTasks={customRecurringTasks}
-      customRecurringSubtitles={customRecurringSubtitles}
-      customSoonTasks={customSoonTasks}
-      collapsedGroups={collapsedGroups}
-      toggleGroup={toggleGroup}
+      calendar={calendar}
+      lists={lists}
       showDetails={showDetails}
       selectedTaskId={selectedTaskId}
       taskCardActions={actions.taskCardActions}

@@ -378,20 +378,20 @@ export function getNextWindowRange(
 
     if (todayStr > endStr) return null;
 
-    const endOnDate = task.recurrence.endOnDate ?? null;
-    if (endOnDate && startStr > endOnDate) return null;
-    const endClipped = !!(endOnDate && endStr > endOnDate);
-    if (endClipped) {
-      endStr = endOnDate!;
-    }
-    range = {
-      startStr,
-      endStr,
-      ...(endClipped ? { endClipped: true } : {}),
-    };
+    range = { startStr, endStr };
   }
 
   if (!range) return null;
+
+  const endOnDate = task.recurrence.endOnDate ?? null;
+  if (endOnDate && range.startStr > endOnDate) return null;
+  if (endOnDate && range.endStr > endOnDate) {
+    range = {
+      ...range,
+      endStr: endOnDate,
+      endClipped: true,
+    };
+  }
 
   const snoozedUntil = normalizeSnoozedDate(task.snoozedUntil);
   if (snoozedUntil && snoozedUntil > todayStr) {

@@ -258,8 +258,9 @@ function resolveAnnualCycles(
 }
 
 /**
- * Resolve the active (non-overdue) or next upcoming annual window range before snooze clipping.
- * Returns null when stopped, overdue, or when `endOnDate` excludes the next cycle.
+ * Resolve the active (non-overdue) or next upcoming annual window range before
+ * `endOnDate` and `snoozedUntil` clipping. Returns null when stopped or overdue.
+ * The only caller, `getNextWindowRange`, applies both clips.
  */
 export function getNextAnnualWindowRange(
   task: Pick<Task, 'recurrence' | 'completionHistory'> &
@@ -269,22 +270,15 @@ export function getNextAnnualWindowRange(
   const resolved = resolveAnnualCycles(task, now);
   if (resolved.stopped || resolved.cycles.length === 0) return null;
 
-  let cycle: AnnualCycleInstance;
-  if (resolved.currActive) {
-    cycle = resolved.cycles[resolved.lastStartedIdx];
-    if (resolved.todayStr > cycle.endStr) return null;
-  } else {
-    cycle = resolved.cycles[resolved.nextIdx];
-    if (resolved.endOnDate && cycle.startStr > resolved.endOnDate) return null;
-  }
+  const cycle = resolved.currActive
+    ? resolved.cycles[resolved.lastStartedIdx]
+    : resolved.cycles[resolved.nextIdx];
+  if (resolved.currActive && resolved.todayStr > cycle.endStr) return null;
 
-  const endClipped = !!(resolved.endOnDate && cycle.endStr > resolved.endOnDate);
-  const endStr = endClipped ? resolved.endOnDate! : cycle.endStr;
   return {
     startStr: cycle.startStr,
-    endStr,
+    endStr: cycle.endStr,
     annualWindow: cycle.window,
-    ...(endClipped ? { endClipped: true } : {}),
   };
 }
 

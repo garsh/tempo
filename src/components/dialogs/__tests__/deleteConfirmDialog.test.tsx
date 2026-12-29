@@ -2,10 +2,8 @@
 import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CalendarMonthView } from '../calendar/CalendarMonthView';
-import { DeleteConfirmDialog } from '../dialogs/DeleteConfirmDialog';
-import { QuickAddSheet } from '../quickAdd/QuickAddSheet';
-import type { Task } from '../../types/task';
+import type { Task } from '../../../types/task';
+import { DeleteConfirmDialog } from '../DeleteConfirmDialog';
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 function mount(ui: ReactElement) {
@@ -155,118 +153,6 @@ afterEach(() => {
 
       expect(view.container.textContent).toContain('1 past completion');
       expect(view.container.textContent).not.toContain('2 past completions');
-      view.unmount();
-    });
-  });
-
-  describe('QuickAddSheet', () => {
-    it('shows Soon chip when opened with explicit defaultDueAt={null}', () => {
-      const view = mount(
-        <QuickAddSheet
-          isOpen={true}
-          defaultDueAt={null}
-          onSave={vi.fn()}
-          onClose={vi.fn()}
-        />
-      );
-      const dateBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Date"]');
-      expect(dateBtn).toBeTruthy();
-      expect(dateBtn!.textContent).toContain('Soon');
-      view.unmount();
-    });
-
-    it('renders Completion History panel for existing window task and calls onRemoveCompletionTimestamp', () => {
-      vi.useFakeTimers();
-      vi.setSystemTime(new Date(2026, 4, 20, 12, 0));
-
-      const tsMay12 = new Date(2026, 4, 12, 12, 0, 0).getTime();
-      const existingWindowTask = makeTask('edit-win', 'Change HVAC filter', {
-        recurrence: {
-          type: 'after_completion',
-          intervalValue: 2,
-          maxIntervalValue: 3,
-          intervalUnit: 'months',
-        },
-        completionHistory: [tsMay12],
-      });
-
-      const onLogCompletionDate = vi.fn();
-      const onRemoveCompletionTimestamp = vi.fn();
-
-      const view = mount(
-        <QuickAddSheet
-          isOpen={true}
-          initialTask={existingWindowTask}
-          onSave={vi.fn()}
-          onClose={vi.fn()}
-          onLogCompletionDate={onLogCompletionDate}
-          onRemoveCompletionTimestamp={onRemoveCompletionTimestamp}
-        />
-      );
-
-      const repeatBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Repeat"]');
-      expect(repeatBtn).toBeTruthy();
-      expect(repeatBtn!.textContent).toContain('Approx');
-      const lastDoneBtn = view.container.querySelector<HTMLButtonElement>('button[aria-label="Last done"]');
-      expect(lastDoneBtn).toBeTruthy();
-      expect(lastDoneBtn!.textContent).toContain('Last done:');
-
-      const panel = view.container.querySelector('[data-testid="completion-history-panel"]');
-      expect(panel).toBeTruthy();
-      expect(panel!.textContent).toContain('Done 1 time');
-
-      const logInput = panel!.querySelector<HTMLInputElement>('input[aria-label="Log past completion date"]');
-      expect(logInput).toBeTruthy();
-
-      const removeBtn = panel!.querySelector<HTMLButtonElement>('button[aria-label="Remove completion on 2026-05-12"]');
-      expect(removeBtn).toBeTruthy();
-
-      act(() => {
-        removeBtn!.click();
-      });
-
-      expect(onRemoveCompletionTimestamp).toHaveBeenCalledWith('edit-win', tsMay12);
-      view.unmount();
-    });
-  });
-
-  describe('CalendarMonthView', () => {
-    it("keeps today's date distinctly highlighted when another day is selected", () => {
-      vi.useFakeTimers();
-      vi.setSystemTime(new Date(2026, 4, 20, 12, 0));
-
-      const view = mount(
-        <CalendarMonthView
-          tasks={[]}
-          year={2026}
-          monthIndex={4}
-          selectedDateStr="2026-05-15"
-          expanded={true}
-          onToggleExpanded={vi.fn()}
-          onMonthChange={vi.fn()}
-          onSelectDate={vi.fn()}
-        />
-      );
-
-      const todayBtn = view.container.querySelector<HTMLButtonElement>('button[data-date="2026-05-20"]');
-      const selectedBtn = view.container.querySelector<HTMLButtonElement>('button[data-date="2026-05-15"]');
-
-      expect(todayBtn).toBeTruthy();
-      expect(selectedBtn).toBeTruthy();
-      expect(todayBtn!.getAttribute('aria-current')).toBe('date');
-      expect(selectedBtn!.getAttribute('aria-current')).toBeNull();
-
-      const todayNumeral = todayBtn!.querySelector('span');
-      const selectedNumeral = selectedBtn!.querySelector('span');
-
-      expect(todayNumeral!.className).toContain('bg-accent-soft');
-      expect(todayNumeral!.className).toContain('ring-1');
-      expect(todayNumeral!.className).toContain('text-accent');
-      expect(todayNumeral!.className).not.toContain('bg-accent text-white');
-
-      expect(selectedNumeral!.className).toContain('bg-accent');
-      expect(selectedNumeral!.className).toContain('text-white');
-
       view.unmount();
     });
   });

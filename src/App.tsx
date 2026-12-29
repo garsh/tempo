@@ -61,30 +61,7 @@ export function App() {
 
   const todayKey = useTodayKey();
   const todayDate = useMemo(() => parseDate(todayKey), [todayKey]);
-  const {
-    calSelectedDate,
-    setCalSelectedDate,
-    calYear,
-    setCalYear,
-    calMonth,
-    setCalMonth,
-    calExpanded,
-    setCalExpanded,
-    effectiveExpanded,
-    isMonthYearPickerOpen,
-    setIsMonthYearPickerOpen,
-    monthViewRef,
-    calScrollRef,
-    readCalScrollTop,
-    restoreCalScrollTop,
-    collapsedGroups,
-    setCollapsedGroups,
-    toggleGroup,
-    applyCalendarTarget,
-    handleStepCalendar,
-    handleJumpToToday,
-    handleSelectMonthYear,
-  } = useCalendarState({ todayKey, isSplit: layout.isSplit });
+  const calendar = useCalendarState({ todayKey, isSplit: layout.isSplit });
 
   useEffect(() => {
     saveStoredActiveView(activeView);
@@ -121,10 +98,10 @@ export function App() {
 
   const { handleDragActiveChange, cancelPull, areaPointerProps } = useCalendarPullGesture({
     calAreaRef,
-    calScrollRef,
-    monthViewRef,
-    calExpanded,
-    setCalExpanded,
+    calScrollRef: calendar.calScrollRef,
+    monthViewRef: calendar.monthViewRef,
+    calExpanded: calendar.calExpanded,
+    setCalExpanded: calendar.setCalExpanded,
     active: !layout.isSplit && hasCalendarGrid && !isSearchOpen,
   });
 
@@ -168,22 +145,9 @@ export function App() {
     showInfoToast,
   });
 
-  const {
-    activeTasks,
-    displayedTasks,
-    calCompletedTasks,
-    calOverdueTasks,
-    customOverdueTasks,
-    customRecurringTasks,
-    customRecurringSubtitles,
-    customSoonTasks,
-    customCompletedTasks,
-    soonTasks,
-    somedayTasks,
-    snoozedCount,
-  } = useDerivedTasks({
+  const lists = useDerivedTasks({
     allTasks,
-    calSelectedDate,
+    calSelectedDate: calendar.calSelectedDate,
     todayKey,
     todayDate,
     prefs,
@@ -206,18 +170,18 @@ export function App() {
     showRecurring: prefs.showRecurring,
     showUndated: prefs.showUndated,
     isSearchOpen,
-    calSelectedDate,
-    collapsedGroups,
+    calSelectedDate: calendar.calSelectedDate,
+    collapsedGroups: calendar.collapsedGroups,
   });
 
   const actions = useTaskActions({
-    activeTasks,
+    activeTasks: lists.activeTasks,
     selectedTaskId,
     editingTask,
     setEditingTask,
     setIsTaskModalOpen,
     closeTaskEditor,
-    calSelectedDate,
+    calSelectedDate: calendar.calSelectedDate,
     todayKey,
     todayDate,
     newTaskPosition: prefs.newTaskPosition,
@@ -231,15 +195,15 @@ export function App() {
     takePendingUndo,
     endUndoConsume,
     onAfterCreateTask: handleAfterCreateTask,
-    setCollapsedGroups,
+    setCollapsedGroups: calendar.setCollapsedGroups,
   });
 
   const openSearch = useCallback(() => {
     cancelPull();
-    savedCalScrollTopRef.current = readCalScrollTop();
+    savedCalScrollTopRef.current = calendar.readCalScrollTop();
     setOverflowAnchor(null);
     setIsSearchOpen(true);
-  }, [cancelPull, readCalScrollTop]);
+  }, [cancelPull, calendar.readCalScrollTop]);
 
   const closeSearch = useCallback((restoreFocus = true) => {
     restoreNavFocusRef.current = restoreFocus;
@@ -258,22 +222,28 @@ export function App() {
         if (prefs.hideCompleted) {
           updatePrefs({ hideCompleted: false });
         }
-        setCollapsedGroups((prev) =>
+        calendar.setCollapsedGroups((prev) =>
           prev['cal-completed'] ? { ...prev, 'cal-completed': false } : prev
         );
       }
       const [y, m] = dateStr.split('-').map(Number);
       if (!Number.isNaN(y) && !Number.isNaN(m)) {
-        applyCalendarTarget({ year: y, monthIndex: m - 1, dateStr });
+        calendar.applyCalendarTarget({ year: y, monthIndex: m - 1, dateStr });
       }
     },
-    [applyCalendarTarget, setCollapsedGroups, prefs.hideCompleted, prefs.showDated, updatePrefs]
+    [
+      calendar.applyCalendarTarget,
+      calendar.setCollapsedGroups,
+      prefs.hideCompleted,
+      prefs.showDated,
+      updatePrefs,
+    ]
   );
 
   useLayoutEffect(() => {
     if (isSearchOpen) return;
     if (savedCalScrollTopRef.current != null) {
-      restoreCalScrollTop(savedCalScrollTopRef.current);
+      calendar.restoreCalScrollTop(savedCalScrollTopRef.current);
     }
     savedCalScrollTopRef.current = null;
     if (restoreNavFocusRef.current) {
@@ -283,7 +253,7 @@ export function App() {
         : moreButtonRef.current;
       focusTarget?.focus({ preventScroll: true });
     }
-  }, [isSearchOpen, restoreCalScrollTop]);
+  }, [isSearchOpen, calendar.restoreCalScrollTop]);
 
   const hasBlockingModal =
     isTaskModalOpen ||
@@ -295,7 +265,7 @@ export function App() {
     !!actions.skipOccurrenceTask ||
     !!actions.deleteConfirmTask ||
     !!actions.pendingMove ||
-    isMonthYearPickerOpen;
+    calendar.isMonthYearPickerOpen;
 
   const canUseNavShortcuts = !isSearchOpen && !hasBlockingModal;
   const switchView = (view: ActiveMainView) => () => {
@@ -316,13 +286,13 @@ export function App() {
         ? () => {
             setOverflowAnchor(null);
             if (!hasCalendarGrid) setActiveView('calendar');
-            handleJumpToToday();
+            calendar.handleJumpToToday();
           }
         : undefined,
       onPrevPeriod:
-        canUseNavShortcuts && hasCalendarGrid ? () => handleStepCalendar(-1) : undefined,
+        canUseNavShortcuts && hasCalendarGrid ? () => calendar.handleStepCalendar(-1) : undefined,
       onNextPeriod:
-        canUseNavShortcuts && hasCalendarGrid ? () => handleStepCalendar(1) : undefined,
+        canUseNavShortcuts && hasCalendarGrid ? () => calendar.handleStepCalendar(1) : undefined,
       onEscape: () => {
         if (actions.pendingMove) return;
         if (showShortcutsHelp) {
@@ -360,7 +330,7 @@ export function App() {
       },
       onOpenHelp: !hasBlockingModal ? () => setShowShortcutsHelp(true) : undefined,
     },
-    !isMonthYearPickerOpen && !actions.pendingMove
+    !calendar.isMonthYearPickerOpen && !actions.pendingMove
   );
 
   const openOverflow = (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -372,7 +342,7 @@ export function App() {
     showDated: prefs.showDated,
     showUndated: prefs.showUndated,
     newTaskDefaultDate: prefs.newTaskDefaultDate,
-    selectedDateStr: calSelectedDate,
+    selectedDateStr: calendar.calSelectedDate,
   });
   const activeNav: NavDestinationId = isSearchOpen ? 'search' : activeView;
   const syncPhaseForUi: SyncStatusSnapshot['phase'] =
@@ -403,7 +373,7 @@ export function App() {
     syncPhase: syncPhaseForUi,
     syncNeedsAuth,
     isSignedIn: Boolean(syncStatus.account),
-    snoozedCount,
+    snoozedCount: lists.snoozedCount,
     onSelectCustom: () => selectMainView('custom'),
     onSelectCalendar: () => selectMainView('calendar'),
     onSelectSoon: () => selectMainView('soon'),
@@ -490,35 +460,9 @@ export function App() {
             moreButtonRef={moreButtonRef}
             searchInputRef={searchInputRef}
             calAreaRef={calAreaRef}
-            monthViewRef={monthViewRef}
-            calScrollRef={calScrollRef}
             areaPointerProps={areaPointerProps}
-            calSelectedDate={calSelectedDate}
-            setCalSelectedDate={setCalSelectedDate}
-            calYear={calYear}
-            setCalYear={setCalYear}
-            calMonth={calMonth}
-            setCalMonth={setCalMonth}
-            setCalExpanded={setCalExpanded}
-            effectiveExpanded={effectiveExpanded}
-            isMonthYearPickerOpen={isMonthYearPickerOpen}
-            setIsMonthYearPickerOpen={setIsMonthYearPickerOpen}
-            handleStepCalendar={handleStepCalendar}
-            handleJumpToToday={handleJumpToToday}
-            handleSelectMonthYear={handleSelectMonthYear}
-            collapsedGroups={collapsedGroups}
-            toggleGroup={toggleGroup}
-            activeTasks={activeTasks}
-            displayedTasks={displayedTasks}
-            calCompletedTasks={calCompletedTasks}
-            calOverdueTasks={calOverdueTasks}
-            customOverdueTasks={customOverdueTasks}
-            customRecurringTasks={customRecurringTasks}
-            customRecurringSubtitles={customRecurringSubtitles}
-            customSoonTasks={customSoonTasks}
-            customCompletedTasks={customCompletedTasks}
-            soonTasks={soonTasks}
-            somedayTasks={somedayTasks}
+            calendar={calendar}
+            lists={lists}
             actions={actions}
             handleDragActiveChange={handleDragActiveChange}
           />
@@ -555,8 +499,8 @@ export function App() {
         onRefreshSyncStatus={() => refreshSyncStatus()}
         showShortcutsHelp={showShortcutsHelp}
         onCloseShortcutsHelp={() => setShowShortcutsHelp(false)}
-        calSelectedDate={calSelectedDate}
-        collapsedGroups={collapsedGroups}
+        calSelectedDate={calendar.calSelectedDate}
+        collapsedGroups={calendar.collapsedGroups}
         prefs={prefs}
         updatePrefs={updatePrefs}
         activeView={activeView}

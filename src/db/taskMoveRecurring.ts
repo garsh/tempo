@@ -118,6 +118,81 @@ export async function moveRecurringOccurrenceOnly(params: {
       });
     }
 
+    const saveOccurrenceMove = (history?: {
+      completionHistory: number[];
+      removedCompletions: number[] | undefined;
+    }): Task => {
+      const hasCollision =
+        taskOccursOnDate(task, params.toDate) &&
+        !isSkippedOnDate(task, params.toDate) &&
+        !isCompletedOnDate(task, params.toDate);
+
+      if (params.toDate === origDate) {
+        delete nextRescheduled[origDate];
+        unskip(origDate);
+      } else if (hasCollision) {
+        delete nextRescheduled[origDate];
+        if (!nextSkipped.includes(origDate)) {
+          nextSkipped.push(origDate);
+        }
+      } else {
+        nextRescheduled[origDate] = params.toDate;
+        unskip(origDate);
+        unskip(params.toDate);
+      }
+
+      const cappedRescheduled = capRescheduledDates(nextRescheduled);
+      const nextRescheduledDatesUpdatedAt = buildRescheduledUpdatedAt(cappedRescheduled);
+      const nextRemovedSkipped = removeFromSkippedTombstones(
+        mergeRemovedSkipped(task.removedSkippedDates, addedTombstones),
+        nextSkipped
+      );
+      const skippedDateUpdatedAt = recordSkippedDateUpdates(
+        task.skippedDateUpdatedAt,
+        changedSkipDates(task.skippedDates, nextSkipped),
+        now
+      );
+
+      return {
+        ...task,
+        title: nextTitle,
+        notes: nextNotes,
+        startDate,
+        recurrence: nextRecurrence,
+        ...(nextScheduleUpdatedAt != null
+          ? { scheduleUpdatedAt: nextScheduleUpdatedAt }
+          : { scheduleUpdatedAt: undefined }),
+        ...(history
+          ? {
+              completionHistory: history.completionHistory,
+              ...(history.removedCompletions && history.removedCompletions.length > 0
+                ? { removedCompletions: history.removedCompletions }
+                : { removedCompletions: undefined }),
+            }
+          : {}),
+        skippedDates: nextSkipped,
+        ...(nextRemovedSkipped && nextRemovedSkipped.length > 0
+          ? { removedSkippedDates: nextRemovedSkipped }
+          : { removedSkippedDates: undefined }),
+        ...(skippedDateUpdatedAt && Object.keys(skippedDateUpdatedAt).length > 0
+          ? { skippedDateUpdatedAt }
+          : { skippedDateUpdatedAt: undefined }),
+        ...(cappedRescheduled
+          ? { rescheduledDates: cappedRescheduled }
+          : { rescheduledDates: undefined }),
+        ...(nextRescheduledDatesUpdatedAt
+          ? { rescheduledDatesUpdatedAt: nextRescheduledDatesUpdatedAt }
+          : { rescheduledDatesUpdatedAt: undefined }),
+        ...(nextSortOrderByDate && Object.keys(nextSortOrderByDate).length > 0
+          ? { sortOrderByDate: nextSortOrderByDate }
+          : { sortOrderByDate: undefined }),
+        ...(nextSortOrderByDateUpdatedAt && Object.keys(nextSortOrderByDateUpdatedAt).length > 0
+          ? { sortOrderByDateUpdatedAt: nextSortOrderByDateUpdatedAt }
+          : { sortOrderByDateUpdatedAt: undefined }),
+        updatedAt: now,
+      };
+    };
+
     if (isCompletedOnDate(task, params.fromDate)) {
       const todayStr = formatDate(params.today ?? new Date(now));
       if (params.toDate > todayStr) {
@@ -149,70 +224,10 @@ export async function moveRecurringOccurrenceOnly(params: {
 
       const nextRemovedCompletions = combinedRemoved?.filter((ts) => ts !== toTs);
 
-      const hasCollisionOnTarget =
-        taskOccursOnDate(task, params.toDate) &&
-        !isSkippedOnDate(task, params.toDate) &&
-        !isCompletedOnDate(task, params.toDate);
-
-      if (params.toDate === origDate) {
-        delete nextRescheduled[origDate];
-        unskip(origDate);
-      } else if (hasCollisionOnTarget) {
-        delete nextRescheduled[origDate];
-        if (!nextSkipped.includes(origDate)) {
-          nextSkipped.push(origDate);
-        }
-      } else {
-        nextRescheduled[origDate] = params.toDate;
-        unskip(origDate);
-        unskip(params.toDate);
-      }
-
-      const cappedRescheduled = capRescheduledDates(nextRescheduled);
-      const nextRescheduledDatesUpdatedAt = buildRescheduledUpdatedAt(cappedRescheduled);
-      const nextRemovedSkipped = removeFromSkippedTombstones(
-        mergeRemovedSkipped(task.removedSkippedDates, addedTombstones),
-        nextSkipped
-      );
-      const skippedDateUpdatedAt = recordSkippedDateUpdates(
-        task.skippedDateUpdatedAt,
-        changedSkipDates(task.skippedDates, nextSkipped),
-        now
-      );
-
-      const updated: Task = {
-        ...task,
-        title: nextTitle,
-        notes: nextNotes,
-        startDate,
-        recurrence: nextRecurrence,
-        ...(nextScheduleUpdatedAt != null
-          ? { scheduleUpdatedAt: nextScheduleUpdatedAt }
-          : { scheduleUpdatedAt: undefined }),
+      const updated = saveOccurrenceMove({
         completionHistory: nextHistory,
-        ...(nextRemovedCompletions && nextRemovedCompletions.length > 0
-          ? { removedCompletions: nextRemovedCompletions }
-          : { removedCompletions: undefined }),
-        skippedDates: nextSkipped,
-        ...(nextRemovedSkipped && nextRemovedSkipped.length > 0
-          ? { removedSkippedDates: nextRemovedSkipped }
-          : { removedSkippedDates: undefined }),
-        ...(skippedDateUpdatedAt && Object.keys(skippedDateUpdatedAt).length > 0
-          ? { skippedDateUpdatedAt }
-          : { skippedDateUpdatedAt: undefined }),
-        ...(cappedRescheduled ? { rescheduledDates: cappedRescheduled } : { rescheduledDates: undefined }),
-        ...(nextRescheduledDatesUpdatedAt
-          ? { rescheduledDatesUpdatedAt: nextRescheduledDatesUpdatedAt }
-          : { rescheduledDatesUpdatedAt: undefined }),
-        ...(nextSortOrderByDate && Object.keys(nextSortOrderByDate).length > 0
-          ? { sortOrderByDate: nextSortOrderByDate }
-          : { sortOrderByDate: undefined }),
-        ...(nextSortOrderByDateUpdatedAt && Object.keys(nextSortOrderByDateUpdatedAt).length > 0
-          ? { sortOrderByDateUpdatedAt: nextSortOrderByDateUpdatedAt }
-          : { sortOrderByDateUpdatedAt: undefined }),
-        updatedAt: now,
-      };
-
+        removedCompletions: nextRemovedCompletions,
+      });
       await db.tasks.put(updated);
       recordDiagEvent(
         'move_completion',
@@ -221,66 +236,7 @@ export async function moveRecurringOccurrenceOnly(params: {
       return { task: updated, previousTask };
     }
 
-    const hasCollision =
-      taskOccursOnDate(task, params.toDate) &&
-      !isSkippedOnDate(task, params.toDate) &&
-      !isCompletedOnDate(task, params.toDate);
-
-    if (params.toDate === origDate) {
-      delete nextRescheduled[origDate];
-      unskip(origDate);
-    } else if (hasCollision) {
-      delete nextRescheduled[origDate];
-      if (!nextSkipped.includes(origDate)) {
-        nextSkipped.push(origDate);
-      }
-    } else {
-      nextRescheduled[origDate] = params.toDate;
-      unskip(origDate);
-      unskip(params.toDate);
-    }
-
-    const cappedRescheduled = capRescheduledDates(nextRescheduled);
-    const nextRescheduledDatesUpdatedAt = buildRescheduledUpdatedAt(cappedRescheduled);
-    const nextRemovedSkipped = removeFromSkippedTombstones(
-      mergeRemovedSkipped(task.removedSkippedDates, addedTombstones),
-      nextSkipped
-    );
-    const skippedDateUpdatedAt = recordSkippedDateUpdates(
-      task.skippedDateUpdatedAt,
-      changedSkipDates(task.skippedDates, nextSkipped),
-      now
-    );
-
-    const updated: Task = {
-      ...task,
-      title: nextTitle,
-      notes: nextNotes,
-      startDate,
-      recurrence: nextRecurrence,
-      ...(nextScheduleUpdatedAt != null
-        ? { scheduleUpdatedAt: nextScheduleUpdatedAt }
-        : { scheduleUpdatedAt: undefined }),
-      skippedDates: nextSkipped,
-      ...(nextRemovedSkipped && nextRemovedSkipped.length > 0
-        ? { removedSkippedDates: nextRemovedSkipped }
-        : { removedSkippedDates: undefined }),
-      ...(skippedDateUpdatedAt && Object.keys(skippedDateUpdatedAt).length > 0
-        ? { skippedDateUpdatedAt }
-        : { skippedDateUpdatedAt: undefined }),
-      ...(cappedRescheduled ? { rescheduledDates: cappedRescheduled } : { rescheduledDates: undefined }),
-      ...(nextRescheduledDatesUpdatedAt
-        ? { rescheduledDatesUpdatedAt: nextRescheduledDatesUpdatedAt }
-        : { rescheduledDatesUpdatedAt: undefined }),
-      ...(nextSortOrderByDate && Object.keys(nextSortOrderByDate).length > 0
-        ? { sortOrderByDate: nextSortOrderByDate }
-        : { sortOrderByDate: undefined }),
-      ...(nextSortOrderByDateUpdatedAt && Object.keys(nextSortOrderByDateUpdatedAt).length > 0
-        ? { sortOrderByDateUpdatedAt: nextSortOrderByDateUpdatedAt }
-        : { sortOrderByDateUpdatedAt: undefined }),
-      updatedAt: now,
-    };
-
+    const updated = saveOccurrenceMove();
     await db.tasks.put(updated);
     recordDiagEvent(
       'move_occurrence',
