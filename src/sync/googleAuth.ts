@@ -1,4 +1,5 @@
 import { removeLocalStorage } from '../domain/storage';
+import { fetchWithTimeout } from './fetchWithTimeout';
 
 // Google Identity Services OAuth Helper
 
@@ -217,20 +218,17 @@ export function isGoogleScriptLoaded(): boolean {
 }
 
 async function fetchAuthProxy(path: string, init: RequestInit = {}): Promise<Response> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), PROXY_TIMEOUT_MS);
-  try {
-    const headers = new Headers(init.headers);
-    headers.set(AUTH_CSRF_HEADER, '1');
-    return await fetch(`${AUTH_API_BASE}${path}`, {
+  const headers = new Headers(init.headers);
+  headers.set(AUTH_CSRF_HEADER, '1');
+  return fetchWithTimeout(
+    `${AUTH_API_BASE}${path}`,
+    {
       ...init,
       credentials: 'same-origin',
       headers,
-      signal: controller.signal,
-    });
-  } finally {
-    clearTimeout(timer);
-  }
+    },
+    PROXY_TIMEOUT_MS
+  );
 }
 
 async function parseProxyJson(resp: Response): Promise<Record<string, unknown> | null> {

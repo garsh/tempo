@@ -5,6 +5,7 @@ import {
   setRememberedDriveFileId,
 } from './syncWatermark';
 import { MAX_SYNC_BYTES, SYNC_VERSION, SyncPayloadError, utf8ByteLength } from './syncConstants';
+import { fetchWithTimeout } from './fetchWithTimeout';
 import { compactSyncData, parseSyncPayload, readResponseTextCapped } from './syncPayload';
 import {
   driveFileResourcePath,
@@ -76,23 +77,6 @@ export class DriveBackupMissingError extends Error {
   ) {
     super(message);
     this.name = 'DriveBackupMissingError';
-  }
-}
-
-async function fetchWithTimeout(
-  url: string,
-  init: RequestInit,
-  timeoutMs: number
-): Promise<Response> {
-  if (typeof AbortController === 'undefined') {
-    return fetch(url, init);
-  }
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await fetch(url, { ...init, signal: controller.signal });
-  } finally {
-    clearTimeout(timer);
   }
 }
 

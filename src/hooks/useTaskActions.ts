@@ -61,7 +61,6 @@ export function useTaskActions({
   const todayKeyRef = useLatest(todayKey);
 
   const schedule = useTaskScheduleActions({
-    activeTasks,
     activeTasksRef,
     todayKeyRef,
     newTaskPosition,

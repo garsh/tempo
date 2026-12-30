@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
-import { act, type ReactElement } from 'react';
+import { act, createRef, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CalendarMonthView } from '../CalendarMonthView';
+import { CalendarMonthView, type CalendarMonthHandle } from '../CalendarMonthView';
 
 function mount(ui: ReactElement) {
   const container = document.createElement('div');
@@ -67,5 +67,50 @@ afterEach(() => {
       expect(selectedNumeral!.className).toContain('text-white');
 
       view.unmount();
+    });
+
+    it('cancels pending releasePull animation frames on unmount', () => {
+      const queuedFrames = new Map<number, FrameRequestCallback>();
+      let nextFrameId = 1;
+      const rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+        const id = nextFrameId++;
+        queuedFrames.set(id, cb);
+        return id;
+      });
+      const cancelSpy = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+        queuedFrames.delete(id);
+      });
+
+      const ref = createRef<CalendarMonthHandle>();
+      const view = mount(
+        <CalendarMonthView
+          ref={ref}
+          tasks={[]}
+          year={2026}
+          monthIndex={4}
+          selectedDateStr="2026-05-15"
+          expanded={true}
+          onToggleExpanded={vi.fn()}
+          onMonthChange={vi.fn()}
+          onSelectDate={vi.fn()}
+        />
+      );
+
+      const commit = vi.fn();
+      act(() => {
+        ref.current!.releasePull(commit);
+      });
+      expect(rafSpy).toHaveBeenCalledTimes(1);
+
+      view.unmount();
+      expect(cancelSpy).toHaveBeenCalled();
+
+      for (const cb of Array.from(queuedFrames.values())) {
+        cb(16);
+      }
+      expect(commit).not.toHaveBeenCalled();
+
+      rafSpy.mockRestore();
+      cancelSpy.mockRestore();
     });
   });

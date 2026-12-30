@@ -37,6 +37,7 @@ export function useCalendarHorizontalSwipe({
   const justSwipedRef = useRef(false);
   const isSnappingRef = useRef(false);
   const snapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const justSwipedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onSwipeProgressRef = useLatest(onSwipeProgress);
 
   const pointerStartXRef = useRef(0);
@@ -138,7 +139,9 @@ export function useCalendarHorizontalSwipe({
         isSnappingRef.current = false;
         resetHorizontalTrack(!monthWillChange);
 
-        setTimeout(() => {
+        if (justSwipedTimerRef.current) clearTimeout(justSwipedTimerRef.current);
+        justSwipedTimerRef.current = setTimeout(() => {
+          justSwipedTimerRef.current = null;
           justSwipedRef.current = false;
         }, 100);
       }, SNAP_DURATION);
@@ -167,6 +170,10 @@ export function useCalendarHorizontalSwipe({
 
   useEffect(() => {
     return () => {
+      if (justSwipedTimerRef.current) {
+        clearTimeout(justSwipedTimerRef.current);
+        justSwipedTimerRef.current = null;
+      }
       if (snapTimerRef.current) {
         clearTimeout(snapTimerRef.current);
         snapTimerRef.current = null;
@@ -322,6 +329,10 @@ export function useCalendarHorizontalSwipe({
     if (snapTimerRef.current) {
       clearTimeout(snapTimerRef.current);
       snapTimerRef.current = null;
+    }
+    if (justSwipedTimerRef.current) {
+      clearTimeout(justSwipedTimerRef.current);
+      justSwipedTimerRef.current = null;
     }
     isSnappingRef.current = false;
     justSwipedRef.current = false;

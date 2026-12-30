@@ -1,6 +1,7 @@
 import type { ComponentProps } from 'react';
 import { Plus } from 'lucide-react';
 import type { ActiveMainView } from '../calendar/calendarStorage';
+import { MissingBackupConfirmDialog } from '../dialogs/MissingBackupConfirmDialog';
 import { ShortcutsHelpDialog } from '../dialogs/ShortcutsHelpDialog';
 import { TaskActionDialogs } from '../dialogs/TaskActionDialogs';
 import { InstallPrompt } from '../InstallPrompt';
@@ -8,7 +9,6 @@ import { OverflowMenu } from '../menu/OverflowMenu';
 import { QuickAddSheet } from '../quickAdd/QuickAddSheet';
 import { SettingsPage, type SettingsPageId } from '../settings/SettingsPage';
 import { SyncReconnectPrompt } from '../SyncReconnectPrompt';
-import { ConfirmDialog } from '../ui/Sheet';
 import { UndoToast } from '../ui/UndoToast';
 import type { useTaskActions } from '../../hooks/useTaskActions';
 import type { PendingUndo, UndoToastState } from '../../hooks/useUndoToast';
@@ -213,19 +213,10 @@ export function AppOverlays({
         onStopRepeating={actions.handleStopRepeating}
       />
 
-      <ConfirmDialog
+      <MissingBackupConfirmDialog
         open={confirmCreateMissingBackup}
-        title="Google Drive backup not found"
-        confirmLabel="Create new backup"
-        tone="primary"
         onCancel={onCancelCreateMissingBackup}
         onConfirm={onConfirmCreateMissingBackup}
-        message={
-          <p>
-            Your previous Google Drive backup wasn&apos;t found—it may have been deleted on another device.
-            Create a new backup using the tasks currently on this device? Cancel if you want to sign out in Settings instead.
-          </p>
-        }
       />
     </>
   );

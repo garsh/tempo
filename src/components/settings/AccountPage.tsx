@@ -9,15 +9,12 @@ import {
   signOutGoogleSession,
 } from '../../sync/googleAuth';
 import {
-  cancelPendingAutoSync,
-  clearSyncAuthPrompt,
-  clearSyncError,
+  clearLocalSyncSession,
   formatSyncErrorMessage,
   isBackupMissingError,
   runDriveSync,
 } from '../../sync/autoSync';
-import { setGoogleAccount } from '../../sync/googleAccount';
-import { clearSignedInSyncDisplayState } from '../../sync/syncWatermark';
+import { MissingBackupConfirmDialog } from '../dialogs/MissingBackupConfirmDialog';
 import { ConfirmDialog } from '../ui/Sheet';
 import { Avatar, Card, type SettingsPageProps, type Status } from './settingsUi';
 import { GoogleGIcon } from './settingsIcons';
@@ -110,11 +107,7 @@ export function AccountPage({
 
   const handleSignOut = () => {
     void signOutGoogleSession();
-    cancelPendingAutoSync();
-    setGoogleAccount(null);
-    clearSignedInSyncDisplayState();
-    clearSyncAuthPrompt();
-    clearSyncError();
+    clearLocalSyncSession({ clearWatermarks: 'display' });
     setStatus({ type: 'success', message: 'Signed out on this device. Local tasks are kept.' });
     onSyncStatusChange();
   };
@@ -270,22 +263,14 @@ export function AccountPage({
         }
       />
 
-      <ConfirmDialog
+      <MissingBackupConfirmDialog
         open={confirmCreateMissingBackup}
-        title="Google Drive backup not found"
-        confirmLabel="Create new backup"
-        tone="primary"
+        inSettings={true}
         onCancel={() => setConfirmCreateMissingBackup(false)}
         onConfirm={() => {
           setConfirmCreateMissingBackup(false);
           void handleGoogleSync({ allowCreateIfMissing: true });
         }}
-        message={
-          <p>
-            Your previous Google Drive backup wasn&apos;t found—it may have been deleted on another device.
-            Create a new backup using the tasks currently on this device? Cancel if you want to sign out instead.
-          </p>
-        }
       />
     </>
   );

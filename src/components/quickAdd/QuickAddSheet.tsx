@@ -12,7 +12,7 @@ import { formatShortSnoozeDate, parseDate } from '../../domain/dateUtils';
 import { extractLinks, formatLinkLabel } from '../../domain/linkify';
 import type { RecurringMoveScope } from '../../domain/moveRecurring';
 import { getMinimumSnoozeDate } from '../../domain/windowProgress';
-import { readKeyboardInset, subscribeKeyboardInset } from '../../hooks/useKeyboardInset';
+import { readKeyboardInset, useKeyboardInset } from '../../hooks/useKeyboardInset';
 import type { Task, TaskInput } from '../../types/task';
 import { DateChoiceMenu } from '../menu/DateChoiceMenu';
 import { RepeatChoiceMenu } from '../menu/RepeatChoiceMenu';
@@ -113,7 +113,8 @@ export function QuickAddSheet({
   const dateButtonRef = useRef<HTMLButtonElement>(null);
   const repeatButtonRef = useRef<HTMLButtonElement>(null);
   const historySectionRef = useRef<HTMLDivElement>(null);
-  const [keyboardInset, setKeyboardInset] = useState(0);
+  const rawKeyboardInset = useKeyboardInset(isOpen);
+  const [keyboardDismissedForPanel, setKeyboardDismissedForPanel] = useState(false);
 
   const form = useQuickAddForm({
     isOpen,
@@ -123,20 +124,17 @@ export function QuickAddSheet({
     onSave,
     onClose,
     onUpdateCompletionDate,
-    onOpenRepeatSeeded: () => setKeyboardInset(0),
+    onOpenRepeatSeeded: () => setKeyboardDismissedForPanel(true),
   });
 
-  if (!isOpen && keyboardInset !== 0) setKeyboardInset(0);
-  if (isOpen && form.panel !== 'none' && keyboardInset !== 0 && typeof window !== 'undefined') {
-    if (readKeyboardInset() === 0) setKeyboardInset(0);
-  }
-
-  useEffect(() => {
-    if (!isOpen || typeof window === 'undefined') return;
-    const update = () => setKeyboardInset(readKeyboardInset());
-    update();
-    return subscribeKeyboardInset(update);
-  }, [isOpen]);
+  if (!isOpen && keyboardDismissedForPanel) setKeyboardDismissedForPanel(false);
+  if (rawKeyboardInset > 0 && keyboardDismissedForPanel) setKeyboardDismissedForPanel(false);
+  const keyboardInset =
+    !isOpen || keyboardDismissedForPanel
+      ? 0
+      : form.panel !== 'none' && typeof window !== 'undefined' && readKeyboardInset() === 0
+        ? 0
+        : rawKeyboardInset;
 
   useEffect(() => {
     if (form.panel !== 'none') form.titleRef.current?.blur();
@@ -144,14 +142,19 @@ export function QuickAddSheet({
 
   useEffect(() => {
     if (!isOpen || initialTask?.recurrence) return;
+    let rafId: number | null = null;
     if (!initialTask) {
       form.titleRef.current?.focus({ preventScroll: true });
-      window.requestAnimationFrame(() => {
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
         form.titleRef.current?.focus({ preventScroll: true });
       });
     }
     const t = window.setTimeout(() => form.titleRef.current?.focus({ preventScroll: true }), 60);
-    return () => window.clearTimeout(t);
+    return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      window.clearTimeout(t);
+    };
   }, [isOpen, initialTask, form.titleRef]);
 
   const detectedLinks = useMemo(
@@ -261,7 +264,7 @@ export function QuickAddSheet({
           form.setRepeatMenuOpen((open) => !open);
         } else if (form.panel !== 'repeat') {
           form.titleRef.current?.blur();
-          setKeyboardInset(0);
+          setKeyboardDismissedForPanel(true);
           form.setPanel('repeat');
         } else {
           form.setRepeatMenuOpen((open) => !open);

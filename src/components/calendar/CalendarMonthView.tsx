@@ -224,6 +224,15 @@ export function CalendarMonthView({
     return () => clearTimeout(timer);
   }, [effectiveExpanded]);
 
+  useEffect(() => {
+    return () => {
+      if (releaseFrameRef.current != null) {
+        cancelAnimationFrame(releaseFrameRef.current);
+        releaseFrameRef.current = null;
+      }
+    };
+  }, []);
+
   const selectedWeekIndex = useMemo(() => {
     const idx = currentMonthGrid.findIndex((c) => c.dateStr === focusStr);
     return idx >= 0 ? Math.floor(idx / 7) : 0;

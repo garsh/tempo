@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   AUTO_SYNC_INTERVAL_MS,
-  cancelPendingAutoSync,
   canAutoSync,
-  clearSyncAuthPrompt,
+  clearLocalSyncSession,
   clearSyncError,
   dismissSyncAuthPrompt,
   formatSyncErrorMessage,
@@ -27,8 +26,7 @@ import {
   loadGoogleScript,
   subscribeGoogleSignOut,
 } from '../sync/googleAuth';
-import { getGoogleAccount, setGoogleAccount } from '../sync/googleAccount';
-import { clearSignedInSyncDisplayState } from '../sync/syncWatermark';
+import { getGoogleAccount } from '../sync/googleAccount';
 import { subscribeLocalPrefsChange } from '../prefs/prefs';
 
 export interface SyncNowResult {
@@ -169,11 +167,7 @@ export function useAutoSync(): {
     window.addEventListener('online', onOnline);
     const unsubscribeSignOut = subscribeGoogleSignOut(() => {
       applyRemoteSignOut();
-      cancelPendingAutoSync();
-      setGoogleAccount(null);
-      clearSignedInSyncDisplayState();
-      clearSyncAuthPrompt();
-      clearSyncError();
+      clearLocalSyncSession({ clearWatermarks: 'display' });
       refreshStatus('idle');
     });
 

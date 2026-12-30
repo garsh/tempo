@@ -19,7 +19,7 @@ import {
 import { syncWithGoogleDrive } from './driveSync';
 import { SyncPayloadError } from './syncConstants';
 import { fetchDriveAccount, getGoogleAccount, setGoogleAccount, type GoogleAccount } from './googleAccount';
-import { clearSyncWatermarkState } from './syncWatermark';
+import { clearSignedInSyncDisplayState, clearSyncWatermarkState } from './syncWatermark';
 import { recordDiagEvent } from '../domain/diagnostics';
 import { isPwaUpdateWaiting } from '../pwa/updateState';
 import { readLocalStorage, removeLocalStorage, writeLocalStorage } from '../domain/storage';
@@ -381,6 +381,19 @@ export async function runDriveSync(opts: {
   return inflight;
 }
 
+export function clearLocalSyncSession(opts?: { clearWatermarks?: 'all' | 'display' }): void {
+  cancelPendingAutoSync();
+  setGoogleAccount(null);
+  if (opts?.clearWatermarks === 'all') {
+    clearSyncWatermarkState();
+  } else {
+    clearSignedInSyncDisplayState();
+  }
+  clearSyncAuthPrompt();
+  clearSyncError();
+  notifySyncListeners();
+}
+
 /**
  * Permanently delete Tempo's backup file(s) from Google Drive and sign out on this device,
  * keeping local tasks intact.
@@ -428,12 +441,7 @@ export async function deleteDriveBackupAndSignOut(): Promise<{ deletedFiles: num
   }
 
   void signOutGoogleSession();
-  cancelPendingAutoSync();
-  setGoogleAccount(null);
-  clearSyncWatermarkState();
-  clearSyncAuthPrompt();
-  clearSyncError();
-  notifySyncListeners();
+  clearLocalSyncSession({ clearWatermarks: 'all' });
 
   return result;
 }

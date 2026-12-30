@@ -126,6 +126,7 @@ export function ReorderableTaskList({
   const activeRef = useRef<ActiveDrag | null>(null);
   const settleTimerRef = useRef<number | null>(null);
   const suppressClickRef = useRef(false);
+  const suppressClickTimerRef = useRef<number | null>(null);
   const attachDragTouchRef = useRef<() => void>(() => {});
   const detachDragTouchRef = useRef<() => void>(() => {});
 
@@ -201,6 +202,13 @@ export function ReorderableTaskList({
     }
   }, [dragState]);
 
+  const clearSuppressClickTimer = useCallback(() => {
+    if (suppressClickTimerRef.current !== null) {
+      window.clearTimeout(suppressClickTimerRef.current);
+      suppressClickTimerRef.current = null;
+    }
+  }, []);
+
   const clearPending = useCallback(() => {
     const p = pendingRef.current;
     if (p) {
@@ -226,14 +234,17 @@ export function ReorderableTaskList({
       setDragState(null);
       onDragActiveChangeRef.current?.(false);
     }
-    window.setTimeout(() => {
+    clearSuppressClickTimer();
+    suppressClickTimerRef.current = window.setTimeout(() => {
+      suppressClickTimerRef.current = null;
       suppressClickRef.current = false;
     }, 150);
-  }, [clearPending]);
+  }, [clearPending, clearSuppressClickTimer]);
 
   useEffect(() => {
     return () => {
       clearPending();
+      clearSuppressClickTimer();
       if (settleTimerRef.current !== null) {
         window.clearTimeout(settleTimerRef.current);
       }
@@ -242,7 +253,7 @@ export function ReorderableTaskList({
         onDragActiveChangeRef.current?.(false);
       }
     };
-  }, [clearPending]);
+  }, [clearPending, clearSuppressClickTimer]);
 
   useEffect(() => {
     const computeTargetIndex = (clientY: number, snapshots: RowSnapshot[]): number => {
@@ -382,7 +393,9 @@ export function ReorderableTaskList({
         }
         setDragState(null);
         onDragActiveChangeRef.current?.(false);
-        window.setTimeout(() => {
+        clearSuppressClickTimer();
+        suppressClickTimerRef.current = window.setTimeout(() => {
+          suppressClickTimerRef.current = null;
           suppressClickRef.current = false;
         }, 50);
       }, SETTLE_MS);
@@ -418,7 +431,7 @@ export function ReorderableTaskList({
       window.removeEventListener('pointercancel', onPointerCancel);
       document.removeEventListener('selectstart', onSelectStart);
     };
-  }, [clearPending, cleanupDragImmediate]);
+  }, [clearPending, clearSuppressClickTimer, cleanupDragImmediate]);
 
   const beginDrag = useCallback(
     (taskId: string, pointerId: number, startY: number, vibrate: boolean) => {
@@ -437,6 +450,7 @@ export function ReorderableTaskList({
       });
       const draggedHeight = snapshots[fromIndex]?.height ?? 0;
 
+      clearSuppressClickTimer();
       suppressClickRef.current = true;
       if (typeof window !== 'undefined') {
         window.getSelection?.()?.removeAllRanges?.();
@@ -471,7 +485,7 @@ export function ReorderableTaskList({
         orderKeys,
       });
     },
-    []
+    [clearSuppressClickTimer]
   );
   const handleRowPointerDown = useCallback(
     (taskId: string, e: React.PointerEvent<HTMLDivElement>) => {

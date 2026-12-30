@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 
 export const MEDIA_SPLIT = '(min-width: 640px), (orientation: landscape) and (min-width: 568px)';
 export const MEDIA_COMPACT_LANDSCAPE =
@@ -110,52 +110,80 @@ function sameLayoutMode(a: LayoutMode, b: LayoutMode): boolean {
   );
 }
 
+const layoutListeners = new Set<() => void>();
+let currentLayoutMode: LayoutMode = readMatchMediaSnapshot();
+let detachMediaListeners: (() => void) | null = null;
+
+function syncLayoutMode(): void {
+  const next = readMatchMediaSnapshot();
+  if (sameLayoutMode(currentLayoutMode, next)) return;
+  currentLayoutMode = next;
+  for (const listener of layoutListeners) {
+    listener();
+  }
+}
+
+function attachMediaListeners(): void {
+  if (detachMediaListeners) return;
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return;
+  }
+
+  const queries = [
+    window.matchMedia(MEDIA_SPLIT),
+    window.matchMedia(MEDIA_COMPACT_LANDSCAPE),
+    window.matchMedia(MEDIA_DESKTOP),
+    window.matchMedia(MEDIA_WIDE_DESKTOP),
+    window.matchMedia(MEDIA_THREE_PANE),
+  ];
+
+  for (const mq of queries) {
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', syncLayoutMode);
+    } else {
+      mq.addListener(syncLayoutMode);
+    }
+  }
+
+  detachMediaListeners = () => {
+    for (const mq of queries) {
+      if (typeof mq.removeEventListener === 'function') {
+        mq.removeEventListener('change', syncLayoutMode);
+      } else {
+        mq.removeListener(syncLayoutMode);
+      }
+    }
+  };
+}
+
+function subscribeLayoutMode(listener: () => void): () => void {
+  const wasEmpty = layoutListeners.size === 0;
+  layoutListeners.add(listener);
+  if (wasEmpty) {
+    currentLayoutMode = readMatchMediaSnapshot();
+    attachMediaListeners();
+  }
+  return () => {
+    layoutListeners.delete(listener);
+    if (layoutListeners.size === 0 && detachMediaListeners) {
+      detachMediaListeners();
+      detachMediaListeners = null;
+    }
+  };
+}
+
+function getLayoutModeSnapshot(): LayoutMode {
+  if (layoutListeners.size === 0) {
+    currentLayoutMode = readMatchMediaSnapshot();
+  }
+  return currentLayoutMode;
+}
+
 /**
  * Tracks Tempo's responsive layout tier across Mobile Portrait, Compact Mobile Landscape,
  * Medium Split (tablets / narrow windows), Desktop (1024–1279px), Wide Desktop (1280px+),
  * and the three-pane Custom dashboard (1440px+).
  */
 export function useLayoutMode(): LayoutMode {
-  const [mode, setMode] = useState<LayoutMode>(readMatchMediaSnapshot);
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-      return;
-    }
-
-    const queries = [
-      window.matchMedia(MEDIA_SPLIT),
-      window.matchMedia(MEDIA_COMPACT_LANDSCAPE),
-      window.matchMedia(MEDIA_DESKTOP),
-      window.matchMedia(MEDIA_WIDE_DESKTOP),
-      window.matchMedia(MEDIA_THREE_PANE),
-    ];
-
-    const sync = () => {
-      const next = readMatchMediaSnapshot();
-      setMode((prev) => (sameLayoutMode(prev, next) ? prev : next));
-    };
-
-    sync();
-
-    for (const mq of queries) {
-      if (typeof mq.addEventListener === 'function') {
-        mq.addEventListener('change', sync);
-      } else {
-        mq.addListener(sync);
-      }
-    }
-
-    return () => {
-      for (const mq of queries) {
-        if (typeof mq.removeEventListener === 'function') {
-          mq.removeEventListener('change', sync);
-        } else {
-          mq.removeListener(sync);
-        }
-      }
-    };
-  }, []);
-
-  return mode;
+  return useSyncExternalStore(subscribeLayoutMode, getLayoutModeSnapshot, getLayoutModeSnapshot);
 }

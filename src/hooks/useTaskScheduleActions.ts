@@ -31,7 +31,6 @@ export interface PendingRecurringMove {
 }
 
 interface UseTaskScheduleActionsParams {
-  activeTasks: Task[];
   activeTasksRef: React.MutableRefObject<Task[]>;
   todayKeyRef: React.MutableRefObject<string>;
   newTaskPosition: NewTaskPosition;
@@ -43,7 +42,6 @@ interface UseTaskScheduleActionsParams {
 }
 
 export function useTaskScheduleActions({
-  activeTasks,
   activeTasksRef,
   todayKeyRef,
   newTaskPosition,
@@ -328,7 +326,7 @@ export function useTaskScheduleActions({
   );
 
   const handleConfirmSkipOccurrence = async (task: Task, dateToSkip: string) => {
-    const previousTask = activeTasks.find((t) => t.id === task.id) ?? (await db.tasks.get(task.id));
+    const previousTask = activeTasksRef.current.find((t) => t.id === task.id) ?? (await db.tasks.get(task.id));
     const updated = await skipTaskOccurrence(task.id, dateToSkip);
     scheduleSync();
     setSkipOccurrenceTask(null);

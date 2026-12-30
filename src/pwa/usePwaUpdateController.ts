@@ -435,7 +435,7 @@ export function usePwaUpdateController({
   useEffect(() => {
     if (!registration || isDev) return;
 
-    const cleanups: Array<() => void> = [];
+    const cleanups = new Set<() => void>();
 
     const hasActiveOrController = () =>
       Boolean(
@@ -460,6 +460,10 @@ export function usePwaUpdateController({
       if (worker.state === 'activated' || worker.state === 'redundant') {
         return;
       }
+      const remove = () => {
+        worker.removeEventListener('statechange', onStateChange);
+        cleanups.delete(remove);
+      };
       const onStateChange = () => {
         if (worker.state === 'installed') {
           maybePromptForWaiting(worker);
@@ -469,11 +473,11 @@ export function usePwaUpdateController({
           worker.state === 'activated' ||
           worker.state === 'redundant'
         ) {
-          worker.removeEventListener('statechange', onStateChange);
+          remove();
         }
       };
       worker.addEventListener('statechange', onStateChange);
-      cleanups.push(() => worker.removeEventListener('statechange', onStateChange));
+      cleanups.add(remove);
     };
 
     if (registration.waiting) {
@@ -525,7 +529,7 @@ export function usePwaUpdateController({
 
     return () => {
       registration.removeEventListener('updatefound', onUpdateFound);
-      cleanups.forEach((fn) => fn());
+      Array.from(cleanups).forEach((fn) => fn());
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('focus', onFocus);
       window.removeEventListener('online', onOnline);

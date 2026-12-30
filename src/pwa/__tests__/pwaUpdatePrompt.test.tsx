@@ -943,4 +943,31 @@ describe('PwaUpdatePrompt', () => {
     view.unmount();
     expect(isPwaUpdateWaiting()).toBe(false);
   });
+
+  it('detaches finished installing worker listeners immediately without accumulating cleanups', async () => {
+    const active = new FakeServiceWorker('activated');
+    swContainer.controller = active;
+    reg.active = active;
+
+    const view = mount(<PwaUpdatePrompt isDev={false} />);
+    await flushMicrotasks();
+
+    const firstInstalling = new FakeServiceWorker('installing');
+    const removeSpy1 = vi.spyOn(firstInstalling, 'removeEventListener');
+    act(() => {
+      reg.installing = firstInstalling;
+      reg.dispatchEvent(new Event('updatefound'));
+    });
+
+    act(() => {
+      reg.installing = null;
+      firstInstalling.setState('redundant');
+    });
+    expect(removeSpy1).toHaveBeenCalledWith('statechange', expect.any(Function));
+    const callCountAfterFinish = removeSpy1.mock.calls.length;
+
+    view.unmount();
+    // Should not call removeEventListener a second time on unmount for an already-detached worker.
+    expect(removeSpy1.mock.calls.length).toBe(callCountAfterFinish);
+  });
 });

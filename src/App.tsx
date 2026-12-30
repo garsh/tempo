@@ -62,6 +62,12 @@ export function App() {
   const todayKey = useTodayKey();
   const todayDate = useMemo(() => parseDate(todayKey), [todayKey]);
   const calendar = useCalendarState({ todayKey, isSplit: layout.isSplit });
+  const {
+    readCalScrollTop,
+    restoreCalScrollTop,
+    applyCalendarTarget,
+    setCollapsedGroups,
+  } = calendar;
 
   useEffect(() => {
     saveStoredActiveView(activeView);
@@ -200,10 +206,10 @@ export function App() {
 
   const openSearch = useCallback(() => {
     cancelPull();
-    savedCalScrollTopRef.current = calendar.readCalScrollTop();
+    savedCalScrollTopRef.current = readCalScrollTop();
     setOverflowAnchor(null);
     setIsSearchOpen(true);
-  }, [cancelPull, calendar.readCalScrollTop]);
+  }, [cancelPull, readCalScrollTop]);
 
   const closeSearch = useCallback((restoreFocus = true) => {
     restoreNavFocusRef.current = restoreFocus;
@@ -222,18 +228,18 @@ export function App() {
         if (prefs.hideCompleted) {
           updatePrefs({ hideCompleted: false });
         }
-        calendar.setCollapsedGroups((prev) =>
+        setCollapsedGroups((prev) =>
           prev['cal-completed'] ? { ...prev, 'cal-completed': false } : prev
         );
       }
       const [y, m] = dateStr.split('-').map(Number);
       if (!Number.isNaN(y) && !Number.isNaN(m)) {
-        calendar.applyCalendarTarget({ year: y, monthIndex: m - 1, dateStr });
+        applyCalendarTarget({ year: y, monthIndex: m - 1, dateStr });
       }
     },
     [
-      calendar.applyCalendarTarget,
-      calendar.setCollapsedGroups,
+      applyCalendarTarget,
+      setCollapsedGroups,
       prefs.hideCompleted,
       prefs.showDated,
       updatePrefs,
@@ -243,7 +249,7 @@ export function App() {
   useLayoutEffect(() => {
     if (isSearchOpen) return;
     if (savedCalScrollTopRef.current != null) {
-      calendar.restoreCalScrollTop(savedCalScrollTopRef.current);
+      restoreCalScrollTop(savedCalScrollTopRef.current);
     }
     savedCalScrollTopRef.current = null;
     if (restoreNavFocusRef.current) {
@@ -253,7 +259,7 @@ export function App() {
         : moreButtonRef.current;
       focusTarget?.focus({ preventScroll: true });
     }
-  }, [isSearchOpen, calendar.restoreCalScrollTop]);
+  }, [isSearchOpen, restoreCalScrollTop]);
 
   const hasBlockingModal =
     isTaskModalOpen ||
