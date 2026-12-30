@@ -111,4 +111,7 @@ export default defineConfig({
       '/api': 'http://127.0.0.1:3002',
     },
   },
+  test: {
+    setupFiles: ['src/test/setup.ts'],
+  },
 });

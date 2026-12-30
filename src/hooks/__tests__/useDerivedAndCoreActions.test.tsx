@@ -4,11 +4,12 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../../db/schema';
 import { completionTimestampForDate, parseDate } from '../../domain/dateUtils';
+import { mergeTasks } from '../../sync/merge';
 import type { Task } from '../../types/task';
 import { useDerivedTasks } from '../useDerivedTasks';
 import { useTaskCoreActions } from '../useTaskCoreActions';
+import type { PendingUndo, ShowUndoMeta } from '../useUndoToast';
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 function mountDerivedHarness(allTasks: Task[], todayKey: string) {
   const api: { current: ReturnType<typeof useDerivedTasks> | null } = { current: null };
@@ -59,7 +60,13 @@ function mountCoreActionsHarness(editingTask: Task | null, todayKey: string) {
   const setPendingMove = vi.fn();
   const setEditingTask = vi.fn();
   const scheduleSync = vi.fn();
-  const showUndoToast = vi.fn();
+  let lastUndo: PendingUndo | null = null;
+  let undoSeq = 0;
+  const showUndoToast = vi.fn((message: string, onUndo: () => Promise<void> | void, meta: ShowUndoMeta) => {
+    undoSeq += 1;
+    lastUndo = { id: undoSeq, message, onUndo, ...meta };
+  });
+  const showInfoToast = vi.fn();
   const activeTasksRef = { current: editingTask ? [editingTask] : [] };
   const todayKeyRef = { current: todayKey };
 
@@ -85,8 +92,12 @@ function mountCoreActionsHarness(editingTask: Task | null, todayKey: string) {
       isSearchOpen: false,
       scheduleSync,
       showUndoToast,
-      showInfoToast: vi.fn(),
-      takePendingUndo: () => null,
+      showInfoToast,
+      takePendingUndo: () => {
+        const pending = lastUndo;
+        lastUndo = null;
+        return pending;
+      },
       endUndoConsume: vi.fn(),
       setCollapsedGroups: vi.fn(),
       setPendingMove,
@@ -106,6 +117,8 @@ function mountCoreActionsHarness(editingTask: Task | null, todayKey: string) {
     setPendingMove,
     setEditingTask,
     scheduleSync,
+    showUndoToast,
+    showInfoToast,
     unmount() {
       act(() => root.unmount());
       container.remove();
@@ -260,6 +273,58 @@ describe('useTaskCoreActions handleSave (Bugs H & I)', () => {
     expect(after.recurrence?.weekdays).toEqual([4]); // Thursday
     expect(after.recurrence?.endAfterCount).toBe(8);
     expect(h.setPendingMove).not.toHaveBeenCalled();
+    h.unmount();
+  });
+
+  it('still allows undoing a delete after mergeTasks minimizes the tombstone', async () => {
+    const fullRecurring: Task = {
+      id: 'rec-undo-after-sync',
+      title: 'Change air filter',
+      notes: 'MERV 11',
+      startDate: '2026-01-01',
+      dueAt: '2026-01-01',
+      recurrence: { type: 'fixed_interval', intervalValue: 3, intervalUnit: 'months' },
+      completionHistory: [completionTimestampForDate('2026-01-01')],
+      rescheduledDates: { '2026-04-01': '2026-04-03' },
+      scheduleUpdatedAt: 1000,
+      createdAt: 1000,
+      updatedAt: 1000,
+    };
+    store.set(fullRecurring.id, structuredClone(fullRecurring));
+    const h = mountCoreActionsHarness(fullRecurring, '2026-04-01');
+
+    // 1. Delete the task locally.
+    await act(async () => {
+      await h.api.current.handleDelete(fullRecurring.id);
+    });
+    const localTombstone = store.get(fullRecurring.id)!;
+    expect(localTombstone.deletedAt).toBeTruthy();
+
+    // 2. Simulate sync merging local tombstone against older remote full copy.
+    const mergedAfterDelete = mergeTasks([localTombstone], [fullRecurring])[0]!;
+    expect(mergedAfterDelete.recurrence).toBeUndefined();
+    expect(mergedAfterDelete.completionHistory).toEqual([]);
+    expect(mergedAfterDelete.updatedAt).toBe(localTombstone.updatedAt);
+    store.set(fullRecurring.id, structuredClone(mergedAfterDelete));
+
+    // 3. Undo the delete — full task should be restored and win a follow-up sync.
+    await act(async () => {
+      await h.api.current.handleConsumeUndo();
+    });
+    const restored = store.get(fullRecurring.id)!;
+    expect(h.showInfoToast).not.toHaveBeenCalled();
+    expect(restored.deletedAt).toBeNull();
+    expect(restored.title).toBe('Change air filter');
+    expect(restored.notes).toBe('MERV 11');
+    expect(restored.recurrence).toEqual(fullRecurring.recurrence);
+    expect(restored.completionHistory).toEqual(fullRecurring.completionHistory);
+    expect(restored.rescheduledDates).toEqual(fullRecurring.rescheduledDates);
+
+    const mergedAfterUndo = mergeTasks([restored], [mergedAfterDelete])[0]!;
+    expect(mergedAfterUndo.deletedAt).toBeNull();
+    expect(mergedAfterUndo.title).toBe('Change air filter');
+    expect(mergedAfterUndo.recurrence).toEqual(fullRecurring.recurrence);
+
     h.unmount();
   });
 });

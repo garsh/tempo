@@ -7,7 +7,6 @@ import { getPrefs, PREFS_STORAGE_KEY, resetPrefsCache } from '../../../prefs/pre
 import { getGoogleAccount, setGoogleAccount } from '../../../sync/googleAccount';
 import * as googleAuth from '../../../sync/googleAuth';
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 function mount(ui: ReactElement) {
   const container = document.createElement('div');

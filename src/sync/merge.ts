@@ -219,6 +219,17 @@ export function mergeTasks(
     localTasks,
     remoteTasks,
     (local, remote, winner) => {
+      if (winner.deletedAt) {
+        return {
+          id: winner.id,
+          title: '',
+          completionHistory: [],
+          createdAt: winner.createdAt,
+          updatedAt: winner.updatedAt,
+          deletedAt: winner.deletedAt,
+        };
+      }
+
       const allRemoved = capTail(
         Array.from(
           new Set([...(local.removedCompletions || []), ...(remote.removedCompletions || [])])

@@ -6,7 +6,6 @@ import { TaskCard } from '../TaskCard';
 import { RecurringTasksView } from '../../RecurringTasksView';
 import type { Task } from '../../../types/task';
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 function mount(ui: ReactElement) {
   const container = document.createElement('div');
@@ -393,5 +392,26 @@ describe('TaskCard checkbox touch target', () => {
     expect(reorderClasses).toContain('after:-right-3');
     expect(reorderClasses).toContain('desktop:after:-right-2.5');
     reorderView.unmount();
+  });
+});
+
+describe('TaskCard midnight urgency sync', () => {
+  it('updates Today/overdue label and color cleanly when crossing local midnight', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 4, 22, 23, 59, 59));
+
+    const task = makeTask('task-midnight', 'Submit report', { dueAt: '2026-05-22' });
+    const view = mount(<TaskCard task={task} onComplete={vi.fn()} />);
+
+    expect(view.container.textContent).toContain('Today');
+    expect(view.container.querySelector('.text-accent')).toBeTruthy();
+
+    act(() => {
+      vi.advanceTimersByTime(2_000);
+    });
+
+    expect(view.container.textContent).toContain('2026-05-22');
+    expect(view.container.querySelector('.text-overdue')).toBeTruthy();
+    view.unmount();
   });
 });

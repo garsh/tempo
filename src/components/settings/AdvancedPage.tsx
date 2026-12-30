@@ -10,7 +10,7 @@ import {
 import { isSampleId } from '../../db/sampleData';
 import { db } from '../../db/schema';
 import { BUILD_ID, buildDiagnosticsSummary } from '../../domain/diagnostics';
-import { deleteDriveBackupAndSignOut } from '../../sync/autoSync';
+import { deleteDriveBackupAndSignOut, triggerDebouncedSync } from '../../sync/autoSync';
 import { getStoredClientId } from '../../sync/googleAuth';
 import { ConfirmDialog } from '../ui/Sheet';
 import {
@@ -290,7 +290,15 @@ export function AdvancedPage({
               type="button"
               onClick={() =>
                 !busyLabel &&
-                void run('Loading sample tasks…', () => loadSampleTasks().then((n) => `Loaded ${n} sample tasks.`), 'Load failed')
+                void run(
+                  'Loading sample tasks…',
+                  async () => {
+                    const n = await loadSampleTasks();
+                    if (n > 0) triggerDebouncedSync();
+                    return `Loaded ${n} sample tasks.`;
+                  },
+                  'Load failed',
+                )
               }
               className={SETTINGS_NEUTRAL_BTN}
             >
@@ -303,10 +311,11 @@ export function AdvancedPage({
                 !busyLabel &&
                 void run(
                   'Clearing sample tasks…',
-                  () =>
-                    clearSampleTasks().then((n) =>
-                      n ? `Removed ${n} sample tasks.` : 'No sample tasks to remove.'
-                    ),
+                  async () => {
+                    const n = await clearSampleTasks();
+                    if (n > 0) triggerDebouncedSync();
+                    return n ? `Removed ${n} sample tasks.` : 'No sample tasks to remove.';
+                  },
                   'Clear failed',
                 )
               }

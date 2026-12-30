@@ -14,7 +14,6 @@ import { PwaUpdatePrompt } from '../PwaUpdatePrompt';
 import { triggerAppUpdate } from '../updateState';
 import { isPwaUpdateWaiting, setPwaUpdateWaiting } from '../updateState';
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const pwaMockState = vi.hoisted(() => ({
   registration: null as ServiceWorkerRegistration | null,

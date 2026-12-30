@@ -5,7 +5,6 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Task } from '../../../types/task';
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const dataTransferMocks = vi.hoisted(() => ({
   exportJsonBackup: vi.fn(async () => 'Exported 8 tasks.'),
@@ -30,6 +29,7 @@ vi.mock('../dataTransfer', () => dataTransferMocks);
 const autoSyncMocks = vi.hoisted(() => ({
   deleteDriveBackupAndSignOut: vi.fn(async () => ({ deletedFiles: 1 })),
   runDriveSync: vi.fn(async (): Promise<DriveSyncResult | null> => null),
+  triggerDebouncedSync: vi.fn(),
 }));
 
 vi.mock('../../../sync/autoSync', async (importOriginal) => {
@@ -38,6 +38,7 @@ vi.mock('../../../sync/autoSync', async (importOriginal) => {
     ...actual,
     deleteDriveBackupAndSignOut: autoSyncMocks.deleteDriveBackupAndSignOut,
     runDriveSync: autoSyncMocks.runDriveSync,
+    triggerDebouncedSync: autoSyncMocks.triggerDebouncedSync,
   };
 });
 
@@ -90,6 +91,8 @@ describe('SettingsPage Backup & Diagnostics', () => {
     localStorage.clear();
     vi.clearAllMocks();
     dbMocks.clearAllData.mockResolvedValue(4);
+    dbMocks.loadSampleTasks.mockResolvedValue(5);
+    dbMocks.clearSampleTasks.mockResolvedValue(5);
     dbMocks.getClearAllDataPreview.mockResolvedValue({
       openTasks: 3,
       completedTasks: 5,
@@ -230,6 +233,7 @@ describe('SettingsPage Backup & Diagnostics', () => {
     });
     await flushUi();
     expect(dbMocks.loadSampleTasks).toHaveBeenCalledTimes(1);
+    expect(autoSyncMocks.triggerDebouncedSync).toHaveBeenCalledTimes(1);
 
     const clearSampleBtn = Array.from(sampleCard.querySelectorAll('button')).find((b) =>
       b.textContent?.includes('Clear sample tasks')
@@ -239,6 +243,24 @@ describe('SettingsPage Backup & Diagnostics', () => {
     });
     await flushUi();
     expect(dbMocks.clearSampleTasks).toHaveBeenCalledTimes(1);
+    expect(autoSyncMocks.triggerDebouncedSync).toHaveBeenCalledTimes(2);
+
+    view.unmount();
+  });
+
+  it('does not schedule Drive sync when clearing sample tasks removes zero tasks', async () => {
+    dbMocks.clearSampleTasks.mockResolvedValueOnce(0);
+    const view = renderDataPage('donna@example.com', 'advanced');
+    const clearSampleBtn = Array.from(view.container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Clear sample tasks')
+    )!;
+    await act(async () => {
+      clearSampleBtn.click();
+    });
+    await flushUi();
+
+    expect(dbMocks.clearSampleTasks).toHaveBeenCalledTimes(1);
+    expect(autoSyncMocks.triggerDebouncedSync).not.toHaveBeenCalled();
 
     view.unmount();
   });
@@ -290,6 +312,7 @@ describe('SettingsPage Backup & Diagnostics', () => {
     await flushUi();
 
     expect(dataTransferMocks.importJsonBackup).toHaveBeenCalledTimes(1);
+    expect(autoSyncMocks.triggerDebouncedSync).toHaveBeenCalledTimes(1);
     expect(view.container.querySelector('[role="status"]')?.textContent).toContain('Imported 2 tasks');
 
     view.unmount();

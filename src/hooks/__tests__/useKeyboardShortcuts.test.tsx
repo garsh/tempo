@@ -78,9 +78,9 @@ describe('useKeyboardShortcuts', () => {
       expect(event.defaultPrevented).toBe(shouldPrevent);
     }
 
-    // Does not preventDefault when optional navigation handlers are omitted
+    // Does not preventDefault when optional navigation/capture handlers are omitted
     view.rerender({});
-    for (const key of ['/', '1', '2', '3', '4', '5', 't', '[', ']']) {
+    for (const key of ['n', '/', '1', '2', '3', '4', '5', 't', '[', ']']) {
       const event = new KeyboardEvent('keydown', { key, cancelable: true, bubbles: true });
       act(() => {
         window.dispatchEvent(event);

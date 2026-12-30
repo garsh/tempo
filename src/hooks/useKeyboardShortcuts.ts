@@ -50,8 +50,10 @@ export function useKeyboardShortcuts(handlers: ShortcutHandlers, enabled: boolea
 
       switch (e.key) {
         case 'n':
-          e.preventDefault();
-          h.onCapture?.();
+          if (h.onCapture) {
+            e.preventDefault();
+            h.onCapture();
+          }
           break;
         case '/':
           if (h.onSearch) {

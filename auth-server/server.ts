@@ -100,6 +100,7 @@ async function readJsonBody(
 ): Promise<Record<string, unknown>> {
   const declared = Number(req.headers['content-length'] || 0);
   if (Number.isFinite(declared) && declared > maxBytes) {
+    req.resume();
     throw new BodyReadError(413, 'payload_too_large');
   }
 
@@ -110,6 +111,7 @@ async function readJsonBody(
     const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
     total += buf.byteLength;
     if (total > maxBytes) {
+      req.resume();
       throw new BodyReadError(413, 'payload_too_large');
     }
     chunks.push(buf);
@@ -143,7 +145,13 @@ export function createAuthHandler(
   const primaryKey = config.cookieKeys[0];
 
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
-    const pathname = new URL(req.url || '/', 'http://localhost').pathname;
+    let pathname: string;
+    try {
+      pathname = new URL(req.url || '/', 'http://localhost').pathname;
+    } catch {
+      sendJson(res, 400, { error: 'invalid_request' });
+      return;
+    }
     const method = (req.method || 'GET').toUpperCase();
 
     if (pathname === '/api/auth/health') {
@@ -326,7 +334,13 @@ if (isMainEntry) {
   const host = process.env.HOST || '0.0.0.0';
 
   const server = createServer((req, res) => {
-    void handler(req, res);
+    void handler(req, res).catch(() => {
+      if (!res.headersSent) {
+        sendJson(res, 500, { error: 'internal_error' });
+      } else if (!res.writableEnded) {
+        res.end();
+      }
+    });
   });
 
   server.listen(port, host, () => {

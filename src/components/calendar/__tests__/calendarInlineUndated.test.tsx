@@ -38,7 +38,6 @@ vi.mock('../../InstallPrompt', () => ({
 }));
 
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 function mount(ui: ReactElement) {
   const container = document.createElement('div');

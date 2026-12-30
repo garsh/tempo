@@ -376,4 +376,50 @@ describe('auth-server HTTP handler', () => {
       expect(resp.headers.get('set-cookie')).toContain('Max-Age=0');
     });
   });
+
+  describe('input hardening', () => {
+    it('returns 400 invalid_request for malformed request URLs without throwing', async () => {
+      const handler = createAuthHandler(makeConfig());
+      let status = 0;
+      let body = '';
+      const req = { url: '//[::1', method: 'GET', headers: {} } as never;
+      const res = {
+        writeHead(s: number) {
+          status = s;
+        },
+        end(chunk?: string) {
+          body = chunk ?? '';
+        },
+      } as never;
+
+      await expect(handler(req, res)).resolves.toBeUndefined();
+      expect(status).toBe(400);
+      expect(JSON.parse(body)).toEqual({ error: 'invalid_request' });
+    });
+
+    it('returns 413 payload_too_large for oversized streaming bodies without content-length', async () => {
+      const baseUrl = await startTestServer(makeConfig());
+      const oversized = new ReadableStream<Uint8Array>({
+        start(controller) {
+          const payload = JSON.stringify({ code: 'a'.repeat(5000) });
+          controller.enqueue(new TextEncoder().encode(payload));
+          controller.close();
+        },
+      });
+
+      const resp = await fetch(`${baseUrl}/api/auth/exchange`, {
+        method: 'POST',
+        headers: {
+          'X-Tempo-Auth': '1',
+          Origin: 'https://tempo.bot.nu',
+          'Content-Type': 'application/json',
+        },
+        body: oversized,
+        duplex: 'half',
+      } as RequestInit);
+
+      expect(resp.status).toBe(413);
+      expect(await resp.json()).toEqual({ error: 'payload_too_large' });
+    });
+  });
 });

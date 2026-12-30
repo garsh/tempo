@@ -6,7 +6,6 @@ import type { Task } from '../../../types/task';
 import { completionTimestampForDate } from '../../../domain/dateUtils';
 import { TaskCard } from '../TaskCard';
 import { SWIPE_DRAWER_WIDTH_WITH_SKIP } from '../useTaskCardSwipe';
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 function mount(ui: ReactElement) {
   const container = document.createElement('div');

@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UndoToast } from '../ui/UndoToast';
 import type { UndoToastState } from '../../hooks/useUndoToast';
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 function mountUndoToast(
   toast: UndoToastState,

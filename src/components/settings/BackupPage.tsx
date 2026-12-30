@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { MAX_SYNC_BYTES, formatByteSize } from '../../sync/syncConstants';
+import { triggerDebouncedSync } from '../../sync/autoSync';
 import { ConfirmDialog } from '../ui/Sheet';
 import {
   exportJsonBackup,
@@ -106,7 +107,15 @@ export function BackupPage({
     const target = pendingImport;
     if (!target) return;
     setPendingImport(null);
-    void run('Restoring JSON backup…', () => importJsonBackup(target.content), 'Import failed');
+    void run(
+      'Restoring JSON backup…',
+      async () => {
+        const message = await importJsonBackup(target.content);
+        triggerDebouncedSync();
+        return message;
+      },
+      'Import failed',
+    );
   };
 
   const importDialogMessage = useMemo(() => {

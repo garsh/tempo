@@ -15,7 +15,6 @@ import { DeleteConfirmDialog } from '../dialogs/DeleteConfirmDialog';
 import { SkipOccurrenceDialog } from '../dialogs/SkipOccurrenceDialog';
 import { ShortcutsHelpDialog } from '../dialogs/ShortcutsHelpDialog';
 import { ChangeDatePicker } from '../dialogs/ChangeDatePicker';
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 function mount(ui: ReactElement) {
   const container = document.createElement('div');

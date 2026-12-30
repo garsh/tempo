@@ -631,4 +631,57 @@ describe('Merge & Conflict Resolution Engine', () => {
     expect(mergedTombstone.rescheduledDates).toBeUndefined();
     expect(mergedTombstone.rescheduledDatesUpdatedAt).toEqual({ '2026-11-29': 5000 });
   });
+
+  it('returns minimal tombstones without deleted recurring history and preserves undo updatedAt', () => {
+    const richRecurring: Task = {
+      ...baseTask,
+      id: 'recurring-del',
+      title: 'Water garden',
+      notes: 'Front and back beds',
+      startDate: '2026-01-01',
+      dueAt: '2026-01-10',
+      recurrence: { type: 'fixed_interval', intervalValue: 3, intervalUnit: 'days' },
+      completionHistory: [1000, 2000, 3000],
+      skippedDates: ['2026-01-04'],
+      rescheduledDates: { '2026-01-07': '2026-01-08' },
+      scheduleHistory: [
+        {
+          startDate: '2026-01-01',
+          endDate: '2026-01-05',
+          recurrence: { type: 'fixed_interval', intervalValue: 2, intervalUnit: 'days' },
+        },
+      ],
+      scheduleUpdatedAt: 4000,
+      sortOrderByDate: { '2026-01-10': 500 },
+      updatedAt: 4000,
+    };
+    const deleteTombstone: Task = {
+      id: 'recurring-del',
+      title: '',
+      completionHistory: [],
+      createdAt: richRecurring.createdAt,
+      updatedAt: 5000,
+      deletedAt: 5000,
+    };
+
+    const merged = mergeTasks([deleteTombstone], [richRecurring])[0]!;
+    expect(merged).toEqual({
+      id: 'recurring-del',
+      title: '',
+      completionHistory: [],
+      createdAt: richRecurring.createdAt,
+      updatedAt: 5000,
+      deletedAt: 5000,
+    });
+    expect(merged.recurrence).toBeUndefined();
+    expect(merged.rescheduledDates).toBeUndefined();
+    expect(merged.scheduleHistory).toBeUndefined();
+    expect(merged.sortOrderByDate).toBeUndefined();
+    expect(merged.scheduleUpdatedAt).toBeUndefined();
+    expect(merged.notes).toBeUndefined();
+
+    // Reverse direction (remote tombstone beats local rich copy)
+    const mergedReverse = mergeTasks([richRecurring], [deleteTombstone])[0]!;
+    expect(mergedReverse).toEqual(merged);
+  });
 });

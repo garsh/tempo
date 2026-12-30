@@ -1,4 +1,4 @@
-import { Fragment, memo, useEffect, useId, useState } from 'react';
+import { Fragment, memo, useEffect, useId, useMemo, useState } from 'react';
 import type { Task, TaskUrgency } from '../../types/task';
 import { getDueDatePart, getTaskUrgency, parseDate } from '../../domain/dateUtils';
 import {
@@ -167,10 +167,11 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
   const [justCompleted, setJustCompleted] = useState(false);
   const cardInstanceId = useId();
   const todayKey = useTodayKey();
+  const todayDate = useMemo(() => parseDate(todayKey), [todayKey]);
   const windowPeriodic = isWindowPeriodic(task);
   const fixedRecurring = isFixedRecurring(task);
   const recurring = isRecurring(task);
-  const todayProgress = windowPeriodic ? getWindowProgress(task, parseDate(todayKey)) : null;
+  const todayProgress = windowPeriodic ? getWindowProgress(task, todayDate) : null;
   const progress =
     windowPeriodic && previewDateStr
       ? getWindowProgress(task, parseDate(previewDateStr))
@@ -184,7 +185,7 @@ const TaskCardComponent: React.FC<TaskCardProps> = ({
   const someday = isSomedayTask(task) && !completed;
   const showMoveToSoonAction = someday && !!onMoveToSoon;
   const canSkip = fixedRecurring && !completed && !fixedSnoozed && !!onRequestSkipOccurrence;
-  const urgency = getTaskUrgency(task.dueAt);
+  const urgency = getTaskUrgency(task.dueAt, todayDate);
   const borderColor = 'var(--checkbox-border, #c7c7cc)';
   const dueLabel = windowPeriodic ? null : formatRowDue(task.dueAt, urgency);
 
