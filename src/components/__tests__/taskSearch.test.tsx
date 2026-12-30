@@ -124,6 +124,9 @@ describe('TaskSearchView & App Search integration', () => {
       act(() => {
         searchNavBtn!.click();
       });
+      await act(async () => {
+        await vi.dynamicImportSettled();
+      });
 
       const input = view.container.querySelector<HTMLInputElement>('[data-testid="search-tasks-input"]');
       expect(input).toBeTruthy();
@@ -144,7 +147,7 @@ describe('TaskSearchView & App Search integration', () => {
     }
   });
 
-  it('opens via / shortcut and ignores / when QuickAddSheet, OverflowMenu, or DeleteConfirmDialog is open', () => {
+  it('opens via / shortcut and ignores / when QuickAddSheet, OverflowMenu, or DeleteConfirmDialog is open', async () => {
     mockDbState.tasks = [
       makeTask({ id: 't1', title: 'Alpha task', dueAt: formatDate(new Date()) }),
     ];
@@ -155,6 +158,9 @@ describe('TaskSearchView & App Search integration', () => {
     // Open Quick Add with 'n', then press '/' -> should not open Search
     act(() => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true }));
+    });
+    await act(async () => {
+      await vi.dynamicImportSettled();
     });
     expect(view.container.querySelector('[data-testid="quick-add-sheet"]')).toBeTruthy();
 
@@ -235,7 +241,7 @@ describe('TaskSearchView & App Search integration', () => {
     );
   });
 
-  it('jumps to dated active and completed tasks (expanding Completed group) and opens QuickAdd for undated tasks', () => {
+  it('jumps to dated active and completed tasks (expanding Completed group) and opens QuickAdd for undated tasks', async () => {
     const activeTargetDate = '2026-12-04';
     const doneTargetDate = '2026-10-12';
     mockDbState.tasks = [
@@ -316,6 +322,9 @@ describe('TaskSearchView & App Search integration', () => {
     )!;
     act(() => {
       undatedCard.click();
+    });
+    await act(async () => {
+      await vi.dynamicImportSettled();
     });
     expect(view.container.querySelector('[data-testid="quick-add-sheet"]')).toBeTruthy();
     expect(view.container.querySelector('[data-testid="search-tasks-input"]')).toBeTruthy();

@@ -421,6 +421,9 @@ describe('App scroll new task into view integration', () => {
     act(() => {
       view.container.querySelector<HTMLButtonElement>('button[aria-label="Add task"]')!.click();
     });
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
     setTitleInput(view.container, 'Evening stretch');
 
     await act(async () => {
@@ -447,6 +450,9 @@ describe('App scroll new task into view integration', () => {
 
     act(() => {
       view.container.querySelector<HTMLButtonElement>('button[aria-label="Add task"]')!.click();
+    });
+    await act(async () => {
+      await vi.dynamicImportSettled();
     });
     setTitleInput(view.container, 'Top task');
 
@@ -477,6 +483,9 @@ describe('App scroll new task into view integration', () => {
     act(() => {
       cardButton!.click();
     });
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
 
     setTitleInput(view.container, 'Morning walk updated');
 
@@ -501,6 +510,9 @@ describe('App scroll new task into view integration', () => {
 
     act(() => {
       view.container.querySelector<HTMLButtonElement>('button[aria-label="Add task"]')!.click();
+    });
+    await act(async () => {
+      await vi.dynamicImportSettled();
     });
     setTitleInput(view.container, 'Tomorrow task');
 
@@ -555,6 +567,9 @@ describe('App scroll new task into view integration', () => {
 
     act(() => {
       view.container.querySelector<HTMLButtonElement>('button[aria-label="Add task"]')!.click();
+    });
+    await act(async () => {
+      await vi.dynamicImportSettled();
     });
     setTitleInput(view.container, 'New bottom undated task');
 

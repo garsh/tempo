@@ -60,24 +60,27 @@ export function isRecurrenceFinished(
   }
   const effectiveEnd = getEffectiveEndOnDate(task);
   if (effectiveEnd) {
-    const synthetic: Task = {
-      id: '',
-      title: '',
-      createdAt: task.createdAt ?? 0,
-      updatedAt: 0,
-      completionHistory: task.completionHistory ?? [],
-      recurrence: task.recurrence,
-      dueAt: task.dueAt ?? null,
-      startDate: task.startDate ?? null,
-      completedAt: task.completedAt ?? null,
-      deletedAt: task.deletedAt ?? null,
-      skippedDates: task.skippedDates,
-      rescheduledDates: task.rescheduledDates,
-      scheduleHistory: task.scheduleHistory,
-      snoozedFrom: task.snoozedFrom,
-      snoozedUntil: task.snoozedUntil,
-    };
-    if (getNextUncompletedOccurrenceDate(synthetic, referenceDate) === null) {
+    const candidate: Task =
+      task.createdAt != null && task.completionHistory != null
+        ? (task as Task)
+        : {
+            id: '',
+            title: '',
+            createdAt: task.createdAt ?? 0,
+            updatedAt: 0,
+            completionHistory: task.completionHistory ?? [],
+            recurrence: task.recurrence,
+            dueAt: task.dueAt ?? null,
+            startDate: task.startDate ?? null,
+            completedAt: task.completedAt ?? null,
+            deletedAt: task.deletedAt ?? null,
+            skippedDates: task.skippedDates,
+            rescheduledDates: task.rescheduledDates,
+            scheduleHistory: task.scheduleHistory,
+            snoozedFrom: task.snoozedFrom,
+            snoozedUntil: task.snoozedUntil,
+          };
+    if (getNextUncompletedOccurrenceDate(candidate, referenceDate) === null) {
       return true;
     }
   }
@@ -88,7 +91,6 @@ export function isRecurrenceFinished(
 export function isTaskActivelySnoozed(task: Task, now: Date = new Date()): boolean {
   if (task.deletedAt || !task.recurrence) return false;
   if (isWindowPeriodic(task)) {
-    if (isWindowStopped(task, now)) return false;
     return getWindowProgress(task, now)?.stage === 'snoozed';
   }
   if (isFixedRecurring(task)) {
@@ -115,6 +117,10 @@ type EndAfterCountCacheEntry = {
 };
 
 const endAfterCountCache = new WeakMap<object, EndAfterCountCacheEntry>();
+const rescheduledInverseCache = new WeakMap<
+  object,
+  { map: Readonly<Record<string, string>>; inverse: Map<string, string> }
+>();
 
 /**
  * If `targetDateStr` is the rescheduled target of an earlier/original occurrence, returns that original YYYY-MM-DD key;
@@ -124,13 +130,20 @@ export function findRescheduledOrigin(
   task: Pick<Task, 'rescheduledDates'>,
   targetDateStr: string
 ): string | null {
-  if (!task.rescheduledDates) return null;
-  for (const [orig, target] of Object.entries(task.rescheduledDates)) {
-    if (target === targetDateStr && orig !== target) {
-      return orig;
+  const rescheduled = task.rescheduledDates;
+  if (!rescheduled) return null;
+  let cached = rescheduledInverseCache.get(task);
+  if (!cached || cached.map !== rescheduled) {
+    const inverse = new Map<string, string>();
+    for (const [orig, target] of Object.entries(rescheduled)) {
+      if (target !== orig && !inverse.has(target)) {
+        inverse.set(target, orig);
+      }
     }
+    cached = { map: rescheduled, inverse };
+    rescheduledInverseCache.set(task, cached);
   }
-  return null;
+  return cached.inverse.get(targetDateStr) ?? null;
 }
 
 /**

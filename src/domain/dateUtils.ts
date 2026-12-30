@@ -31,9 +31,32 @@ export function parseDate(dateStr: string): Date {
   return new Date(year, month - 1, day);
 }
 
+const localeDateFormatterCache = new Map<string, Intl.DateTimeFormat>();
+
+function getLocaleDateFormatter(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = Object.entries(options)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([k, v]) => `${k}:${String(v)}`)
+    .join('|');
+  let formatter = localeDateFormatterCache.get(key);
+  if (!formatter) {
+    if (localeDateFormatterCache.size >= 32) {
+      localeDateFormatterCache.clear();
+    }
+    formatter = new Intl.DateTimeFormat(undefined, options);
+    localeDateFormatterCache.set(key, formatter);
+  }
+  return formatter;
+}
+
 /** Format a `YYYY-MM-DD` calendar date in the user's locale. */
 export function formatLocaleDate(dateStr: string, options: Intl.DateTimeFormatOptions): string {
-  return parseDate(dateStr).toLocaleDateString(undefined, options);
+  return getLocaleDateFormatter(options).format(parseDate(dateStr));
+}
+
+/** Format a `Date` instance using a cached locale `Intl.DateTimeFormat`. */
+export function formatLocaleDateObj(date: Date, options: Intl.DateTimeFormatOptions): string {
+  return getLocaleDateFormatter(options).format(date);
 }
 
 export function getDueDatePart(dueAt: string): string {

@@ -1,11 +1,8 @@
-import type { MouseEvent, RefObject } from 'react';
+import { lazy, Suspense, type MouseEvent, type RefObject } from 'react';
 import { MoreVertical } from 'lucide-react';
 import type { ActiveMainView } from '../calendar/calendarStorage';
 import { CalendarWorkspace } from '../calendar/CalendarWorkspace';
 import { CustomOffCalendarView } from '../CustomView';
-import { RecurringTasksView } from '../RecurringTasksView';
-import { TaskSearchView } from '../search/TaskSearchView';
-import { SomedayTasksView } from '../SomedayTasksView';
 import { SoonView } from '../soon/SoonView';
 import type { useCalendarPullGesture } from '../../hooks/useCalendarPullGesture';
 import type { useCalendarState } from '../../hooks/useCalendarState';
@@ -14,6 +11,16 @@ import type { useLayoutMode } from '../../hooks/useLayoutMode';
 import type { useTaskActions } from '../../hooks/useTaskActions';
 import type { NavSyncAttention } from './navAttention';
 import { NavMenuButton } from './NavigationDrawer';
+
+const LazyRecurringTasksView = lazy(() =>
+  import('../RecurringTasksView').then((m) => ({ default: m.RecurringTasksView }))
+);
+const LazyTaskSearchView = lazy(() =>
+  import('../search/TaskSearchView').then((m) => ({ default: m.TaskSearchView }))
+);
+const LazySomedayTasksView = lazy(() =>
+  import('../SomedayTasksView').then((m) => ({ default: m.SomedayTasksView }))
+);
 
 type LayoutState = ReturnType<typeof useLayoutMode>;
 type TaskActionsState = ReturnType<typeof useTaskActions>;
@@ -159,27 +166,29 @@ export function AppMainContent({
 
   if (isSearchOpen) {
     return (
-      <TaskSearchView
-        tasks={activeTasks}
-        query={searchQuery}
-        onQueryChange={onSearchQueryChange}
-        onClose={() => onCloseSearch(true)}
-        showDetails={showDetails}
-        embedded={layout.isDesktop}
-        selectedTaskId={selectedTaskId}
-        onJumpToDate={onJumpToDate}
-        onComplete={actions.taskCardActions.onComplete}
-        onUncomplete={actions.taskCardActions.onUncomplete}
-        onEdit={actions.taskCardActions.onEdit}
-        onDelete={actions.taskCardActions.onDelete}
-        onMoveToSoon={actions.handleMoveToSoon}
-        onRequestChangeDate={actions.taskCardActions.onRequestChangeDate}
-        onRequestLogDate={actions.taskCardActions.onRequestLogDate}
-        onRequestSnooze={actions.taskCardActions.onRequestSnooze}
-        onRequestSkipOccurrence={actions.taskCardActions.onRequestSkipOccurrence}
-        onRequestDelete={actions.taskCardActions.onRequestDelete}
-        inputRef={searchInputRef}
-      />
+      <Suspense fallback={null}>
+        <LazyTaskSearchView
+          tasks={activeTasks}
+          query={searchQuery}
+          onQueryChange={onSearchQueryChange}
+          onClose={() => onCloseSearch(true)}
+          showDetails={showDetails}
+          embedded={layout.isDesktop}
+          selectedTaskId={selectedTaskId}
+          onJumpToDate={onJumpToDate}
+          onComplete={actions.taskCardActions.onComplete}
+          onUncomplete={actions.taskCardActions.onUncomplete}
+          onEdit={actions.taskCardActions.onEdit}
+          onDelete={actions.taskCardActions.onDelete}
+          onMoveToSoon={actions.handleMoveToSoon}
+          onRequestChangeDate={actions.taskCardActions.onRequestChangeDate}
+          onRequestLogDate={actions.taskCardActions.onRequestLogDate}
+          onRequestSnooze={actions.taskCardActions.onRequestSnooze}
+          onRequestSkipOccurrence={actions.taskCardActions.onRequestSkipOccurrence}
+          onRequestDelete={actions.taskCardActions.onRequestDelete}
+          inputRef={searchInputRef}
+        />
+      </Suspense>
     );
   }
 
@@ -224,48 +233,52 @@ export function AppMainContent({
 
   if (activeView === 'someday') {
     return (
-      <SomedayTasksView
-        tasks={somedayTasks}
-        showDetails={showDetails}
-        embedded={layout.isDesktop}
-        headerLeft={!layout.isDesktop ? renderNavMenuButton() : undefined}
-        headerRight={renderOverflowButton(layout.isDesktop ? 'desktop' : 'mobile')}
-        selectedTaskId={selectedTaskId}
-        onReorder={actions.handleReorder}
-        onDragActiveChange={handleDragActiveChange}
-        onComplete={actions.taskCardActions.onComplete}
-        onUncomplete={actions.taskCardActions.onUncomplete}
-        onEdit={actions.taskCardActions.onEdit}
-        onDelete={actions.taskCardActions.onDelete}
-        onMoveToSoon={actions.handleMoveToSoon}
-        onRequestChangeDate={actions.taskCardActions.onRequestChangeDate}
-        onRequestDelete={actions.taskCardActions.onRequestDelete}
-      />
+      <Suspense fallback={null}>
+        <LazySomedayTasksView
+          tasks={somedayTasks}
+          showDetails={showDetails}
+          embedded={layout.isDesktop}
+          headerLeft={!layout.isDesktop ? renderNavMenuButton() : undefined}
+          headerRight={renderOverflowButton(layout.isDesktop ? 'desktop' : 'mobile')}
+          selectedTaskId={selectedTaskId}
+          onReorder={actions.handleReorder}
+          onDragActiveChange={handleDragActiveChange}
+          onComplete={actions.taskCardActions.onComplete}
+          onUncomplete={actions.taskCardActions.onUncomplete}
+          onEdit={actions.taskCardActions.onEdit}
+          onDelete={actions.taskCardActions.onDelete}
+          onMoveToSoon={actions.handleMoveToSoon}
+          onRequestChangeDate={actions.taskCardActions.onRequestChangeDate}
+          onRequestDelete={actions.taskCardActions.onRequestDelete}
+        />
+      </Suspense>
     );
   }
 
   if (activeView === 'recurring') {
     return (
-      <RecurringTasksView
-        tasks={activeTasks}
-        showDetails={showDetails}
-        embedded={layout.isDesktop}
-        compactHeader={!layout.isSplit}
-        headerLeft={!layout.isDesktop ? renderNavMenuButton() : undefined}
-        headerRight={renderOverflowButton(layout.isDesktop ? 'desktop' : 'mobile')}
-        selectedTaskId={selectedTaskId}
-        onComplete={actions.taskCardActions.onComplete}
-        onUncomplete={actions.taskCardActions.onUncomplete}
-        onEdit={actions.taskCardActions.onEdit}
-        onDelete={actions.taskCardActions.onDelete}
-        onRequestChangeDate={actions.taskCardActions.onRequestChangeDate}
-        onRequestLogDate={actions.taskCardActions.onRequestLogDate}
-        onRequestSnooze={actions.taskCardActions.onRequestSnooze}
-        onRequestSkipOccurrence={actions.taskCardActions.onRequestSkipOccurrence}
-        onRequestDelete={actions.taskCardActions.onRequestDelete}
-        onSnoozeAllRecurring={actions.handleSnoozeAllRecurring}
-        onUnsnoozeAll={actions.handleUnsnoozeAll}
-      />
+      <Suspense fallback={null}>
+        <LazyRecurringTasksView
+          tasks={activeTasks}
+          showDetails={showDetails}
+          embedded={layout.isDesktop}
+          compactHeader={!layout.isSplit}
+          headerLeft={!layout.isDesktop ? renderNavMenuButton() : undefined}
+          headerRight={renderOverflowButton(layout.isDesktop ? 'desktop' : 'mobile')}
+          selectedTaskId={selectedTaskId}
+          onComplete={actions.taskCardActions.onComplete}
+          onUncomplete={actions.taskCardActions.onUncomplete}
+          onEdit={actions.taskCardActions.onEdit}
+          onDelete={actions.taskCardActions.onDelete}
+          onRequestChangeDate={actions.taskCardActions.onRequestChangeDate}
+          onRequestLogDate={actions.taskCardActions.onRequestLogDate}
+          onRequestSnooze={actions.taskCardActions.onRequestSnooze}
+          onRequestSkipOccurrence={actions.taskCardActions.onRequestSkipOccurrence}
+          onRequestDelete={actions.taskCardActions.onRequestDelete}
+          onSnoozeAllRecurring={actions.handleSnoozeAllRecurring}
+          onUnsnoozeAll={actions.handleUnsnoozeAll}
+        />
+      </Suspense>
     );
   }
 

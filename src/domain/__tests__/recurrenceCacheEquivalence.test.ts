@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { completionTimestampForDate, formatDate } from '../dateUtils';
-import { taskOccursOnDate } from '../fixedRecurrence';
+import { findRescheduledOrigin, isRecurrenceFinished, taskOccursOnDate } from '../fixedRecurrence';
+import { formatLocaleDate } from '../dateUtils';
 import { isCompletedOnDate } from '../taskPredicates';
 import { buildMonthGrid } from '../calendar';
 import type { Task } from '../../types/task';
@@ -228,5 +229,67 @@ describe('Calendar Recurrence Computation & Cache Equivalence', () => {
     expect(brute.has('2026-11-14')).toBe(true);
     expect(brute.has('2026-11-15')).toBe(false); // Past endOnDate
     expect(cached).toEqual(brute);
+  });
+
+  it('caches and invalidates findRescheduledOrigin when rescheduledDates changes', () => {
+    const task = makeTask({
+      id: 'resched-cache',
+      title: 'Moved routine',
+      dueAt: '2026-11-10',
+      rescheduledDates: { '2026-11-10': '2026-11-12' },
+    });
+    expect(findRescheduledOrigin(task, '2026-11-12')).toBe('2026-11-10');
+    expect(findRescheduledOrigin(task, '2026-11-13')).toBeNull();
+
+    const updated: Task = {
+      ...task,
+      rescheduledDates: { '2026-11-10': '2026-11-13' },
+    };
+    expect(findRescheduledOrigin(updated, '2026-11-12')).toBeNull();
+    expect(findRescheduledOrigin(updated, '2026-11-13')).toBe('2026-11-10');
+  });
+
+  it('evaluates isRecurrenceFinished identically for real Task objects and partial records', () => {
+    const fullEnded: Task = makeTask({
+      id: 'ended-real',
+      title: 'Ended',
+      startDate: '2026-11-01',
+      dueAt: '2026-11-01',
+      recurrence: {
+        type: 'fixed_interval',
+        intervalValue: 1,
+        intervalUnit: 'days',
+        endOnDate: '2026-11-05',
+      },
+      completionHistory: [
+        new Date(2026, 10, 1, 12, 0).getTime(),
+        new Date(2026, 10, 2, 12, 0).getTime(),
+        new Date(2026, 10, 3, 12, 0).getTime(),
+        new Date(2026, 10, 4, 12, 0).getTime(),
+        new Date(2026, 10, 5, 12, 0).getTime(),
+      ],
+    });
+    const partialEnded = {
+      recurrence: fullEnded.recurrence,
+      dueAt: fullEnded.dueAt,
+      startDate: fullEnded.startDate,
+      completionHistory: fullEnded.completionHistory,
+    };
+    const refDate = new Date(2026, 10, 10, 12, 0);
+    expect(isRecurrenceFinished(fullEnded, refDate)).toBe(true);
+    expect(isRecurrenceFinished(partialEnded, refDate)).toBe(true);
+  });
+
+  it('caches formatLocaleDate output cleanly across repeated calls and option shapes', () => {
+    const first = formatLocaleDate('2026-11-15', { month: 'short', day: 'numeric' });
+    const second = formatLocaleDate('2026-11-15', { day: 'numeric', month: 'short' });
+    const full = formatLocaleDate('2026-11-15', {
+      weekday: 'long',
+      month: 'long',
+      day: 'numeric',
+      year: 'numeric',
+    });
+    expect(second).toBe(first);
+    expect(full).toContain('2026');
   });
 });

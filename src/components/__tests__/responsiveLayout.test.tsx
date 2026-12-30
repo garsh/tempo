@@ -531,7 +531,7 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
     expect(titles()).toHaveLength(3);
   });
 
-  it('mounts 3-pane dashboard with sidebar on wide-desktop and 2-pane split on compact-landscape without overwriting portrait calendar pref', () => {
+  it('mounts 3-pane dashboard with sidebar on wide-desktop and 2-pane split on compact-landscape without overwriting portrait calendar pref', async () => {
     localStorage.setItem(CALENDAR_EXPANDED_STORAGE_KEY, 'week');
     const todayStr = formatDate(new Date());
     mockDbState.tasks = [
@@ -598,6 +598,9 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
     act(() => {
       sidebarButtons[signInBtnIdx].click();
     });
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
     const accountSettings = wideView.container.querySelector('[data-testid="settings-page"]');
     expect(accountSettings?.getAttribute('data-settings-page')).toBe('account');
     act(() => {
@@ -615,6 +618,9 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
     act(() => {
       fabBtn.click();
     });
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
     const calendarDrawer = wideView.container.querySelector('[data-testid="quick-add-sheet"]');
     expect(calendarDrawer?.getAttribute('data-presentation')).toBe('drawer');
     expect(calendarDrawer?.querySelector('button[aria-label="Date"]')?.textContent).toContain('Today');
@@ -631,6 +637,9 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
     )!;
     act(() => {
       sidebarRecurringBtn.click();
+    });
+    await act(async () => {
+      await vi.dynamicImportSettled();
     });
     expect(wideView.container.querySelector('[data-testid="recurring-tasks-view"]')).toBeTruthy();
     const recurringHeader = wideView.container.querySelector('header');

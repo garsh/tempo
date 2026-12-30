@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { subscribeSyncCompleted } from '../sync/autoSync';
 import { isLocalSnapshotStale } from '../sync/driveSync';
 
@@ -20,8 +20,16 @@ export function useStaleSyncNotice({
   showInfoToast,
 }: UseStaleSyncNoticeParams): boolean {
   const [staleCheckNowMs, setStaleCheckNowMs] = useState(() => Date.now());
+  const prevDepsRef = useRef({ todayKey, lastSyncedAt });
 
   useEffect(() => {
+    if (
+      prevDepsRef.current.todayKey === todayKey &&
+      prevDepsRef.current.lastSyncedAt === lastSyncedAt
+    ) {
+      return;
+    }
+    prevDepsRef.current = { todayKey, lastSyncedAt };
     const timer = window.setTimeout(() => {
       setStaleCheckNowMs(Date.now());
     }, 0);

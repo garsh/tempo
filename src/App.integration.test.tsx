@@ -182,6 +182,9 @@ describe('App', () => {
     act(() => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true, cancelable: true }));
     });
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
     expect(view.container.querySelector('[data-testid="quick-add-sheet"]')).not.toBeNull();
     act(() => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: '?', bubbles: true, cancelable: true }));

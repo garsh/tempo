@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { WindowProgress } from '../types/task';
 import { ringColorForProgress } from './radialProgressColor';
@@ -94,17 +94,22 @@ export function RadialProgressRingWithTooltip({ progress, size = 20 }: RadialPro
   const lastTouchTimeRef = useRef(0);
   const touchStartPosRef = useRef<{ x: number; y: number } | null>(null);
 
-  const supportsInterestFor =
-    typeof HTMLButtonElement !== 'undefined' &&
-    Object.prototype.hasOwnProperty.call(HTMLButtonElement.prototype, 'interestForElement');
-  const hasHoverPointer =
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(hover: hover)').matches;
-  const supportsAnchorPos =
-    typeof CSS !== 'undefined' &&
-    typeof CSS.supports === 'function' &&
-    CSS.supports('position-area', 'top span-left');
+  const { supportsInterestFor, hasHoverPointer, supportsAnchorPos } = useMemo(
+    () => ({
+      supportsInterestFor:
+        typeof HTMLButtonElement !== 'undefined' &&
+        Object.prototype.hasOwnProperty.call(HTMLButtonElement.prototype, 'interestForElement'),
+      hasHoverPointer:
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(hover: hover)').matches,
+      supportsAnchorPos:
+        typeof CSS !== 'undefined' &&
+        typeof CSS.supports === 'function' &&
+        CSS.supports('position-area', 'top span-left'),
+    }),
+    []
+  );
 
   // Native interestfor closes popover="hint" when touch lifts, so use the pinned portal tooltip for
   // touch-only devices and whenever a tooltip is pinned open by long-press.

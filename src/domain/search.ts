@@ -8,7 +8,7 @@ import {
   isSomedayTask,
   isWindowPeriodic,
 } from './taskPredicates';
-import { getWindowProgress, isWindowStopped } from './windowProgress';
+import { getWindowProgress } from './windowProgress';
 import { extractNotesSnippet, normalizeSearchText, tokenizeSearchQuery } from './searchText';
 
 export interface SearchResultItem {
@@ -206,7 +206,8 @@ export function searchTasks(
     }
 
     if (isWindowPeriodic(task)) {
-      if (isWindowStopped(task, now)) {
+      const prog = getWindowProgress(task, now);
+      if (prog?.stage === 'stopped') {
         const latestCompTs = getLatestCompletionMs(task);
         const latestCompDate = latestCompTs != null ? formatDate(new Date(latestCompTs)) : null;
         completedEntries.push(
@@ -220,7 +221,6 @@ export function searchTasks(
           )
         );
       } else {
-        const prog = getWindowProgress(task, now);
         const snoozeSubtitle =
           prog?.stage === 'snoozed' && prog.snoozedUntil
             ? `Snoozed until ${formatShortSnoozeDate(prog.snoozedUntil, now)}`

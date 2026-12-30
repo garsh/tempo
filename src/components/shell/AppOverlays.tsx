@@ -1,13 +1,12 @@
-import type { ComponentProps } from 'react';
+import { lazy, Suspense, type ComponentProps } from 'react';
 import { Plus } from 'lucide-react';
 import type { ActiveMainView } from '../calendar/calendarStorage';
 import { MissingBackupConfirmDialog } from '../dialogs/MissingBackupConfirmDialog';
-import { ShortcutsHelpDialog } from '../dialogs/ShortcutsHelpDialog';
 import { TaskActionDialogs } from '../dialogs/TaskActionDialogs';
 import { InstallPrompt } from '../InstallPrompt';
 import { OverflowMenu } from '../menu/OverflowMenu';
-import { QuickAddSheet } from '../quickAdd/QuickAddSheet';
-import { SettingsPage, type SettingsPageId } from '../settings/SettingsPage';
+import { loadQuickAddSheet } from '../quickAdd/quickAddLoader';
+import type { SettingsPageId } from '../settings/SettingsPage';
 import { SyncReconnectPrompt } from '../SyncReconnectPrompt';
 import { UndoToast } from '../ui/UndoToast';
 import type { useTaskActions } from '../../hooks/useTaskActions';
@@ -18,12 +17,20 @@ import type { Task } from '../../types/task';
 import { NavigationDrawer } from './NavigationDrawer';
 import type { NavShellProps } from './navShared';
 
+const LazyQuickAddSheet = lazy(loadQuickAddSheet);
+const LazySettingsPage = lazy(() =>
+  import('../settings/SettingsPage').then((m) => ({ default: m.SettingsPage }))
+);
+const LazyShortcutsHelpDialog = lazy(() =>
+  import('../dialogs/ShortcutsHelpDialog').then((m) => ({ default: m.ShortcutsHelpDialog }))
+);
+
 type TaskActionsState = ReturnType<typeof useTaskActions>;
 
 interface AppOverlaysProps {
   isDesktop: boolean;
   isTaskModalOpen: boolean;
-  quickAddProps: Omit<ComponentProps<typeof QuickAddSheet>, 'presentation' | 'overlayDrawer'>;
+  quickAddProps: Omit<ComponentProps<typeof LazyQuickAddSheet>, 'presentation' | 'overlayDrawer'>;
   onOpenCapture: () => void;
   isNavDrawerOpen: boolean;
   onCloseNavDrawer: () => void;
@@ -118,6 +125,8 @@ export function AppOverlays({
         <button
           type="button"
           onClick={onOpenCapture}
+          onPointerEnter={() => void loadQuickAddSheet()}
+          onFocus={() => void loadQuickAddSheet()}
           className="fixed z-40 w-14 h-14 compact-landscape:w-12 compact-landscape:h-12 rounded-full bg-accent hover:bg-accent-hover text-white flex items-center justify-center shadow-[0_6px_18px_rgba(71,114,250,0.35)] cursor-pointer hover:scale-105 active:scale-95 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
           style={{
             bottom: 'calc(16px + env(safe-area-inset-bottom))',
@@ -131,7 +140,11 @@ export function AppOverlays({
         </button>
       )}
 
-      {!isDesktop && <QuickAddSheet presentation="sheet" {...quickAddProps} />}
+      {!isDesktop && isTaskModalOpen && (
+        <Suspense fallback={null}>
+          <LazyQuickAddSheet presentation="sheet" {...quickAddProps} />
+        </Suspense>
+      )}
 
       {!isDesktop && (
         <NavigationDrawer
@@ -141,21 +154,25 @@ export function AppOverlays({
         />
       )}
 
-      <SettingsPage
-        key={isSettingsModalOpen ? `open-${settingsPage}` : 'closed'}
-        isOpen={isSettingsModalOpen}
-        initialPage={settingsPage}
-        onClose={onCloseSettings}
-        tasks={allTasks}
-        syncStatus={syncStatus}
-        onSyncStatusChange={onRefreshSyncStatus}
-        suppressEscape={showShortcutsHelp}
-        diagnosticsContext={{
-          calSelectedDate,
-          collapsedGroups,
-          hideCompleted: prefs.hideCompleted,
-        }}
-      />
+      {isSettingsModalOpen && (
+        <Suspense fallback={null}>
+          <LazySettingsPage
+            key={`open-${settingsPage}`}
+            isOpen={true}
+            initialPage={settingsPage}
+            onClose={onCloseSettings}
+            tasks={allTasks}
+            syncStatus={syncStatus}
+            onSyncStatusChange={onRefreshSyncStatus}
+            suppressEscape={showShortcutsHelp}
+            diagnosticsContext={{
+              calSelectedDate,
+              collapsedGroups,
+              hideCompleted: prefs.hideCompleted,
+            }}
+          />
+        </Suspense>
+      )}
 
       <OverflowMenu
         open={!!overflowAnchor}
@@ -188,7 +205,11 @@ export function AppOverlays({
 
       <InstallPrompt />
 
-      <ShortcutsHelpDialog open={showShortcutsHelp} onClose={onCloseShortcutsHelp} />
+      {showShortcutsHelp && (
+        <Suspense fallback={null}>
+          <LazyShortcutsHelpDialog open={true} onClose={onCloseShortcutsHelp} />
+        </Suspense>
+      )}
 
       <TaskActionDialogs
         todayDateStr={todayKey}

@@ -129,6 +129,8 @@ export function ReorderableTaskList({
   const suppressClickTimerRef = useRef<number | null>(null);
   const attachDragTouchRef = useRef<() => void>(() => {});
   const detachDragTouchRef = useRef<() => void>(() => {});
+  const attachPointerListenersRef = useRef<() => void>(() => {});
+  const detachPointerListenersRef = useRef<() => void>(() => {});
 
   const tasksRef = useRef(tasks);
   const enabledRef = useLatest(enabled);
@@ -219,6 +221,7 @@ export function ReorderableTaskList({
 
   const cleanupDragImmediate = useCallback(() => {
     detachDragTouchRef.current();
+    detachPointerListenersRef.current();
     clearPending();
     if (settleTimerRef.current !== null) {
       window.clearTimeout(settleTimerRef.current);
@@ -284,6 +287,7 @@ export function ReorderableTaskList({
         // Moving past slop before the long press fires cancels pending reorder
         // so vertical drags can scroll/pull and horizontal drags can swipe.
         clearPending();
+        if (!activeRef.current) detachPointerListeners();
       }
 
       const active = activeRef.current;
@@ -343,6 +347,7 @@ export function ReorderableTaskList({
       const p = pendingRef.current;
       if (p && e.pointerId === p.pointerId) {
         clearPending();
+        detachPointerListeners();
         return;
       }
 
@@ -350,6 +355,7 @@ export function ReorderableTaskList({
       if (!active || e.pointerId !== active.pointerId) return;
 
       detachDragTouch();
+      detachPointerListeners();
       activeRef.current = null;
       const { taskId, fromIndex, targetIndex, draggedHeight, snapshots } = active;
       const insertAt = targetIndex > fromIndex ? targetIndex - 1 : targetIndex;
@@ -405,6 +411,7 @@ export function ReorderableTaskList({
       const p = pendingRef.current;
       if (p && e.pointerId === p.pointerId) {
         clearPending();
+        detachPointerListeners();
         return;
       }
       if (activeRef.current && e.pointerId === activeRef.current.pointerId) {
@@ -418,18 +425,33 @@ export function ReorderableTaskList({
       }
     };
 
-    window.addEventListener('pointermove', onPointerMove);
-    window.addEventListener('pointerup', onPointerUp);
-    window.addEventListener('pointercancel', onPointerCancel);
-    document.addEventListener('selectstart', onSelectStart);
-    return () => {
-      detachDragTouch();
-      attachDragTouchRef.current = () => {};
-      detachDragTouchRef.current = () => {};
+    let pointerListenersAttached = false;
+    const attachPointerListeners = () => {
+      if (pointerListenersAttached) return;
+      pointerListenersAttached = true;
+      window.addEventListener('pointermove', onPointerMove);
+      window.addEventListener('pointerup', onPointerUp);
+      window.addEventListener('pointercancel', onPointerCancel);
+      document.addEventListener('selectstart', onSelectStart);
+    };
+    const detachPointerListeners = () => {
+      if (!pointerListenersAttached) return;
+      pointerListenersAttached = false;
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('pointercancel', onPointerCancel);
       document.removeEventListener('selectstart', onSelectStart);
+    };
+    attachPointerListenersRef.current = attachPointerListeners;
+    detachPointerListenersRef.current = detachPointerListeners;
+
+    return () => {
+      detachDragTouch();
+      detachPointerListeners();
+      attachDragTouchRef.current = () => {};
+      detachDragTouchRef.current = () => {};
+      attachPointerListenersRef.current = () => {};
+      detachPointerListenersRef.current = () => {};
     };
   }, [clearPending, clearSuppressClickTimer, cleanupDragImmediate]);
 
@@ -472,6 +494,7 @@ export function ReorderableTaskList({
         orderKeys,
       };
       activeRef.current = nextActive;
+      attachPointerListenersRef.current();
       attachDragTouchRef.current();
       onDragActiveChangeRef.current?.(true);
       setDragState({
@@ -515,6 +538,7 @@ export function ReorderableTaskList({
       }, LONG_PRESS_MS);
 
       pendingRef.current = { taskId, pointerId, startX, startY, timerId };
+      attachPointerListenersRef.current();
     },
     [beginDrag, clearPending, enabledRef]
   );

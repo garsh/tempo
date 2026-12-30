@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, initDatabase } from './db/schema';
 import type { Task } from './types/task';
@@ -26,12 +26,14 @@ import { useStaleSyncNotice } from './hooks/useStaleSyncNotice';
 import { useTaskActions } from './hooks/useTaskActions';
 import { useTodayKey } from './hooks/useTodayKey';
 import { useUndoToast } from './hooks/useUndoToast';
-import { QuickAddSheet } from './components/quickAdd/QuickAddSheet';
+import { loadQuickAddSheet } from './components/quickAdd/quickAddLoader';
 import type { SettingsPageId } from './components/settings/SettingsPage';
 import { AppMainContent } from './components/shell/AppMainContent';
 import { AppOverlays } from './components/shell/AppOverlays';
 import { DesktopSidebar } from './components/shell/DesktopSidebar';
 import { StaleSyncBanner } from './components/shell/StaleSyncBanner';
+
+const LazyQuickAddSheet = lazy(loadQuickAddSheet);
 
 const EMPTY_TASKS: Task[] = [];
 
@@ -474,12 +476,14 @@ export function App() {
           />
         </div>
 
-        {layout.isDesktop && (
-          <QuickAddSheet
-            presentation="drawer"
-            overlayDrawer={isThreePaneDashboard}
-            {...quickAddProps}
-          />
+        {layout.isDesktop && isTaskModalOpen && (
+          <Suspense fallback={null}>
+            <LazyQuickAddSheet
+              presentation="drawer"
+              overlayDrawer={isThreePaneDashboard}
+              {...quickAddProps}
+            />
+          </Suspense>
         )}
       </div>
 

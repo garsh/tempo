@@ -349,6 +349,9 @@ describe('SomedayTasksView, TaskCard Someday actions & App integration', () => {
     act(() => {
       view.container.querySelector<HTMLButtonElement>('button[aria-label="Add task"]')!.click();
     });
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
     expect(
       view.container.querySelector('[data-testid="quick-add-sheet"] button[aria-label="Date"]')?.textContent
     ).toContain('Soon');
@@ -359,6 +362,9 @@ describe('SomedayTasksView, TaskCard Someday actions & App integration', () => {
     // Shortcut 3 -> Someday
     act(() => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: '3', bubbles: true }));
+    });
+    await act(async () => {
+      await vi.dynamicImportSettled();
     });
     expect(view.container.querySelector('[data-testid="someday-view"]')).not.toBeNull();
     expect(view.container.textContent).toContain('Someday item');
@@ -383,6 +389,9 @@ describe('SomedayTasksView, TaskCard Someday actions & App integration', () => {
     });
     act(() => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: '4', bubbles: true }));
+    });
+    await act(async () => {
+      await vi.dynamicImportSettled();
     });
     expect(view.container.querySelector('[data-testid="recurring-tasks-view"]')).not.toBeNull();
 
@@ -464,6 +473,9 @@ describe('SomedayTasksView, TaskCard Someday actions & App integration', () => {
     act(() => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true }));
     });
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
     const searchInput = view.container.querySelector<HTMLInputElement>('[data-testid="search-tasks-input"]')!;
     act(() => {
       const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
@@ -481,6 +493,9 @@ describe('SomedayTasksView, TaskCard Someday actions & App integration', () => {
     )!;
     act(() => {
       resultBtn.click();
+    });
+    await act(async () => {
+      await vi.dynamicImportSettled();
     });
     expect(view.container.querySelector('[data-testid="quick-add-sheet"]')).not.toBeNull();
     act(() => {

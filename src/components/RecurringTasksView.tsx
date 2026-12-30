@@ -21,7 +21,7 @@ import {
   formatRecurringDueSubtitle,
   formatRecurringListSubtitle,
 } from '../domain/recurrenceLabels';
-import { getWindowProgress, isWindowStopped } from '../domain/windowProgress';
+import { getWindowProgress } from '../domain/windowProgress';
 import { sortRecurringByDueProximity, type RecurringSortEntry } from '../domain/sorting';
 import { useTodayKey } from '../hooks/useTodayKey';
 import { TaskCard } from './taskCard/TaskCard';
@@ -89,15 +89,15 @@ export function RecurringTasksView({
   const [snoozeAllAnchor, setSnoozeAllAnchor] = useState<DOMRect | null>(null);
   const todayKey = useTodayKey();
 
-  const { entries, snoozedIds } = useMemo(() => {
+  const { entries, snoozedIds, rawById } = useMemo(() => {
     const now = parseDate(todayKey);
     const items: RecurringSortEntry[] = [];
     const snoozedSet = new Set<string>();
+    const mapById = new Map<string, Task>();
 
     for (const t of tasks) {
       if (t.deletedAt || !t.recurrence) continue;
       if (isWindowPeriodic(t)) {
-        if (isWindowStopped(t, now)) continue;
         const progress = getWindowProgress(t, now);
         if (!progress || progress.stage === 'stopped') continue;
         if (progress.stage === 'snoozed') {
@@ -113,10 +113,12 @@ export function RecurringTasksView({
             now
           ),
         });
+        mapById.set(t.id, t);
         continue;
       }
-      if (isFixedRecurring(t) && !isRecurrenceFinished(t, now)) {
+      if (isFixedRecurring(t)) {
         const nextDate = getNextUncompletedOccurrenceDate(t, now);
+        if (nextDate === null && isRecurrenceFinished(t, now)) continue;
         const projected = nextDate ? projectTaskForDate(t, nextDate) : { ...t, completedAt: null };
         const fixedSnoozed = isFixedTaskActivelySnoozed(t, todayKey);
         if (fixedSnoozed) {
@@ -131,12 +133,14 @@ export function RecurringTasksView({
             ? formatFixedSnoozedSubtitle(t, now)
             : formatFixedRecurringListSubtitle(t, nextDate, now),
         });
+        mapById.set(t.id, t);
       }
     }
 
     return {
       entries: sortRecurringByDueProximity(items, now),
       snoozedIds: snoozedSet,
+      rawById: mapById,
     };
   }, [tasks, todayKey]);
 
@@ -144,7 +148,7 @@ export function RecurringTasksView({
   const effectiveFilter: RecurringFilter =
     filter === 'snoozed' && snoozedCount === 0 ? 'all' : filter;
 
-  const rawByIdRef = useLatest(new Map(entries.map((entry) => [entry.raw.id, entry.raw])));
+  const rawByIdRef = useLatest(rawById);
 
   const handleDeleteRaw = useCallback(
     (task: Task) => {

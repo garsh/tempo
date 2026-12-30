@@ -1,12 +1,15 @@
-import type { RefObject } from 'react';
+import { lazy, Suspense, type RefObject } from 'react';
 import { getMinimumSnoozeDate } from '../../domain/windowProgress';
 import type { PendingRecurringMove } from '../../hooks/useTaskActions';
 import type { Task } from '../../types/task';
 import { SnoozeChoiceMenu } from '../menu/SnoozeChoiceMenu';
 import { ChangeDatePicker, type ChangeDatePickerHandle } from './ChangeDatePicker';
 import { DeleteConfirmDialog } from './DeleteConfirmDialog';
-import { MoveRecurringDialog } from './MoveRecurringDialog';
 import { SkipOccurrenceDialog } from './SkipOccurrenceDialog';
+
+const LazyMoveRecurringDialog = lazy(() =>
+  import('./MoveRecurringDialog').then((m) => ({ default: m.MoveRecurringDialog }))
+);
 
 interface TaskActionDialogsProps {
   todayDateStr: string;
@@ -82,17 +85,21 @@ export function TaskActionDialogs({
         }}
       />
 
-      <MoveRecurringDialog
-        isOpen={!!pendingMove}
-        task={pendingMove?.rawTask ?? null}
-        fromDate={pendingMove?.fromDate ?? null}
-        toDate={pendingMove?.toDate ?? null}
-        textChanged={pendingMove?.textChanged}
-        today={todayDate}
-        onClose={() => setPendingMove(null)}
-        onMoveOccurrence={onConfirmMoveOccurrence}
-        onMoveSeries={onConfirmMoveSeries}
-      />
+      {pendingMove && (
+        <Suspense fallback={null}>
+          <LazyMoveRecurringDialog
+            isOpen={true}
+            task={pendingMove.rawTask}
+            fromDate={pendingMove.fromDate}
+            toDate={pendingMove.toDate}
+            textChanged={pendingMove.textChanged}
+            today={todayDate}
+            onClose={() => setPendingMove(null)}
+            onMoveOccurrence={onConfirmMoveOccurrence}
+            onMoveSeries={onConfirmMoveSeries}
+          />
+        </Suspense>
+      )}
 
       <SkipOccurrenceDialog
         isOpen={!!skipOccurrenceTask}

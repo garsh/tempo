@@ -1,6 +1,6 @@
-import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react';
+import { memo, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react';
 import { buildMonthGrid, shiftMonth, weekdayLabels, type CalendarDayCell } from '../../domain/calendar';
-import { getDueDatePart, parseDate } from '../../domain/dateUtils';
+import { formatLocaleDateObj, getDueDatePart, parseDate } from '../../domain/dateUtils';
 import { getEarliestOccurrenceBound, getEffectiveEndOnDate, taskOccursOnDate } from '../../domain/fixedRecurrence';
 import {
   getCompletedDateSet,
@@ -49,7 +49,7 @@ interface CalendarMonthViewProps {
 /**
  * Collapsible calendar with 3-page carousel swiping.
  */
-export function CalendarMonthView({
+export const CalendarMonthView = memo(function CalendarMonthView({
   tasks,
   year,
   monthIndex,
@@ -153,6 +153,24 @@ export function CalendarMonthView({
     [effectiveExpanded, nextMonth.year, nextMonth.monthIndex, todayDate, nextWeek.dateStr]
   );
 
+  const visibleDateRangeKey = [
+    prevCells[0]?.dateStr ?? '',
+    prevCells[prevCells.length - 1]?.dateStr ?? '',
+    currentCells[0]?.dateStr ?? '',
+    currentCells[currentCells.length - 1]?.dateStr ?? '',
+    nextCells[0]?.dateStr ?? '',
+    nextCells[nextCells.length - 1]?.dateStr ?? '',
+  ].join('|');
+
+  const uniqueDates = useMemo(() => {
+    const uniqueDateSet = new Set<string>();
+    for (const grid of [prevCells, currentCells, nextCells]) {
+      for (const cell of grid) uniqueDateSet.add(cell.dateStr);
+    }
+    return Array.from(uniqueDateSet).sort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by cell boundary dates so unchanged week grids reuse the sorted list
+  }, [visibleDateRangeKey]);
+
   const dueDateSet = useMemo(() => {
     const set = new Set<string>();
     const recurringTasks: Task[] = [];
@@ -164,48 +182,41 @@ export function CalendarMonthView({
         set.add(getDueDatePart(t.dueAt));
       }
     }
-    if (recurringTasks.length > 0) {
-      const uniqueDateSet = new Set<string>();
-      for (const grid of [prevCells, currentCells, nextCells]) {
-        for (const cell of grid) uniqueDateSet.add(cell.dateStr);
-      }
-      const uniqueDates = Array.from(uniqueDateSet).sort();
+    if (recurringTasks.length > 0 && uniqueDates.length > 0) {
       const minDateStr = uniqueDates[0];
       const maxDateStr = uniqueDates[uniqueDates.length - 1];
 
-      if (minDateStr && maxDateStr) {
-        for (const t of recurringTasks) {
-          const earliestBound = getEarliestOccurrenceBound(t);
-          if (earliestBound > maxDateStr) continue;
-          const effectiveEnd = getEffectiveEndOnDate(t);
-          if (effectiveEnd && effectiveEnd < minDateStr) continue;
-          const endAfterCount = t.recurrence?.endAfterCount;
-          if (
-            endAfterCount != null &&
-            endAfterCount > 0 &&
-            getCompletedDateSet(t).size >= endAfterCount
-          ) {
-            continue;
-          }
+      for (const t of recurringTasks) {
+        const earliestBound = getEarliestOccurrenceBound(t);
+        if (earliestBound > maxDateStr) continue;
+        const effectiveEnd = getEffectiveEndOnDate(t);
+        if (effectiveEnd && effectiveEnd < minDateStr) continue;
+        const endAfterCount = t.recurrence?.endAfterCount;
+        if (
+          endAfterCount != null &&
+          endAfterCount > 0 &&
+          getCompletedDateSet(t).size >= endAfterCount
+        ) {
+          continue;
+        }
 
-          for (const dateStr of uniqueDates) {
-            if (dateStr < earliestBound) continue;
-            if (effectiveEnd && dateStr > effectiveEnd) break;
-            if (set.has(dateStr)) continue;
-            if (
-              !isCompletedOnDate(t, dateStr) &&
-              !isSkippedOnDate(t, dateStr) &&
-              !isFixedOccurrenceSnoozed(t, dateStr) &&
-              taskOccursOnDate(t, dateStr)
-            ) {
-              set.add(dateStr);
-            }
+        for (const dateStr of uniqueDates) {
+          if (dateStr < earliestBound) continue;
+          if (effectiveEnd && dateStr > effectiveEnd) break;
+          if (set.has(dateStr)) continue;
+          if (
+            !isCompletedOnDate(t, dateStr) &&
+            !isSkippedOnDate(t, dateStr) &&
+            !isFixedOccurrenceSnoozed(t, dateStr) &&
+            taskOccursOnDate(t, dateStr)
+          ) {
+            set.add(dateStr);
           }
         }
       }
     }
     return set;
-  }, [tasks, prevCells, currentCells, nextCells]);
+  }, [tasks, uniqueDates]);
 
   const progress = effectiveExpanded ? 1 : 0;
   const containerHeight = rowHeight + progress * expandDelta;
@@ -327,7 +338,7 @@ export function CalendarMonthView({
           isCurrentPage && !effectiveExpanded && rowIdx !== selectedWeekIndex;
         const isInteractiveCell = isCurrentPage && !isHiddenCollapsedRow;
         const fullDateLabel = isInteractiveCell
-          ? `${cell.date.toLocaleDateString(undefined, {
+          ? `${formatLocaleDateObj(cell.date, {
               weekday: 'long',
               month: 'long',
               day: 'numeric',
@@ -469,4 +480,4 @@ export function CalendarMonthView({
       )}
     </div>
   );
-}
+});

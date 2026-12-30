@@ -1,4 +1,4 @@
-import { useCallback, useRef, type ReactNode, type RefObject } from 'react';
+import { lazy, Suspense, useCallback, useRef, type ReactNode, type RefObject } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { shiftMonth } from '../../domain/calendar';
 import { CalendarMonthView } from './CalendarMonthView';
@@ -17,12 +17,15 @@ import { ReorderableTaskList } from '../ReorderableTaskList';
 import { TaskColumnLayout } from '../shell/TaskColumnLayout';
 import { TaskGroupHeader } from '../shell/TaskGroupHeader';
 import { TaskCard } from '../taskCard/TaskCard';
-import { MonthYearPickerDialog } from './MonthYearPickerDialog';
 import {
   SwipeableMonthTitle,
   type SwipeableMonthTitleHandle,
 } from './SwipeableMonthTitle';
 import { TodayCalendarIcon } from './TodayCalendarIcon';
+
+const LazyMonthYearPickerDialog = lazy(() =>
+  import('./MonthYearPickerDialog').then((m) => ({ default: m.MonthYearPickerDialog }))
+);
 
 type CalendarState = ReturnType<typeof useCalendarState>;
 type DerivedTaskLists = ReturnType<typeof useDerivedTasks>;
@@ -259,6 +262,25 @@ export function CalendarWorkspace({
     </div>
   );
 
+  const handleMonthChange = useCallback(
+    (y: number, m: number) => {
+      setCalYear(y);
+      setCalMonth(m);
+    },
+    [setCalYear, setCalMonth]
+  );
+
+  const handleOpenMonthYearPicker = useCallback(() => {
+    setIsMonthYearPickerOpen(true);
+  }, [setIsMonthYearPickerOpen]);
+
+  const handleToggleExpanded = useCallback(
+    (next?: boolean) => {
+      setCalExpanded((prev) => (typeof next === 'boolean' ? next : !prev));
+    },
+    [setCalExpanded]
+  );
+
   const calendarMonthProps = {
     ref: monthViewRef,
     year: calYear,
@@ -269,10 +291,7 @@ export function CalendarWorkspace({
     rowHeight: calendarRowHeight,
     onSelectDate: setCalSelectedDate,
     onSwipeProgress: handleCalendarSwipeProgress,
-    onMonthChange: (y: number, m: number) => {
-      setCalYear(y);
-      setCalMonth(m);
-    },
+    onMonthChange: handleMonthChange,
   };
 
   const renderSelectedDayListContent = (
@@ -415,7 +434,7 @@ export function CalendarWorkspace({
         <CalendarMonthView
           {...calendarMonthProps}
           collapsible={false}
-          onToggleExpanded={() => setIsMonthYearPickerOpen(true)}
+          onToggleExpanded={handleOpenMonthYearPicker}
         />
       </div>
     </section>
@@ -502,7 +521,7 @@ export function CalendarWorkspace({
                     <CalendarMonthView
                       {...calendarMonthProps}
                       collapsible={false}
-                      onToggleExpanded={() => setIsMonthYearPickerOpen(true)}
+                      onToggleExpanded={handleOpenMonthYearPicker}
                     />
                   </div>
                   {calSelectedDate ? (
@@ -526,9 +545,7 @@ export function CalendarWorkspace({
                   <CalendarMonthView
                     {...calendarMonthProps}
                     collapsible={true}
-                    onToggleExpanded={(next) =>
-                      setCalExpanded((prev) => (typeof next === 'boolean' ? next : !prev))
-                    }
+                    onToggleExpanded={handleToggleExpanded}
                   />
                 </div>
                 {renderSelectedDayScroller(
@@ -540,15 +557,19 @@ export function CalendarWorkspace({
         </main>
       </div>
 
-      <MonthYearPickerDialog
-        isOpen={isMonthYearPickerOpen}
-        year={calYear}
-        monthIndex={calMonth}
-        today={todayDate}
-        onSelect={handleSelectMonthYear}
-        onJumpToToday={handleJumpToToday}
-        onClose={() => setIsMonthYearPickerOpen(false)}
-      />
+      {isMonthYearPickerOpen && (
+        <Suspense fallback={null}>
+          <LazyMonthYearPickerDialog
+            isOpen={true}
+            year={calYear}
+            monthIndex={calMonth}
+            today={todayDate}
+            onSelect={handleSelectMonthYear}
+            onJumpToToday={handleJumpToToday}
+            onClose={() => setIsMonthYearPickerOpen(false)}
+          />
+        </Suspense>
+      )}
     </>
   );
 }
