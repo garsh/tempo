@@ -337,22 +337,22 @@ describe('resolveNewTaskDefaults', () => {
     ).toBe('2026-11-23');
   });
 
-  it('respects newTaskDefaultDate in recurring view', () => {
+  it('forces null (Soon) in recurring view regardless of newTaskDefaultDate or showUndated', () => {
     expect(
       resolveNewTaskDefaults({
         activeView: 'recurring',
         showUndated: true,
         newTaskDefaultDate: 'dated',
         selectedDateStr: '2026-11-23',
-      }).dueAt
-    ).toBe('2026-11-23');
+      })
+    ).toEqual({ dueAt: null, someday: false });
     expect(
       resolveNewTaskDefaults({
         activeView: 'recurring',
         showUndated: false,
         newTaskDefaultDate: 'undated',
         selectedDateStr: '2026-11-23',
-      }).dueAt
-    ).toBeNull();
+      })
+    ).toEqual({ dueAt: null, someday: false });
   });
 });

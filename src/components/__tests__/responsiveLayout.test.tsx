@@ -397,7 +397,7 @@ describe('Desktop & Mobile Landscape Responsive Layouts', () => {
 
     const labels = Array.from(view.container.querySelectorAll('label')).map((l) => l.textContent?.trim());
     expect(labels).toEqual(
-      expect.arrayContaining(['Theme', 'New task placement', 'New task date', 'Week starts on', 'Hemisphere (for seasons)'])
+      expect.arrayContaining(['Theme', 'New task placement', 'New task date (Custom)', 'Week starts on', 'Hemisphere (for seasons)'])
     );
     expect(view.container.querySelectorAll('select')).toHaveLength(5);
 

@@ -20,7 +20,7 @@ export interface Prefs {
   hemisphere: Hemisphere;
   /** Where newly created tasks are inserted in manually orderable lists. */
   newTaskPosition: NewTaskPosition;
-  /** Default date for newly created tasks when both Calendar and Soon tasks are visible. */
+  /** Default date for newly created tasks in Custom view. */
   newTaskDefaultDate: NewTaskDefaultDate;
   /** Task rows show a notes preview line. */
   showDetails: boolean;

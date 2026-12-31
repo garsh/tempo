@@ -109,7 +109,7 @@ describe('SettingsPage consolidated preferences', () => {
     expect(view.container.textContent).not.toContain('Used for seasonal repeat presets');
 
     const placementSelect = getSelectByLabel(view.container, 'New task placement');
-    const newTaskDateSelect = getSelectByLabel(view.container, 'New task date');
+    const newTaskDateSelect = getSelectByLabel(view.container, 'New task date (Custom)');
     const themeSelect = getSelectByLabel(view.container, 'Theme');
     const weekStartSelect = getSelectByLabel(view.container, 'Week starts on');
     const seasonsSelect = getSelectByLabel(view.container, 'Hemisphere (for seasons)');

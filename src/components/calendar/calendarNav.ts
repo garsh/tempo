@@ -60,20 +60,18 @@ export function resolveNewTaskDefaults(params: {
   if (params.activeView === 'someday') {
     return { dueAt: null, someday: true };
   }
-  if (params.activeView === 'soon') {
+  if (params.activeView === 'soon' || params.activeView === 'recurring') {
     return { dueAt: null, someday: false };
   }
   if (params.activeView === 'calendar') {
     return { dueAt: params.selectedDateStr ?? undefined, someday: false };
   }
-  if (params.activeView === 'custom') {
-    const showDated = params.showDated ?? true;
-    if (showDated && !params.showUndated) {
-      return { dueAt: params.selectedDateStr ?? undefined, someday: false };
-    }
-    if (!showDated && params.showUndated) {
-      return { dueAt: null, someday: false };
-    }
+  const showDated = params.showDated ?? true;
+  if (showDated && !params.showUndated) {
+    return { dueAt: params.selectedDateStr ?? undefined, someday: false };
+  }
+  if (!showDated && params.showUndated) {
+    return { dueAt: null, someday: false };
   }
   if (params.newTaskDefaultDate === 'undated') {
     return { dueAt: null, someday: false };

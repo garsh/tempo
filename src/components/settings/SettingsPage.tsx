@@ -283,7 +283,7 @@ function PreferencesSections({ showHeading = true }: { showHeading?: boolean } =
           onChange={(newTaskPosition) => update({ newTaskPosition })}
         />
         <SelectRow
-          label="New task date"
+          label="New task date (Custom)"
           value={prefs.newTaskDefaultDate}
           options={NEW_TASK_DEFAULT_DATE_OPTIONS}
           onChange={(newTaskDefaultDate) => update({ newTaskDefaultDate })}

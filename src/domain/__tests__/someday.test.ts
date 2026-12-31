@@ -311,6 +311,15 @@ describe('Someday domain logic', () => {
 
       expect(
         resolveNewTaskDefaults({
+          activeView: 'recurring',
+          showUndated: true,
+          newTaskDefaultDate: 'dated',
+          selectedDateStr: '2026-12-10',
+        })
+      ).toEqual({ dueAt: null, someday: false });
+
+      expect(
+        resolveNewTaskDefaults({
           activeView: 'calendar',
           showUndated: true,
           newTaskDefaultDate: 'undated',
